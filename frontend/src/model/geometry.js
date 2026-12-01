@@ -15,6 +15,19 @@ export const scaleOf = (footer) => {
     return value > 0 ? value : 50
 }
 
+/** The number of a scale written "1:50" (or "1/50"), or null when it is not one. */
+export const scaleNumberOf = (text) => {
+    const match = /^\s*1\s*[:/]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(text || '')
+    const value = match ? parseFloat(match[1].replace(',', '.')) : NaN
+    return value > 0 ? value : null
+}
+
+/**
+ * The scale of one page of the situatieschema or bedradingsschema: its own (page.schaal, "1:100": a site plan next to floor plans at 1:50),
+ * else that of the project (Kaderinfo).
+ */
+export const pageScaleOf = (project, page) => scaleNumberOf(page?.schaal) ?? scaleOf(project?.footer)
+
 /** "3,5" | "3.5m" | "350cm" | "3500 mm" -> metres (a number without unit is metres); null when it is not a positive length. */
 export const parseLength = (text) => {
     const match = /^\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\s*$/i.exec(String(text ?? ''))

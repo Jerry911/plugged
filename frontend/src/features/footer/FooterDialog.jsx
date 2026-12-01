@@ -3,7 +3,11 @@
 // The Kaderinfo: the fields of the title block at the bottom of every sheet (project.footer), and the measurements for the inspection
 // (keuring): earth resistance, insulation resistance and the day they were measured, printed in the title block and at the earth symbol.
 // The start of the work on site (a date, a month or a year) decides which rules of Controleer apply (model/installationDate.js).
+// Opened from a page of the situatieschema or bedradingsschema, it also has the scale of that page (PageScaleFields).
+import {useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
+import {pageScaleOf, scaleOf} from '../../model/geometry.js'
+import {PAGE_SCALES, pageHasDrawing, rescaledPage} from '../../model/pageScale.js'
 import {formatDate, parseInstallationDate} from '../../model/installationDate.js'
 import {rulesNotApplicable} from '../../model/rules.js'
 import Icon from '../../components/Icon.jsx'
@@ -45,7 +49,7 @@ const InstallationNote = ({project}) => {
     )
 }
 
-export const FooterForm = ({project, setProject, focus}) => {
+export const FooterForm = ({project, setProject, focus, page}) => {
     const {t} = useTranslation()
     const input = (field) => (
         <div key={field}>
@@ -63,6 +67,7 @@ export const FooterForm = ({project, setProject, focus}) => {
     return (
         <>
             <div className="form">{FOOTER_FIELDS.map(input)}</div>
+            {page && <PageScaleFields project={project} setProject={setProject} listKey={page.listKey} pageIndex={page.pageIndex} />}
             <p className="footer-group" style={{margin: '10px 0 4px'}}>
                 <b>{t('footer.measurements')}</b> <small>{t('footer.measurementsHint')}</small>
             </p>
@@ -80,7 +85,57 @@ export const FooterForm = ({project, setProject, focus}) => {
     )
 }
 
-export const FooterDialog = ({project, setProject, focus, onClose}) => {
+/**
+ * The scale of one page (`listKey` 'sit' or 'wire', `pageIndex`): that of the project or its own (a site plan at 1:200 next to floor plans at
+ * 1:50). A page with a drawing keeps its real sizes (redrawn larger or smaller on the sheet) unless unticked: then the drawing stays on the
+ * sheet and its sizes change, as when the scale of the project changes.
+ */
+export const PageScaleFields = ({project, setProject, listKey, pageIndex}) => {
+    const {t} = useTranslation()
+    const [keepSizes, setKeepSizes] = useState(true)
+    const page = project[listKey]?.[pageIndex]
+    if (!page) return null
+    const scale = pageScaleOf(project, page),
+        projectScale = scaleOf(project.footer),
+        scales = [...new Set([...PAGE_SCALES, ...(page.schaal ? [scale] : [])])].sort((a, b) => a - b)
+    const choose = (value) => {
+        const next = value === '' ? projectScale : Number(value),
+            {schaal: _old, ...rest} = page
+        let changed = value === '' ? rest : {...rest, schaal: '1:' + next}
+        if (keepSizes && next !== scale) changed = rescaledPage(changed, scale / next)
+        setProject({...project, [listKey]: project[listKey].map((existing, index) => (index === pageIndex ? changed : existing))})
+    }
+    return (
+        <div id="footer-page-scale">
+            <p className="footer-group" style={{margin: '10px 0 4px'}}>
+                <b>{t('situation.pageScale.title', {name: page.name})}</b> <small>{t('situation.pageScale.hint')}</small>
+            </p>
+            <div className="form">
+                <div>
+                    <label htmlFor="footer-page-scale-select">{t('situation.pageScale.scale')}</label>
+                    <select id="footer-page-scale-select" value={page.schaal ? String(scale) : ''} onChange={(event) => choose(event.target.value)}>
+                        <option value="">{t('situation.pageScale.project', {scale: '1:' + projectScale})}</option>
+                        {scales.map((candidate) => (
+                            <option key={candidate} value={String(candidate)}>
+                                1:{candidate}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                {pageHasDrawing(page) && (
+                    <div style={{alignSelf: 'end'}}>
+                        <input id="footer-page-scale-keep" type="checkbox" checked={keepSizes} onChange={(event) => setKeepSizes(event.target.checked)} />{' '}
+                        <label htmlFor="footer-page-scale-keep" style={{display: 'inline'}}>
+                            {t('situation.pageScale.keep')}
+                        </label>
+                    </div>
+                )}
+            </div>
+        </div>
+    )
+}
+
+export const FooterDialog = ({project, setProject, focus, onClose, page}) => {
     const {t} = useTranslation()
     return (
         <div id="footer-dialog" className="dlg ui" role="dialog" aria-label={t('footer.title')} onKeyDown={(event) => event.key === 'Escape' && onClose()}>
@@ -90,7 +145,7 @@ export const FooterDialog = ({project, setProject, focus, onClose}) => {
                     <Icon name="close" />
                 </button>
             </div>
-            <FooterForm project={project} setProject={setProject} focus={focus} />
+            <FooterForm project={project} setProject={setProject} focus={focus} page={page} />
         </div>
     )
 }

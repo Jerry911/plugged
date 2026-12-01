@@ -84,11 +84,28 @@ export const waterproofMark = (shapes) => {
     return textShape(round2(first.cx - first.r), round2(top - 1.8), 'h', 4.5)
 }
 
+/** The switches that can have an indicator (verklikkerlamp, properties.v): the cross in the small circle of the switch. */
+const INDICATOR_TYPES = new Set(['schakelaar', 'schakelaar2', 'schakelaar3', 'wissel', 'wissel2', 'omschakelaar', 'kruis', 'dimmer', 'drukknop'])
+const switchCircle = (shapes = []) =>
+    shapes.filter((shape) => shape.t === 'circle').reduce((smallest, circle) => (!smallest || circle.r < smallest.r ? circle : smallest), null)
+
+/** Whether a symbol is a switch that can get an indicator (a verklikkerlamp): a checkbox, like waterproof for a socket. */
+export const hasIndicator = (symbolType) => !!symbolType && INDICATOR_TYPES.has(symbolType.k) && !!switchCircle(symbolType.shapes)
+
+/** The cross of the indicator, inside the smallest circle of the switch, as the 'Schakelaar met verklikkerlamp' of the library draws it. */
+export const indicatorMark = (shapes) => {
+    const circle = switchCircle(shapes),
+        d = round2(circle.r * 0.6)
+    return [lineShape(round2(circle.cx - d), round2(circle.cy - d), round2(circle.cx + d), round2(circle.cy + d)), lineShape(round2(circle.cx - d), round2(circle.cy + d), round2(circle.cx + d), round2(circle.cy - d))]
+}
+
 /**
  * The drawing of a placed symbol: the symbol itself, unless it is a socket that has to be stacked (Aantal) or drawn vertically; those are
- * computed by socketShapes. A waterproof socket keeps the drawing of the library with a little 'h' next to it.
+ * computed by socketShapes. A waterproof socket keeps the drawing of the library with a little 'h' next to it; a switch with an indicator
+ * (properties.v) gets a cross in its circle.
  */
 export const placedShapesOf = (symbolType, properties = {}) => {
+    if (properties?.v && hasIndicator(symbolType)) return [...symbolType.shapes, ...indicatorMark(symbolType.shapes)]
     const stack = socketStackOf(symbolType, properties)
     if (!stack) return symbolType.shapes
     const waterproof = !!(symbolType.sock.h || properties.h)

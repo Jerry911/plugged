@@ -525,3 +525,41 @@ test.describe('the tool rail', () => {
     })
 })
 
+
+test('a sheet is renamed in its tab; the arrows move a switch after ticking its indicator', async ({page, app, backend}) => {
+    await goto(page, app, backend, withItems([placed('S', 100, 100)]))
+    await page.locator('#sit-page-1').dblclick()
+    await page.locator('#sit-page-name').fill('Gelijkvloers')
+    await page.locator('#sit-page-name').press('Enter')
+    await expect(page.locator('#sit-page-1')).toHaveText('Gelijkvloers')
+    await page.locator('#sit-page-rename').click()
+    await page.locator('#sit-page-name').fill('Weg')
+    await page.locator('#sit-page-name').press('Escape')
+    await expect(page.locator('#sit-page-1')).toHaveText('Gelijkvloers')
+    const loose = {id: 'iW', kind: 'sym', type: 'wissel', x: 150, y: 100, r: 0, s: 7}
+    await goto(page, app, backend, withItems([loose]))
+    await app.clickSheet(150, 100)
+    await page.locator('#sym-indicator').check()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+ArrowDown')
+    expect((await sit(app, backend)).items[0]).toMatchObject({v: true, x: 155, y: 101})
+})
+
+test('a plan has a scale of its own, set in the Kaderinfo: the drawing keeps its sizes, the other plans and the project keep theirs', async ({page, app, backend}) => {
+    const doc = withItems([placed('S', 150, 60)], [wall('w1', 50, 100, 250, 100)])
+    doc.sit.push({id: 's2', name: 'Verdieping', walls: [], items: []})
+    await goto(page, app, backend, doc)
+    await page.locator('#sit-sheet-footer-schaal').click()
+    await expect(page.locator('#footer-page-scale')).toContainText('Plattegrond 1')
+    await expect(page.locator('#footer-page-scale-keep')).toBeChecked()
+    await page.locator('#footer-page-scale-select').selectOption('100')
+    await page.locator('#footer-close').click()
+    await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:100')
+    const saved = await app.save(backend)
+    expect(saved.footer.schaal).toBe('1:50')
+    expect(saved.sit[0]).toMatchObject({schaal: '1:100', walls: [{x1: 100, x2: 200}]})
+    // the symbol keeps its size on the sheet
+    expect(saved.sit[0].items[0].s).toBe(7)
+    await page.locator('#sit-page-2').click()
+    await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:50')
+})

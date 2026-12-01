@@ -5,7 +5,7 @@
 import CircuitCalculation from './CircuitCalculation.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
-import {socketStackOf} from '../../symbols/symbolShapes.js'
+import {hasIndicator, socketStackOf} from '../../symbols/symbolShapes.js'
 import {CABLE_PLACEMENTS, detailLines, hasPlacement, placementLabel} from '../../model/boardLayout.js'
 import {ROTATION_STEP} from '../../model/tree.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
@@ -197,6 +197,15 @@ export default function PropertiesPanel({
                     <div>
                         <input id="eds-waterproof" type="checkbox" checked={!!properties.h} onChange={(event) => onPropertyChange('h', event.target.checked)} />{' '}
                         {t('oneWire.waterproof')}
+                    </div>
+                </label>
+            )}
+            {/* a switch with an indicator (verklikkerlamp): the cross in its circle; it also follows on the situatieschema */}
+            {hasIndicator(symbolType) && (
+                <label title={t('situation.indicatorHint')}>
+                    <div>
+                        <input id="eds-indicator" type="checkbox" checked={!!properties.v} onChange={(event) => onPropertyChange('v', event.target.checked)} />{' '}
+                        {t('situation.indicator')}
                     </div>
                 </label>
             )}

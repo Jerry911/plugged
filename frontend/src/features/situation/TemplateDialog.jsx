@@ -7,7 +7,7 @@
 import {useEffect, useRef} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {PLAN_TEMPLATES, bestScaleForTemplate, hasDrawing, roomWalls, scaleForTemplate} from '../../model/planTemplates.js'
-import {scaleOf} from '../../model/geometry.js'
+import {pageScaleOf} from '../../model/geometry.js'
 import {getLocale} from '../../i18n/translate.js'
 import Icon from '../../components/Icon.jsx'
 
@@ -38,7 +38,7 @@ function FloorPreview({floor, template}) {
  * Exported for the tests.
  */
 export const templateChoice = (template, project, pageIndex, t) => {
-    const scale = scaleOf(project.footer),
+    const scale = pageScaleOf(project, project.sit[pageIndex]),
         anyDrawing = hasDrawing(project.sit) || (project.wire || []).some((page) => hasDrawing([page]) || page.wires?.length || page.boxes?.length),
         needed = anyDrawing ? scaleForTemplate(template, scale) : bestScaleForTemplate(template),
         pageEmpty = !hasDrawing([project.sit[pageIndex]]),
@@ -58,7 +58,7 @@ export default function TemplateDialog({project, pageIndex, onChoose, onClose}) 
     const {t} = useTranslation()
     const dialog = useRef(null)
     useEffect(() => dialog.current?.querySelector('button.accent:not(:disabled)')?.focus(), [])
-    const currentScale = scaleOf(project.footer)
+    const currentScale = pageScaleOf(project, project.sit[pageIndex])
     return (
         <div
             id="template-dialog"

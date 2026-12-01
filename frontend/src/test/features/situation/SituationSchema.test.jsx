@@ -79,6 +79,67 @@ test('symbols and warnings, auto place, text tool', () => {
     clk(container, 30, 30)
     expect(sit(spy).items.filter((i) => i.kind === 'text')).toHaveLength(1)
 })
+test('arrow keys: a raster step, a fifth with Shift, 1 mm without raster; also after ticking a checkbox, not while typing', () => {
+    const init = P()
+    init.sit[0].items = [{id: 'i1', kind: 'sym', node: 'n1', x: 100, y: 100, r: 0, s: 7}]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    fireEvent.pointerMove(sv(container), {clientX: 5, clientY: 5})
+    fireEvent.pointerDown(container.querySelector('svg.sheet g[style*="move"]'), {clientX: 100, clientY: 100})
+    fireEvent.pointerUp(sv(container))
+    fireEvent.keyDown(document.body, {key: 'ArrowRight'})
+    expect(sit(spy).items[0].x).toBe(105)
+    fireEvent.keyDown(document.body, {key: 'ArrowRight', shiftKey: true})
+    expect(sit(spy).items[0].x).toBe(106)
+    // the waterproof checkbox was just ticked: the arrows still move the symbol
+    fireEvent.click(getById('sym-waterproof'))
+    fireEvent.keyDown(getById('sym-waterproof'), {key: 'ArrowDown'})
+    expect(sit(spy).items[0].y).toBe(105)
+    // typing in a field: the arrows are for the text
+    fireEvent.keyDown(getById('sit-size'), {key: 'ArrowDown'})
+    expect(sit(spy).items[0].y).toBe(105)
+    fireEvent.change(getById('sit-grid'), {target: {value: 'free'}})
+    fireEvent.keyDown(document.body, {key: 'ArrowLeft'})
+    expect(sit(spy).items[0].x).toBe(105)
+})
+test('a door turned the other way on its wall stays turned when moved along it', () => {
+    const init = P()
+    init.sit[0].walls = [wall('w1', 20, 100, 200, 100)]
+    init.sit[0].items = [{id: 'd1', kind: 'door', x: 100, y: 100, r: 180, w: 10}]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    fireEvent.pointerMove(sv(container), {clientX: 5, clientY: 5})
+    fireEvent.pointerDown(container.querySelector('svg.sheet g[style*="move"]'), {clientX: 100, clientY: 100})
+    fireEvent.pointerUp(sv(container))
+    fireEvent.keyDown(document.body, {key: 'ArrowRight'})
+    expect(sit(spy).items[0]).toMatchObject({x: 105, y: 100, r: 180})
+    // down, off the wall: it stays on it
+    fireEvent.keyDown(document.body, {key: 'ArrowDown'})
+    expect(sit(spy).items[0]).toMatchObject({x: 105, y: 100, r: 180})
+})
+test('a switch gets an indicator (verklikkerlamp): a cross in its circle, of its element or of the loose symbol', () => {
+    const init = {...base(), een: [{id: 'e1', name: 'B', tree: [node('n1', 'wissel', [], {label: 'Gang'})]}]}
+    init.sit[0].items = [
+        {id: 'i1', kind: 'sym', node: 'n1', x: 100, y: 100, r: 0, s: 7},
+        {id: 'i2', kind: 'sym', type: 'kruis', x: 150, y: 100, r: 0, s: 7},
+        {id: 'i3', kind: 'sym', type: 'stopcontact', x: 50, y: 100, r: 0, s: 7},
+    ]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    const lines = () => container.querySelectorAll('svg.sheet line').length
+    const select = (index) => {
+        fireEvent.pointerMove(sv(container), {clientX: 5, clientY: 5})
+        fireEvent.pointerDown(container.querySelectorAll('svg.sheet g[style*="move"]')[index], {clientX: 100, clientY: 100})
+        fireEvent.pointerUp(sv(container))
+    }
+    select(0)
+    const before = lines()
+    fireEvent.click(getById('sym-indicator'))
+    expect(spy.project.een[0].tree[0].p.v).toBe(true)
+    expect(lines()).toBe(before + 2)
+    select(1)
+    fireEvent.click(getById('sym-indicator'))
+    expect(sit(spy).items[1].v).toBe(true)
+    select(2)
+    expect(byId('sym-indicator')).toBeNull()
+})
 test('auto place missing components', () => {
     const {spy} = mount(SituationSchema, P(), {pageIndex: 0})
     fireEvent.click(getById('sit-place-all'))

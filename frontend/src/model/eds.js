@@ -171,6 +171,8 @@ function rowToNode(row) {
         }
         node.p = {aantal: toNumber(options.aantal ?? options.aantal_schakelaars) || 1, nr: options.nr || '', details: details.join('\n')}
         if (options.type === 'Contactdoos' && options.is_halfwaterdicht === true) node.p.h = true
+        // a switch with a signal lamp that is not the 'verklikker' symbol (a wissel, kruis, ...): the indicator of the switch
+        if (options.type === 'Schakelaars' && options.heeft_verklikkerlampje === true && node.type !== 'verklikker') node.p.v = true
     }
     // A Lichtcircuit is a switch with its lights in one element (aantal_lichtpunten): with a known switch type it becomes that switch
     // with the lights as a child, so the switch has its own symbol and still operates its lights.
@@ -426,7 +428,7 @@ function edsOptionsOf(node, symbolNames) {
             heeft_signalisatielampje: false,
             is_halfwaterdicht: !!properties.h,
             vertraagde_opening: false,
-            heeft_verklikkerlampje: key === 'verklikker',
+            heeft_verklikkerlampje: key === 'verklikker' || !!properties.v,
             is_trekschakelaar: false,
             normaalGesloten: false,
             sturing: '',

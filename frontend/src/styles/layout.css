@@ -170,6 +170,16 @@
     color: var(--page-icon)
 }
 
+/* the tab of the page being renamed */
+.pagebar .pagename {
+    border: 2px solid var(--accent-border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-weight: 700;
+    background: #fff;
+    color: #10213d
+}
+
 .pagebar .pageact {
     padding: 5px 8px
 }

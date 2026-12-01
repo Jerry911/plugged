@@ -8,7 +8,7 @@ import {allTypes, typeOf} from '../../symbols/symbolLibrary.js'
 import {placedShapesOf} from '../../symbols/symbolShapes.js'
 import Sheet from '../../components/Sheet.jsx'
 import {circuitMarks, placeableNodes} from '../../model/project.js'
-import {formatLength, scaleOf} from '../../model/geometry.js'
+import {formatLength, pageScaleOf} from '../../model/geometry.js'
 import {formatArea, roomArea, roomAt, roomFaces} from '../../model/rooms.js'
 import {isCurved, nearestOnWall, wallLength, wallMiddle, wallPath} from '../../model/wallArc.js'
 import {centredTextBox, placeLabels, symbolExtent} from '../../model/labelPlacement.js'
@@ -256,7 +256,7 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
         wires = page.wires || [],
         boxes = page.boxes || [],
         prefix = editor?.prefix || 'sit',
-        scale = scaleOf(project.footer),
+        scale = pageScaleOf(project, page),
         showLengths = showsLengths(page),
         // the rooms the walls enclose, only worked out when a text asks for the area of its room
         faces = items.some((item) => item.kind === 'text' && item.area) ? roomFaces(walls) : [],
@@ -269,12 +269,12 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
         // text next to a symbol: the marking of the eendraadschema element (A5), unless the user typed their own
         labelOf = (item) => item.mark ?? (item.node && nodes.some((node) => node.id === item.node) ? marks.get(item.node) || '' : ''),
         // the lines of a symbol: of its element of the eendraadschema (name + marking), or of a general library component (`type`, no marking);
-        // a socket is drawn with the 'h' when it is waterproof: the property of the element of the eendraadschema (so it follows there), else
-        // of the loose symbol
+        // a socket is drawn with the 'h' when it is waterproof, a switch with a cross when it has an indicator: the property of the element of
+        // the eendraadschema (so it follows there), else of the loose symbol
         shapesOf = (item) => {
             const node = item.node ? nodes.find((candidate) => candidate.id === item.node) : null,
                 symbolType = itemTypeOf(project, item, nodes)
-            return symbolType && placedShapesOf(symbolType, node ? node.p : {h: item.h})
+            return symbolType && placedShapesOf(symbolType, node ? node.p : {h: item.h, v: item.v})
         },
         // what a symbol really covers (its lines, turned): its marking comes right next to that, not next to the square it is drawn in
         extentOf = (item) =>
@@ -294,6 +294,7 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
             number={number}
             total={total}
             onFooter={onFooter}
+            scaleText={'1:' + scale}
             svgRef={editor?.svgRef}
             sheetId={editor ? prefix + '-sheet' : undefined}
             {...(editor?.sheetEvents || {})}

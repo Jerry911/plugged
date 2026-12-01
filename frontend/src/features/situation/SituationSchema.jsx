@@ -5,6 +5,7 @@
 // symbols, have a line style and a colour; it has no list of elements to place and no starter templates, but can copy a plan of the situatieschema.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {allTypes, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
+import {hasIndicator} from '../../symbols/symbolShapes.js'
 import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
 import {circuitMarks, hiddenNodes, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
@@ -19,12 +20,13 @@ import {
     parseLength,
     rectangleWalls,
     round2,
-    scaleOf,
+    pageScaleOf,
     suggestScale,
     toSheet,
     unionBox,
     wallBox,
 } from '../../model/geometry.js'
+import {rescaledPage} from '../../model/pageScale.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {DEFAULT_ITEM_SIZE, SituationSheet} from './SituationSheet.jsx'
 import TemplateDialog from './TemplateDialog.jsx'
@@ -119,6 +121,9 @@ const WALL_SNAP_DISTANCE = 8
 const DRAWING_BOTTOM = 185
 const isOnSheet = (point) => point.x >= 0 && point.x <= 297 && point.y >= 0 && point.y <= DRAWING_BOTTOM
 const ARROW_DIRECTIONS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}
+// where a key is typed and not meant for the drawing: text fields, lists, sliders (a checkbox or button just ticked or clicked is not)
+const typesHere = (target) =>
+    /TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'color'].includes(target.type))
 const isOpening = (item) => item.kind === 'door' || item.kind === 'window'
 // a wall with this bend (model/wallArc.js); 0 makes it straight again (the key is left out)
 const withBend = (wall, bend) => {
@@ -202,7 +207,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         aim = useRef(null),
         leftPanel = useRef(null),
         rightPanel = useRef(null)
-    const scale = scaleOf(project.footer),
+    // the scale of this page: its own, or that of the project (Kaderinfo)
+    const scale = pageScaleOf(project, page),
         // the lengths show on a plan unless switched off; on the bedradingsschema (mostly schemas of boards) only when switched on
         showLengths = showsLengths(page)
     const updatePage = (patch) =>
@@ -266,11 +272,13 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         const nearest = nearestWallPoint(position),
             {k: _bend, ...straight} = item
         if (nearest.distance >= WALL_SNAP_DISTANCE) return {...straight, ...position}
+        // a door turned the other way on its wall stays turned (it opens to the other side)
+        const turned = item.r != null && Math.abs(Math.round(((item.r || 0) - nearest.angle) / 180)) % 2 === 1
         return {
             ...straight,
             x: round2(nearest.x),
             y: round2(nearest.y),
-            r: round2(nearest.angle),
+            r: round2(nearest.angle + (turned ? 180 : 0)),
             ...(nearest.curvature ? {k: Math.round(nearest.curvature * 1e5) / 1e5} : {}),
         }
     }
@@ -920,7 +928,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     }
     useEffect(() => {
         const onKeyDown = (event) => {
-            if (/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return
+            if (typesHere(event.target)) return
             if (event.key === 'Enter' && endWireAtLastPoint()) return event.preventDefault()
             if (event.key === 'Enter' && measure && !measure.done) return setMeasure({...measure, done: true})
             // copy, cut, paste and duplicate; text selected somewhere on the page is copied as text, as usual
@@ -952,7 +960,9 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 deleteSelection()
                 event.preventDefault()
             } else if (direction) {
-                moveSelection(direction[0] * gridSize, direction[1] * gridSize)
+                // a step of the raster (1 mm without raster); with Shift a fifth of it, to place precisely
+                const step = (freeDrawing ? 1 : gridSize) / (event.shiftKey ? 5 : 1)
+                moveSelection(direction[0] * step, direction[1] * step)
                 event.preventDefault()
             } else if (event.key === 'r') rotateSelection(15)
         }
@@ -1120,9 +1130,11 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 index = current.sit.findIndex((candidate) => candidate.id === page.id),
                 [first, ...rest] = floors,
                 added = (onThisPage ? rest : floors).map((floor) => ({id: newId(), ...floor}))
-            if (onThisPage) sit[index] = {...sit[index], ...first}
-            sit.splice(index + 1, 0, ...added)
-            return {...current, sit, ...(templateScale !== scale ? {footer: {...current.footer, schaal: '1:' + templateScale}} : {})}
+            // a page with a scale of its own: the template gets it on its pages, the project keeps its scale
+            const ownScale = page.schaal ? {schaal: '1:' + templateScale} : {}
+            if (onThisPage) sit[index] = {...sit[index], ...first, ...ownScale}
+            sit.splice(index + 1, 0, ...added.map((floor) => ({...floor, ...ownScale})))
+            return {...current, sit, ...(!page.schaal && templateScale !== scale ? {footer: {...current.footer, schaal: '1:' + templateScale}} : {})}
         })
         setTemplateOpen(false)
         setSelection([])
@@ -1134,8 +1146,16 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         plansToCopy = project.sit.some((sitPage) => sitPage.walls.length || sitPage.items.length)
     // Plattegrond overnemen: the walls, doors, windows, texts (and symbols) of a situatieschema page are added to this page
     const insertPlan = (sitPageIndex, withSymbols) => {
-        const copied = copyPlan(project, project.sit[sitPageIndex], withSymbols)
-        updatePage({walls: [...walls, ...copied.walls], items: [...items, ...copied.items]})
+        const source = project.sit[sitPageIndex],
+            sourceScale = pageScaleOf(project, source)
+        let copied = copyPlan(project, source, withSymbols)
+        // the plan of a page at another scale: an empty page takes over its scale, else the plan is redrawn at the scale of this page
+        if (sourceScale !== scale && !pageEmpty) copied = rescaledPage(copied, sourceScale / scale)
+        updatePage({
+            walls: [...walls, ...copied.walls],
+            items: [...items, ...copied.items],
+            ...(sourceScale !== scale && pageEmpty ? {schaal: '1:' + sourceScale} : {}),
+        })
         setCopyPlanOpen(false)
         setSelection([])
         setTool('select')
@@ -1349,6 +1369,21 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                                     }
                                 />{' '}
                                 {t('situation.waterproof')}
+                            </label>
+                        )}
+                        {selectedItem.kind === 'sym' && hasIndicator(selectedSymbolType) && (
+                            <label title={t('situation.indicatorHint')}>
+                                <input
+                                    id="sym-indicator"
+                                    type="checkbox"
+                                    checked={!!(selectedNode ? selectedNode.p?.v : selectedItem.v)}
+                                    onChange={(event) =>
+                                        selectedNode
+                                            ? setProject(setNodeProperties(project, selectedNode.id, {v: event.target.checked}))
+                                            : updateSelectedItem({v: event.target.checked})
+                                    }
+                                />{' '}
+                                {t('situation.indicator')}
                             </label>
                         )}
                         {selectedItem.kind === 'sym' && !wiring && (
@@ -1679,7 +1714,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                                     id={P + '-dimension-scale'}
                                     data-tour="dim-scale"
                                     onClick={() => {
-                                        setProject({...project, footer: {...project.footer, schaal: '1:' + suggestedScale}})
+                                        if (page.schaal) updatePage({schaal: '1:' + suggestedScale})
+                                        else setProject({...project, footer: {...project.footer, schaal: '1:' + suggestedScale}})
                                         dimensionInput.current?.focus() // the button disappears: Enter has to keep working in the length box
                                     }}
                                 >

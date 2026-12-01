@@ -9,7 +9,7 @@
 // cable the smallest short-circuit current there must reach the upper value. The impedance of the network up to the board is not known
 // from the drawing: it is typed in Kaderinfo, or an assumed value is used (and said so).
 import {flatten} from './tree.js'
-import {scaleOf, fromSheet} from './geometry.js'
+import {pageScaleOf, fromSheet} from './geometry.js'
 import {parseSpecs} from './rules.js'
 
 export const RESISTIVITY = 0.0225 // Ω·mm²/m: copper at its working temperature
@@ -28,9 +28,14 @@ const number = (text) => {
     return Number.isFinite(value) && value > 0 ? value : null
 }
 
-/** Where the symbols linked to these elements stand on the situatieschema: [{page, x, y}] in sheet mm. */
+/** Where the symbols linked to these elements stand on the situatieschema: [{page, x, y}] in metres (each page at its own scale). */
 const placedPoints = (project, ids) =>
-    (project.sit || []).flatMap((page, pageIndex) => (page.items || []).filter((item) => item.node && ids.has(item.node) && Number.isFinite(item.x) && Number.isFinite(item.y)).map((item) => ({page: pageIndex, x: item.x, y: item.y})))
+    (project.sit || []).flatMap((page, pageIndex) => {
+        const scale = pageScaleOf(project, page)
+        return (page.items || [])
+            .filter((item) => item.node && ids.has(item.node) && Number.isFinite(item.x) && Number.isFinite(item.y))
+            .map((item) => ({page: pageIndex, x: fromSheet(item.x, scale), y: fromSheet(item.y, scale)}))
+    })
 
 /** Where the board of a circuit stands on the situatieschema: the symbol linked to its bord, or a loose board symbol; null when not drawn. */
 const boardPoint = (project, boardIds) => {
@@ -38,7 +43,7 @@ const boardPoint = (project, boardIds) => {
         const item = (page.items || []).find(
             (candidate) => Number.isFinite(candidate.x) && Number.isFinite(candidate.y) && ((candidate.node && boardIds.has(candidate.node)) || (!candidate.node && candidate.type === 'bord')),
         )
-        if (item) return {page: pageIndex, x: item.x, y: item.y}
+        if (item) return {page: pageIndex, x: fromSheet(item.x, pageScaleOf(project, page)), y: fromSheet(item.y, pageScaleOf(project, page))}
     }
     return null
 }
@@ -48,8 +53,7 @@ const boardPoint = (project, boardIds) => {
  * or the points are not on it. `board` is the bord node the circuit hangs under (or null).
  */
 export const estimateLength = (project, circuit, boardNode = null) => {
-    const scale = scaleOf(project.footer),
-        ids = new Set(flatten(circuit.children || []).map((node) => node.id)),
+    const ids = new Set(flatten(circuit.children || []).map((node) => node.id)),
         points = placedPoints(project, ids),
         start = boardPoint(project, new Set(boardNode ? [boardNode.id] : []))
     if (!points.length || !start) return null
@@ -58,7 +62,7 @@ export const estimateLength = (project, circuit, boardNode = null) => {
         metres = DROP_PER_POINT
     const left = [...points]
     while (left.length) {
-        const distance = (point) => fromSheet(Math.abs(point.x - here.x) + Math.abs(point.y - here.y), scale) + (point.page === here.page ? 0 : FLOOR_HEIGHT)
+        const distance = (point) => Math.abs(point.x - here.x) + Math.abs(point.y - here.y) + (point.page === here.page ? 0 : FLOOR_HEIGHT)
         left.sort((a, b) => distance(a) - distance(b))
         const next = left.shift()
         metres += distance(next) + DROP_PER_POINT

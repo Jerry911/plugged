@@ -21,8 +21,9 @@ const roundCents = (value) => Math.round(value * 100) / 100
 const countOf = (node) => Math.max(1, Math.round(Number(node.p?.aantal) || 1))
 const DIRECTIONS = new Set(['h', 'v'])
 
-/** The articles of an element type in the price list: the waterproof one first when the element is waterproof. */
-const recipeOf = (list, type, waterproof) => (waterproof && list.symbols[type + '|h']) || list.symbols[type] || null
+/** The articles of an element type in the price list: the waterproof one first when the element is waterproof, the one with an indicator
+ * (type|v, a switch with a verklikkerlamp) when it has one. */
+const recipeOf = (list, type, waterproof, indicator) => (waterproof && list.symbols[type + '|h']) || (indicator && list.symbols[type + '|v']) || list.symbols[type] || null
 
 /**
  * The frames the elements need: [{places, direction, count}]. Every plan symbol linked to an element is one piece of it; those combined
@@ -32,7 +33,7 @@ export function frameNeeds(project, list) {
     const elements = new Map()
     for (const page of project.een || [])
         for (const node of flatten(page.tree)) {
-            const recipe = node.type && recipeOf(list, node.type, !!node.p?.h)
+            const recipe = node.type && recipeOf(list, node.type, !!node.p?.h, !!node.p?.v)
             if (recipe && Number(recipe.places) > 0) elements.set(node.id, {places: Number(recipe.places), pieces: countOf(node)})
         }
     const frames = new Map(),
@@ -82,7 +83,7 @@ export function quoteOf(project, list, options = {}) {
     for (const page of project.een || [])
         for (const node of flatten(page.tree)) {
             if (!node.type || ['kring', 'aansluiting', 'diff', 'zekering', 'hoofdschakelaar'].includes(node.type)) continue
-            const recipe = recipeOf(list, node.type, !!node.p?.h)
+            const recipe = recipeOf(list, node.type, !!node.p?.h, !!node.p?.v)
             if (!recipe) {
                 const name = symbolName(typeOf(project, node.type))
                 noRecipe.set(node.type, {kind: 'noArticles', type: node.type, name, count: (noRecipe.get(node.type)?.count || 0) + countOf(node)})

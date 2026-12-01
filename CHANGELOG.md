@@ -11,12 +11,20 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ### Added
 
+- Switches: a *Verklikkerlamp* checkbox (in the eendraadschema and on the situatieschema) draws the cross in the circle of the switch, like *Waterdicht* draws the h of a socket.
+- Situatieschema and bedradingsschema: a scale per page (Kaderinfo opened on the page): a site plan at 1:200 next to floor plans at 1:50, the drawing keeping its real sizes.
+- Sheets can also be renamed by double-clicking their tab.
+- Situatieschema: Shift + arrow moves a selection a fifth of a raster step; without raster an arrow moves it 1 mm.
 - Professional features, switched on under Mijn account › Professioneel (off for a new account): Offerte, Factuur, Prijzen, Klanten and Facturen.
 - Klanten: a client register (VAT numbers checked), to pick the client of an offerte or invoice.
 - Offerte: the client signs it on the tablet, or at home through a link; the signature is on the PDF and shows when the offerte changes after it.
 - Factuur: from the offerte, adjusted after the installation (material, hours), issued with a number of its own (F2026-0001, in order of date) and never changed afterwards; creditnota's; marked paid.
 - Peppol: the invoice as a Peppol BIS Billing 3.0 e-invoice (UBL) to send through your Peppol access point, with what it would refuse listed first.
 - Offertes and invoices go out by mail through your own mail program (on a tablet: its share sheet with the PDF attached).
+
+### Fixed
+
+- Situatieschema: the arrow keys also move the selection right after ticking a checkbox in Eigenschappen; a door turned the other way on its wall stays turned when it is moved.
 
 ## [1.0.4] - 2026-12-01
 

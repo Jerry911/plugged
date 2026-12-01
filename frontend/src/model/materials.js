@@ -13,6 +13,7 @@ import {flatten} from './tree.js'
 import {parseSpecs} from './rules.js'
 import {circuitLength} from './calculations.js'
 import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
+import {hasIndicator} from '../symbols/symbolShapes.js'
 import {t} from '../i18n/translate.js'
 
 const BOARD_TYPES = new Set(['bord', 'subbord', 'domotica'])
@@ -121,11 +122,12 @@ export function billOfMaterials(project) {
             }
             if (!node.type) continue
             const waterproof = !!node.p?.h,
-                key = node.type + (waterproof ? '|h' : ''),
+                indicator = !!node.p?.v && hasIndicator(symbolType),
+                key = node.type + (waterproof ? '|h' : '') + (indicator ? '|v' : ''),
                 count = countOf(node),
                 perBox = symbolType.sock ? Number(symbolType.sock.n) || 1 : 0
             outlets += count * perBox
-            addTo(elements, key, () => ({type: node.type, name: name + (waterproof ? ' (' + t('materials.waterproof') + ')' : ''), outlets: 0}), '', count)
+            addTo(elements, key, () => ({type: node.type, name: name + (waterproof ? ' (' + t('materials.waterproof') + ')' : '') + (indicator ? ' (' + t('materials.indicator') + ')' : ''), outlets: 0}), '', count)
             elements.get(key).outlets += count * perBox
         }
     }

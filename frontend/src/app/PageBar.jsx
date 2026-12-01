@@ -1,7 +1,9 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // The bar above the eendraadschema, the situatieschema or the bedradingsschema: one button per page, add / rename / duplicate / move / delete a page and,
-// on the eendraadschema, the Controleer button.
+// on the eendraadschema, the Controleer button. A page is renamed in its tab (double-click it, or the pencil): no dialog of the browser, which a
+// browser may have been told to stop showing.
+import {useState} from 'react'
 import {defaultTree} from '../model/boardLayout.js'
 import {newId, withNewIds} from '../model/tree.js'
 import {emptyWiringPage} from '../model/wiring.js'
@@ -14,6 +16,8 @@ import Icon, {CountBadge} from '../components/Icon.jsx'
  */
 export default function PageBar({project, setProject, listKey, pageIndex, setPageIndex, verify}) {
     const {t} = useTranslation()
+    // the name being typed for the page shown (null: not renaming)
+    const [renaming, setRenaming] = useState(null)
     const pages = project[listKey],
         idPrefix = {een: 'eds-page', sit: 'sit-page', wire: 'wire-page'}[listKey],
         setPages = (newPages) => setProject({...project, [listKey]: newPages})
@@ -55,9 +59,11 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
         setPages([...pages.slice(0, pageIndex + 1), {...copy, id: newId(), name: t('common.copyOf', {name: page.name})}, ...pages.slice(pageIndex + 1)])
         setPageIndex(pageIndex + 1)
     }
-    const renamePage = () => {
-        const name = prompt(t('pages.namePrompt'), pages[pageIndex].name)
-        if (name) setPages(pages.map((page, index) => (index === pageIndex ? {...page, name} : page)))
+    const renamePage = () => setRenaming(pages[pageIndex].name)
+    const finishRename = (keep) => {
+        const name = (renaming || '').trim()
+        if (keep && name && name !== pages[pageIndex].name) setPages(pages.map((page, index) => (index === pageIndex ? {...page, name} : page)))
+        setRenaming(null)
     }
     const deletePage = () => {
         setPages(pages.filter((_, index) => index !== pageIndex))
@@ -65,11 +71,42 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
     }
     return (
         <div id={idPrefix + 'bar'} className="tb ui pagebar" data-tour="pagebar">
-            {pages.map((page, index) => (
-                <button key={page.id} id={`${idPrefix}-${index + 1}`} className={index === pageIndex ? 'on' : ''} onClick={() => setPageIndex(index)}>
-                    {page.name}
-                </button>
-            ))}
+            {pages.map((page, index) =>
+                index === pageIndex && renaming != null ? (
+                    <input
+                        key={page.id}
+                        id={idPrefix + '-name'}
+                        className="pagename"
+                        aria-label={t('pages.namePrompt')}
+                        value={renaming}
+                        maxLength={80}
+                        size={Math.max(8, renaming.length + 1)}
+                        autoFocus
+                        onFocus={(event) => event.target.select()}
+                        onChange={(event) => setRenaming(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter') finishRename(true)
+                            else if (event.key === 'Escape') finishRename(false)
+                            event.stopPropagation()
+                        }}
+                        onBlur={() => finishRename(true)}
+                    />
+                ) : (
+                    <button
+                        key={page.id}
+                        id={`${idPrefix}-${index + 1}`}
+                        className={index === pageIndex ? 'on' : ''}
+                        title={index === pageIndex ? t('pages.renameHint') : undefined}
+                        onClick={() => setPageIndex(index)}
+                        onDoubleClick={() => {
+                            setPageIndex(index)
+                            setRenaming(page.name)
+                        }}
+                    >
+                        {page.name}
+                    </button>
+                ),
+            )}
             <button id={idPrefix + '-add'} onClick={addPage}>
                 <Icon name="add" /> {t('pages.add')}
             </button>

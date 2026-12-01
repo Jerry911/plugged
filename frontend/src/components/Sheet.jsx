@@ -13,7 +13,7 @@ const joinFilled = (parts, separator = ' ') => parts.filter((part) => part && St
  * With onFooter the footer cells are clickable to edit them (onFooter(fieldKey)); with a sheetId they get the ids `<sheetId>-footer-<field>`
  * (a page can show several sheets, so the ids are scoped to the sheet).
  */
-export default function Sheet({project, number, total = 2, children, svgRef, onFooter, sheetId, ...svgProps}) {
+export default function Sheet({project, number, total = 2, children, svgRef, onFooter, sheetId, scaleText, ...svgProps}) {
     const {t} = useTranslation()
     const footer = project.footer || {}
     // [x, width, field that opens when clicked, label, value]
@@ -97,7 +97,7 @@ export default function Sheet({project, number, total = 2, children, svgRef, onF
                     <tspan fontSize={FOOTER_TITLE_FONT_SIZE} fill="#666">
                         {t('sheet.cells.scale')}
                     </tspan>{' '}
-                    {footer.schaal || ''}
+                    {scaleText ?? (footer.schaal || '')}
                 </text>
                 {onFooter && (
                     <rect

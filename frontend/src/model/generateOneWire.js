@@ -143,7 +143,11 @@ const orderedEntries = (entries) => [
     ...entries.filter((entry) => !CONTROL_TYPES.has(entry.item.type)),
 ]
 
-const elementOf = (item) => ({id: newId(), type: item.type, label: '', info: '', ...(item.h ? {p: {h: true}} : {}), children: []})
+// waterproof (h) and the indicator of a switch (v) of the loose symbol become properties of the element
+const elementOf = (item) => {
+    const p = {...(item.h ? {h: true} : {}), ...(item.v ? {v: true} : {})}
+    return {id: newId(), type: item.type, label: '', info: '', ...(Object.keys(p).length ? {p} : {}), children: []}
+}
 
 // The entries of a point as groups: every switch on its own (two wissels are two switches in series), but the same lamp or socket more than
 // once (four spots marked B4) is one element with its count, as the eendraadschema draws it (one spot, x4).
@@ -152,7 +156,7 @@ const groupedEntries = (entries) => {
         byKind = new Map()
     entries.forEach((entry) => {
         if (CONTROL_TYPES.has(entry.item.type)) return groups.push([entry])
-        const kind = entry.item.type + (entry.item.h ? '|h' : '')
+        const kind = entry.item.type + (entry.item.h ? '|h' : '') + (entry.item.v ? '|v' : '')
         if (byKind.has(kind)) byKind.get(kind).push(entry)
         else {
             const group = [entry]

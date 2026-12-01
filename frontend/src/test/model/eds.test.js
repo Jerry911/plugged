@@ -511,3 +511,10 @@ test('an import gives the connection, the board and the page the default names o
     setLanguage('fr')
     expect(() => decodeEds('nonsense')).toThrow('Ce fichier .eds n’est pas valide.')
 })
+test('the indicator of a switch (verklikkerlamp) survives an export and import; the plain switch with one stays the verklikker symbol', () => {
+    const back = importEds(exportEds(proj([aansl([kring('A', [el('w', 'wissel', [], {p: {aantal: 1, nr: '', details: '', v: true}}), el('k', 'kruis'), el('v', 'verklikker')])])])).text)
+    const nodes = flatten(back.een[0].tree)
+    expect(nodes.find((n) => n.type === 'wissel').p.v).toBe(true)
+    expect(nodes.find((n) => n.type === 'kruis').p.v).toBeUndefined()
+    expect(nodes.find((n) => n.type === 'verklikker').p.v).toBeUndefined()
+})

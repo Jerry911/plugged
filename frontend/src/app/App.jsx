@@ -832,7 +832,15 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 />
             )}
             {footerDialog && (
-                <FooterDialog key={footerDialog.openedAt} project={project} setProject={setProject} focus={footerDialog.field} onClose={() => setFooterDialog(null)} />
+                <FooterDialog
+                    key={footerDialog.openedAt}
+                    project={project}
+                    setProject={setProject}
+                    focus={footerDialog.field}
+                    onClose={() => setFooterDialog(null)}
+                    // on a plan or a page of the bedradingsschema: also the scale of that page
+                    page={tab === SITUATION_TAB ? {listKey: 'sit', pageIndex: shownSituationPage} : tab === WIRING_TAB ? {listKey: 'wire', pageIndex: shownWiringPage} : null}
+                />
             )}
             <div className="ui">
                 {tab === ONE_WIRE_TAB && (

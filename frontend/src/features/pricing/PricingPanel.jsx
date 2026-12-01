@@ -8,6 +8,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {deletePriceList, fetchPriceList, fetchPriceListGroups, fetchPriceLists, storePriceList} from '../../api/pricingApi.js'
 import {ARTICLE_GROUPS, MAX_FRAME_PLACES, PROTECTION_KINDS, VAT_RATES, newArticleId, newPriceList, normalizePriceList} from '../../model/pricing.js'
 import {allTypes, symbolName} from '../../symbols/symbolLibrary.js'
+import {hasIndicator} from '../../symbols/symbolShapes.js'
 import ArticleSelect from './ArticleSelect.jsx'
 
 const SECTIONS = ['articles', 'symbols', 'frames', 'labour', 'company']
@@ -314,9 +315,9 @@ function Symbols({document, change}) {
         [],
     )
     const nameOf = (key) => {
-        const [type, waterproof] = key.split('|'),
+        const [type, variant] = key.split('|'),
             symbol = types.find((candidate) => candidate.k === type)
-        return (symbol ? symbolName(symbol) : type) + (waterproof ? ' (' + t('materials.waterproof') + ')' : '')
+        return (symbol ? symbolName(symbol) : type) + (variant ? ' (' + t(variant === 'v' ? 'materials.indicator' : 'materials.waterproof') + ')' : '')
     }
     const keys = Object.keys(document.symbols).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
     const setRecipe = (key, recipe) => change({symbols: {...document.symbols, [key]: recipe}})
@@ -328,7 +329,7 @@ function Symbols({document, change}) {
                 <select id="pricing-symbol-add" value={adding} onChange={(event) => setAdding(event.target.value)} aria-label={t('pricing.addSymbol')}>
                     <option value="">{t('pricing.chooseSymbol')}</option>
                     {types
-                        .flatMap((type) => [type.k, ...(type.sock ? [type.k + '|h'] : [])])
+                        .flatMap((type) => [type.k, ...(type.sock ? [type.k + '|h'] : []), ...(hasIndicator(type) ? [type.k + '|v'] : [])])
                         .filter((key) => !document.symbols[key])
                         .map((key) => (
                             <option key={key} value={key}>

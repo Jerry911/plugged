@@ -108,6 +108,20 @@ test.describe('walls and rooms', () => {
         await page.locator('#sit-toggle-lengths').click()
         await expect(sheet).toContainText('5,00 m')
     })
+    test('a wall bends by dragging its middle (clicked first, the handle under the pointer keeps it selected); a window follows', async ({page, app, backend}) => {
+        await goto(page, app, backend, project({sit: [{id: 's1', name: 'P', walls: [wall('w', 40, 60, 120, 60)], items: [{id: 'win', kind: 'window', x: 100, y: 60, r: 0, w: 10}]}]}))
+        // a click right in the middle of the wall: its handle appears there, the wall stays selected
+        await app.clickSheet(80, 60)
+        await expect(page.locator('#sit-wall-w-bend')).toBeVisible()
+        await app.dragSheet([80, 60], [80, 40])
+        await expect(page.locator('#sit-wall-w')).toHaveAttribute('d', /^M40,60A/)
+        const page1 = await sit(app, backend)
+        expect(page1.walls[0].b).toBeCloseTo(-20, 0)
+        // the window went along: on the arc, a little above the straight line, bent with it
+        expect(page1.items[0].y).toBeLessThan(55)
+        expect(page1.items[0].k).toBeGreaterThan(0)
+        await expect(page.locator('#sit-wall-arc')).toBeVisible()
+    })
     test('the length of a wall can be typed in the inspector', async ({page, app, backend}) => {
         await goto(page, app, backend, project({sit: [{id: 's1', name: 'P', walls: [wall('w', 40, 40, 140, 40)], items: []}]}))
         await app.clickSheet(90, 40)

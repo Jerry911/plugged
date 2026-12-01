@@ -7,6 +7,7 @@ import {ZOOM_LEVELS as ZOOMS} from '../../../components/ZoomControls.jsx'
 import {circuitMarks as marksOf} from '../../../model/project.js'
 import {setLanguage, t} from '../../../i18n/translate.js'
 import {formatLength, scaleOf} from '../../../model/geometry.js'
+import {wallLength} from '../../../model/wallArc.js'
 import {baseProject as base, byId, getById, mount, node} from '../../utils.jsx'
 
 const P = () => ({...base(), een: [{id: 'e1', name: 'B', tree: [node('n1', 'stopcontact', [], {label: 'Keuken stopcontact'})]}]})
@@ -1566,4 +1567,66 @@ test('the measuring tool: segments and the total in metres, ends with a double c
     expect(byId('measurement')).toBeNull()
     // never part of the drawing
     expect(spy.project ? JSON.stringify(sit(spy)) : before).toBe(before)
+})
+
+// ---- curved walls ----
+test('a wall is bent by dragging its middle or by typing the bend; doors and windows on it follow the arc; Recht maken', () => {
+    const init = P()
+    init.sit[0].walls = [wall('w', 40, 60, 120, 60)]
+    init.sit[0].items = [{id: 'win', kind: 'window', x: 80, y: 60, r: 0, w: 10}]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    // select the wall: its ends and its middle are handles
+    fireEvent.pointerDown(getById('sit-wall-w'), {clientX: 60, clientY: 60})
+    fireEvent.pointerUp(sv(container))
+    const bend = getById('sit-wall-w-bend')
+    expect(bend).toHaveAttribute('cx', '80')
+    expect(getById('sit-wall-bend')).toHaveValue('0')
+    // dragged 20 mm up: the left normal of a wall drawn to the right points down (y grows downwards), so the bend is -20
+    fireEvent.pointerDown(bend, {clientX: 80, clientY: 60})
+    fireEvent.pointerMove(sv(container), {clientX: 80, clientY: 40})
+    fireEvent.pointerUp(sv(container))
+    expect(sit(spy).walls[0]).toMatchObject({b: -20})
+    expect(getById('sit-wall-w').tagName).toBe('path')
+    expect(getById('sit-wall-w')).toHaveAttribute('d', 'M40,60A50,50 0 0 1 120,60')
+    // the window in the middle went along: on top of the arc, still level there, bent with it
+    const window = sit(spy).items[0]
+    expect(window).toMatchObject({x: 80, y: 40, r: 0})
+    expect(window.k).toBeCloseTo(1 / 50)
+    // the length along the arc, and the bend in metres at 1:50
+    expect(getById('sit-wall-arc')).toHaveTextContent(formatLength(wallLength(sit(spy).walls[0]), 50))
+    expect(getById('sit-wall-bend')).toHaveValue('-' + formatLength(20, 50))
+    // typed: 0,5 m to the other side
+    fireEvent.change(getById('sit-wall-bend'), {target: {value: '0,5'}})
+    fireEvent.blur(getById('sit-wall-bend'))
+    expect(sit(spy).walls[0].b).toBe(10)
+    expect(sit(spy).items[0]).toMatchObject({x: 80, y: 70})
+    expect(sit(spy).items[0].k).toBeLessThan(0)
+    // straight again: the wall a line, the window straight
+    fireEvent.click(getById('sit-wall-straighten'))
+    expect(sit(spy).walls[0].b).toBeUndefined()
+    expect(getById('sit-wall-w').tagName).toBe('line')
+    expect(sit(spy).items[0]).toMatchObject({x: 80, y: 60, r: 0})
+    expect(sit(spy).items[0].k).toBeUndefined()
+})
+
+test('a door or window placed on a curved wall snaps onto the arc, turned and bent along it', () => {
+    const init = P()
+    // a half circle bulging down: from (40, 60) through (80, 100) to (120, 60)
+    init.sit[0].walls = [{...wall('w', 40, 60, 120, 60), b: 40}]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    tool('window')
+    // near the lowest point of the arc
+    clk(container, 80, 97)
+    const [placed] = sit(spy).items
+    expect(placed.x).toBeCloseTo(80, 1)
+    expect(placed.y).toBeCloseTo(100, 1)
+    // travelling from right to left down there (the arc runs from (40,60) through the bottom to (120,60) counter-clockwise)
+    expect(Math.abs(placed.k)).toBeCloseTo(1 / 40, 3)
+    // drawn with its double line along the arc
+    const drawn = getById('sit-item-' + placed.id)
+    expect(drawn.querySelectorAll('path').length).toBeGreaterThanOrEqual(3)
+    // away from any wall: straight
+    tool('window')
+    clk(container, 200, 150)
+    expect(sit(spy).items[1].k).toBeUndefined()
 })

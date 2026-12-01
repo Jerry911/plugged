@@ -773,3 +773,14 @@
 .toolrail, .zoomctl, .gridsel {
     touch-action: none
 }
+
+/* the middle of a selected wall: drag it to bend the wall */
+.bendhandle {
+    cursor: grab
+}
+
+.props-note {
+    margin: 2px 0 6px;
+    font-size: 12px;
+    color: var(--muted, #666)
+}

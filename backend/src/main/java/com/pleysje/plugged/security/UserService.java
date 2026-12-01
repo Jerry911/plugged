@@ -66,6 +66,13 @@ public class UserService {
         this.priceLists = priceLists;
     }
 
+    private com.pleysje.plugged.business.BusinessService business;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBusiness(com.pleysje.plugged.business.BusinessService business) {
+        this.business = business;
+    }
+
     /** Every key of an AI assistant of the user stops (new password, removed account). */
     public void endAiConnections(long userId) {
         if (aiTokens != null) aiTokens.deleteByUserId(userId);
@@ -287,6 +294,7 @@ public class UserService {
         groups.removeMemberEverywhere(id);
         endAiConnections(id);
         if (priceLists != null) priceLists.deleteAll(priceLists.findByOwnerUserId(id));
+        if (business != null) business.removeAll(id);
         users.delete(user);
         log.info("User {} deleted; {} project(s) and {} symbol(s) now belong to user {}", id, moved, movedSymbols, actingAdminId);
     }

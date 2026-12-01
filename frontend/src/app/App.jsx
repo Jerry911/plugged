@@ -22,6 +22,7 @@ import {useOffline} from '../hooks/useOffline.js'
 import {clearOfflineCopies, isOffline, newLocalId, pendingSaves} from '../offline/offlineStore.js'
 import {usePresence} from '../hooks/usePresence.js'
 import {schemaRequestFromSearch} from '../features/project/schemaLink.js'
+import {signTokenFromSearch} from '../api/businessApi.js'
 import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
@@ -43,6 +44,8 @@ const SymbolEditor = lazyComponent(() => import('../features/symbolEditor/Symbol
     ConsentPage = lazyComponent(() => import('../features/ai/ConsentPage.jsx').then((module) => module.default)),
     MaterialsDialog = lazyComponent(() => import('../features/project/MaterialsDialog.jsx').then((module) => module.default)),
     QuoteDialog = lazyComponent(() => import('../features/quote/QuoteDialog.jsx').then((module) => module.default)),
+    InvoiceDialog = lazyComponent(() => import('../features/invoice/InvoiceDialog.jsx').then((module) => module.default)),
+    SignPage = lazyComponent(() => import('../features/quote/SignPage.jsx').then((module) => module.default)),
     QrDialog = lazyComponent(() => import('../features/project/QrDialog.jsx').then((module) => module.QrDialog)),
     SchemaPdfPage = lazyComponent(() => import('../features/project/SchemaPdfPage.jsx').then((module) => module.default))
 import {isProjectEmpty, newProject, normalizeProject} from './projectDocument.js'
@@ -93,6 +96,14 @@ export default function App() {
         return (
             <I18nProvider>
                 <AuthGate>{({user}) => <ConsentPage user={user} />}</AuthGate>
+            </I18nProvider>
+        )
+    // a client opens the link to sign an offerte (/?sign=<token>): the offerte and the signature form, without signing in
+    const signToken = signTokenFromSearch()
+    if (signToken)
+        return (
+            <I18nProvider>
+                <SignPage token={signToken} />
             </I18nProvider>
         )
     const schema = schemaRequestFromSearch()
@@ -160,6 +171,9 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [toast, setStatusMessage] = useToast(),
         [materialsOpen, setMaterialsOpen] = useState(false),
         [quoteOpen, setQuoteOpen] = useState(false),
+        [invoiceOpen, setInvoiceOpen] = useState(false),
+        // the professional features (Mijn account): offerte, factuur, klanten; switched there
+        [professional, setProfessional] = useState(!!user.professional),
         [priceListToOpen, setPriceListToOpen] = useState(null),
         [qrTarget, setQrTarget] = useState(null), // {id, title} of the project whose QR code is shown: the open one (Project menu, Alt+Q) or one from the list
         [newerVersion, setNewerVersion] = useState(null), // somebody else saved the open project while it has unsaved changes here
@@ -660,7 +674,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     onTrashChanged={onTrashChanged}
                     restricted={restricted}
                     onMaterials={() => setMaterialsOpen(true)}
-                    onQuote={() => setQuoteOpen(true)}
+                    onQuote={professional ? () => setQuoteOpen(true) : undefined}
+                    onInvoice={professional ? () => setInvoiceOpen(true) : undefined}
                     onPdf={() => setPrintJob('pdf')}
                     onPrint={() => setPrintJob('print')}
                     onQr={desktop ? undefined : openQr}
@@ -782,6 +797,22 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                         setAccountSection('prices')
                         setTab(ACCOUNT_TAB)
                     }}
+                    onInvoice={() => (setQuoteOpen(false), setInvoiceOpen(true))}
+                    desktop={desktop}
+                />
+            )}
+            {invoiceOpen && (
+                <InvoiceDialog
+                    project={project}
+                    projectId={projectId}
+                    onChange={(invoice) => setProject((current) => ({...current, invoice}))}
+                    onClose={() => setInvoiceOpen(false)}
+                    onManagePrices={(id) => {
+                        setInvoiceOpen(false)
+                        setPriceListToOpen(id ?? null)
+                        setAccountSection('prices')
+                        setTab(ACCOUNT_TAB)
+                    }}
                 />
             )}
             {qrTarget && !desktop && <QrDialog projectId={qrTarget.id} title={qrTarget.title} onClose={() => setQrTarget(null)} />}
@@ -867,6 +898,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                         disabledRules={disabledRules}
                         onRulesChange={setDisabledRules}
                         desktop={desktop}
+                        professional={professional}
+                        onProfessionalChange={setProfessional}
                     />
                 )}
                 {tab === TEACHER_TAB && !user.admin && <TeacherPage />}

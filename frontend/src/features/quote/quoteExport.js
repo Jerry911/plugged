@@ -130,7 +130,7 @@ export function quotePdf(quote, details, company, locale) {
         doc.text(label, MARGIN, y + 7 + index * 5)
         doc.text(String(value), MARGIN + 32, y + 7 + index * 5)
     })
-    const client = [details.client, ...(details.clientAddress || '').split(/\n|,\s*/)].filter(Boolean)
+    const client = [details.client, ...(details.clientAddress || '').split(/\n|,\s*/), details.clientVat && t('pricing.company.vat') + ' ' + details.clientVat].filter(Boolean)
     client.forEach((line, index) => {
         if (index === 0) doc.setFont('helvetica', 'bold')
         doc.text(line, 120, y + 7 + index * 5)
@@ -236,6 +236,21 @@ export function quotePdf(quote, details, company, locale) {
         total(t('quote.optionalSubtotal'), quote.optional.subtotal)
         total(t('quote.optionalTotal', {vat: vatLabel(quote.vat.rate)}), quote.optional.total)
         y += 2
+    }
+    // signed: by the client, for this version
+    if (details.signature?.image) {
+        if (y > BOTTOM - 45) newPage()
+        y += 4
+        doc.setFont('helvetica', 'bold')
+        doc.text(t('signing.forAgreement'), MARGIN, y)
+        doc.setFont('helvetica', 'normal')
+        try {
+            doc.addImage(details.signature.image, 'PNG', MARGIN, y + 2, 60, 20)
+        } catch {
+            // a picture jsPDF cannot read: the name and date say it
+        }
+        doc.text(t('signing.signedBy', {name: details.signature.name, date: new Date(details.signature.date).toLocaleString(locale)}), MARGIN, y + 27)
+        y += 34
     }
     if (details.terms || company.terms) {
         doc.setFontSize(8.5)

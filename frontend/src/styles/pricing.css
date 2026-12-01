@@ -272,3 +272,225 @@ table.pricingtable {
     font-size: 12px;
     color: var(--muted);
 }
+
+/* the professional features: clients, signing, invoices (features/business, features/invoice, features/quote/QuoteSigning) */
+.authmsg.warn {
+    background: var(--warn-bg);
+    border-left: 4px solid var(--warn);
+    color: var(--warn);
+}
+
+.clientrow,
+.customerpicker {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.clientrow > input {
+    flex: 1 1 16em;
+}
+
+.businesstable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 8px 0;
+}
+
+.businesstable th,
+.businesstable td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.businesstable .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.businesstable td.actions {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.businesstable tr.heading td {
+    font-weight: 600;
+    background: var(--hover);
+}
+
+.businesstable tfoot td {
+    font-weight: 600;
+}
+
+.customerform {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 6px 12px;
+    margin: 8px 0;
+}
+
+.customerform label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.customerform .wide,
+.customerform .hint,
+.customerform .tb {
+    grid-column: 1 / -1;
+}
+
+.hint.error {
+    color: var(--danger);
+}
+
+.invoicelines input.text {
+    width: 100%;
+    min-width: 14em;
+}
+
+.invoicelines input.num {
+    width: 6em;
+    text-align: right;
+}
+
+#invoice-compare {
+    font-weight: 600;
+}
+
+.quotesigning {
+    margin: 10px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.quotesigning .tb {
+    margin-top: 6px;
+}
+
+.signedbox {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.signedbox.changed {
+    border-left: 4px solid var(--danger);
+    padding-left: 8px;
+}
+
+.signatureimage {
+    height: 48px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+.signlink {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.signlink input {
+    flex: 1 1 20em;
+    font-family: monospace;
+}
+
+.signaturedialog {
+    width: min(680px, 96vw);
+    z-index: 60;
+}
+
+.signatureform {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.signatureform label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.signatureform label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}
+
+.signaturepad {
+    position: relative;
+}
+
+.signaturepad canvas {
+    width: 100%;
+    aspect-ratio: 3 / 1;
+    background: #fff;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    touch-action: none;
+    cursor: crosshair;
+    display: block;
+}
+
+.signaturehint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8892a0;
+    pointer-events: none;
+}
+
+.signatureclear {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+}
+
+/* the page of the signing link (/?sign=...), for the client */
+.signpage {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+.signhead {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.signhead div {
+    display: flex;
+    flex-direction: column;
+}
+
+.signlogo {
+    max-height: 56px;
+    max-width: 160px;
+}
+
+.signsection {
+    margin-top: 16px;
+}
+
+#sign-done {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}

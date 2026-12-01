@@ -33,6 +33,7 @@ import com.pleysje.plugged.repository.UserRepository;
  *   <li>/api/info : the donate link and contact address of the Info page</li>
  *   <li>GET /api/public/** : what the page of a QR code on a circuit board needs (PublicController): anybody who scans it sees the newest
  *       saved version of that project, without an account</li>
+ *   <li>POST /api/public/sign/{token} : a client signs the offerte of the link he got (PublicSignController)</li>
  * </ul>
  * /api/admin/** is for administrators only. Which projects a user may see and change is decided by ProjectService. The session is a cookie (JSESSIONID); requests that change something carry the CSRF token of
  * the XSRF-TOKEN cookie in the X-XSRF-TOKEN header (see frontend/src/api/http.js). Without a session the API answers 401, not a redirect.
@@ -83,6 +84,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/auth/**", "/api/info").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/public/sign/*").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(ROLE_ADMIN)
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())

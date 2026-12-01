@@ -31,6 +31,8 @@ import AccountPanel from './AccountPanel.jsx'
 import RulesPanel from './RulesPanel.jsx'
 import AiPanel from '../ai/AiPanel.jsx'
 import PricingPanel from '../pricing/PricingPanel.jsx'
+import CustomersPanel from '../business/CustomersPanel.jsx'
+import {InvoicesPanel} from '../invoice/InvoiceList.jsx'
 import Icon from '../../components/Icon.jsx'
 
 /**
@@ -38,9 +40,20 @@ import Icon from '../../components/Icon.jsx'
  * of Controleer he switched off. For an administrator `onUsersChange(users)` is told
  * the accounts after every change (the top bar counts the waiting ones) and `initialSection` chooses the first tab ('users' when someone waits).
  */
-const OWN_SECTIONS = ['account', 'rules', 'prices', 'ai']
+const OWN_SECTIONS = ['account', 'rules', 'prices', 'customers', 'invoices', 'ai']
 
-export default function AccountPage({currentUser, onDeleted, onUsersChange, initialSection = 'account', disabledRules = [], onRulesChange = () => {}, desktop = false, priceListId = null}) {
+export default function AccountPage({
+    currentUser,
+    onDeleted,
+    onUsersChange,
+    initialSection = 'account',
+    disabledRules = [],
+    onRulesChange = () => {},
+    desktop = false,
+    priceListId = null,
+    professional = !!currentUser.professional,
+    onProfessionalChange = () => {},
+}) {
     const {t} = useTranslation()
     const admin = !!currentUser.admin
     const [section, setSection] = useState(admin || OWN_SECTIONS.includes(initialSection) ? initialSection : 'account'),
@@ -123,9 +136,20 @@ export default function AccountPage({currentUser, onDeleted, onUsersChange, init
                     {t('ruleSettings.tab')}
                     {disabledRules.length > 0 && <span className="admincount">{disabledRules.length}</span>}
                 </button>
-                <button id="account-tab-prices" role="tab" aria-selected={section === 'prices'} className={section === 'prices' ? 'on' : ''} onClick={() => setSection('prices')}>
-                    {t('pricing.tab')}
-                </button>
+                {/* the professional features: prices of the offertes, clients, invoices (Mijn account › Professioneel) */}
+                {professional && (
+                    <>
+                        <button id="account-tab-prices" role="tab" aria-selected={section === 'prices'} className={section === 'prices' ? 'on' : ''} onClick={() => setSection('prices')}>
+                            {t('pricing.tab')}
+                        </button>
+                        <button id="account-tab-customers" role="tab" aria-selected={section === 'customers'} className={section === 'customers' ? 'on' : ''} onClick={() => setSection('customers')}>
+                            {t('customers.tab')}
+                        </button>
+                        <button id="account-tab-invoices" role="tab" aria-selected={section === 'invoices'} className={section === 'invoices' ? 'on' : ''} onClick={() => setSection('invoices')}>
+                            {t('invoice.tab')}
+                        </button>
+                    </>
+                )}
                 {/* a student in educational mode does not let an assistant draw for him (the server refuses it as well) */}
                 {!currentUser.restricted && (
                     <button id="account-tab-ai" role="tab" aria-selected={section === 'ai'} className={section === 'ai' ? 'on' : ''} onClick={() => setSection('ai')}>
@@ -148,9 +172,11 @@ export default function AccountPage({currentUser, onDeleted, onUsersChange, init
                     </>
                 )}
             </nav>
-            {section === 'account' && <AccountPanel user={currentUser} onDeleted={onDeleted} />}
+            {section === 'account' && <AccountPanel user={currentUser} onDeleted={onDeleted} professional={professional} onProfessionalChange={onProfessionalChange} />}
             {section === 'rules' && <RulesPanel disabled={disabledRules} onChange={onRulesChange} />}
-            {section === 'prices' && <PricingPanel initialId={priceListId} />}
+            {section === 'prices' && professional && <PricingPanel initialId={priceListId} />}
+            {section === 'customers' && professional && <CustomersPanel />}
+            {section === 'invoices' && professional && <InvoicesPanel />}
             {section === 'ai' && !currentUser.restricted && <AiPanel desktop={desktop} />}
             {admin && !OWN_SECTIONS.includes(section) && message.text && (
                 <p id="admin-message" className={'authmsg ' + (message.kind === 'ok' ? 'info' : 'error')} role="status">

@@ -57,6 +57,29 @@ public class AccountService {
         this.priceLists = priceLists;
     }
 
+    /** His clients, invoices and sign requests (the professional features): part of his data. */
+    private com.pleysje.plugged.business.BusinessService business;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBusiness(com.pleysje.plugged.business.BusinessService business) {
+        this.business = business;
+    }
+
+    /** Whether the professional features are on. */
+    @Transactional(readOnly = true)
+    public boolean professional(long userId) {
+        return user(userId).isProfessional();
+    }
+
+    /** Switches the professional features on or off; what he made with them stays. */
+    @Transactional
+    public boolean setProfessional(long userId, boolean professional) {
+        AppUser user = user(userId);
+        user.setProfessional(professional);
+        log.info("User {} switched the professional features {}", userId, professional ? "on" : "off");
+        return professional;
+    }
+
     private AppUser user(long userId) {
         return users.findById(userId).orElseThrow(() -> new LocalizedStatusException(HttpStatus.UNAUTHORIZED, "auth.signInRequired"));
     }
@@ -112,6 +135,7 @@ public class AccountService {
         account.put("admin", user.isAdmin());
         account.put("approved", user.isApproved());
         account.put("theme", user.getTheme());
+        account.put("professional", user.isProfessional());
         ArrayNode disabledRules = account.putArray("disabledRules");
         user.getDisabledRules().stream().sorted().forEach(disabledRules::add);
         ArrayNode groupList = out.putArray("groups");
@@ -151,6 +175,7 @@ public class AccountService {
                 list.getGroups().forEach(group -> shared.add(group.getName()));
                 node.set("document", JSON.readTree(list.getJson()));
             }
+        if (business != null) business.export(userId, out);
         log.info("User {} exported his data ({} project(s), {} symbol(s))", userId, projectList.size(), symbolList.size());
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(out);
     }
@@ -170,6 +195,7 @@ public class AccountService {
         List<SymbolEntity> ownSymbols = symbols.findByOwnerUserId(userId);
         symbols.deleteAll(ownSymbols);
         if (priceLists != null) priceLists.deleteAll(priceLists.findByOwnerUserId(userId));
+        if (business != null) business.removeAll(userId);
         groups.removeOwnerEverywhere(userId);
         groups.removeMemberEverywhere(userId);
         userService.endAiConnections(userId);

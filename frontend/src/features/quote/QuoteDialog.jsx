@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Project › Offerte: an offerte of the open project with one of the price lists of the user (model/quote.js). The details (number, date,
 // client, VAT, margin, extra lines, ...) are kept in the project (project.quote), so the next time they are there again. What cannot be
-// priced is listed, with where to fix it; the offerte goes out as a PDF and as an Excel workbook.
+// priced is listed, with where to fix it; the offerte goes out as a PDF and as an Excel workbook, or by mail. The client signs it on this
+// device or through a link (QuoteSigning); the invoice starts from it (Project › Factuur). A professional feature (Mijn account).
 import {useEffect, useMemo, useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -11,6 +12,10 @@ import {VAT_RATES, amountOf, normalizePriceList} from '../../model/pricing.js'
 import {quoteOf} from '../../model/quote.js'
 import {download} from '../project/materialsExport.js'
 import {money, optionalRows, quoteNumber, quotePdf, quoteRows, quoteXlsx} from './quoteExport.js'
+import QuoteSigning from './QuoteSigning.jsx'
+import {CustomerPicker} from '../business/CustomersPanel.jsx'
+import {sendByMail} from '../business/sendByMail.js'
+import {clientDetailsOf} from '../../model/customers.js'
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const today = () => new Date().toISOString().slice(0, 10)
@@ -85,7 +90,7 @@ function FreeLines({id, title, hint, lines, onChange, addLabel, articles, margin
     )
 }
 
-export default function QuoteDialog({project, projectId, onChange, onClose, onManagePrices}) {
+export default function QuoteDialog({project, projectId, onChange, onClose, onManagePrices, onInvoice, desktop = false}) {
     const {t, locale} = useTranslation()
     const [lists, setLists] = useState(undefined),
         [list, setList] = useState(null)
@@ -192,13 +197,24 @@ export default function QuoteDialog({project, projectId, onChange, onClose, onMa
                             {t('quote.validDays')}
                             <input id="quote-valid" inputMode="numeric" value={details.validDays} onChange={(event) => set({validDays: event.target.value})} />
                         </label>
-                        <label>
+                        <label className="wide">
                             {t('quote.client')}
-                            <input id="quote-client" value={details.client} onChange={(event) => set({client: event.target.value})} />
+                            <span className="clientrow">
+                                <input id="quote-client" value={details.client} onChange={(event) => set({client: event.target.value, customerId: null, customer: null})} />
+                                <CustomerPicker id="quote-customer" value={details.customerId} typed={details} onPick={(customer) => set(clientDetailsOf(customer))} />
+                            </span>
                         </label>
                         <label>
                             {t('quote.clientAddress')}
-                            <input id="quote-client-address" value={details.clientAddress} onChange={(event) => set({clientAddress: event.target.value})} />
+                            <input id="quote-client-address" value={details.clientAddress} onChange={(event) => set({clientAddress: event.target.value, customer: null})} />
+                        </label>
+                        <label>
+                            {t('customers.fields.vat')}
+                            <input id="quote-client-vat" value={details.clientVat || ''} onChange={(event) => set({clientVat: event.target.value, customer: null})} />
+                        </label>
+                        <label>
+                            {t('customers.fields.email')}
+                            <input id="quote-client-email" type="email" value={details.clientEmail || ''} onChange={(event) => set({clientEmail: event.target.value})} />
                         </label>
                         <label>
                             {t('quote.site')}
@@ -374,6 +390,9 @@ export default function QuoteDialog({project, projectId, onChange, onClose, onMa
                             </div>
                         </>
                     )}
+                    {quote && (
+                        <QuoteSigning details={details} quote={quote} company={company} projectId={projectId} desktop={desktop} onChange={set} fileName={fileName('pdf')} />
+                    )}
                     <div className="tb" style={{marginTop: 8}}>
                         <button id="quote-pdf" className="accent" disabled={!quote} onClick={() => download(quotePdf(quote, details, company, locale), fileName('pdf'), 'application/pdf')}>
                             {t('quote.downloadPdf')}
@@ -381,6 +400,29 @@ export default function QuoteDialog({project, projectId, onChange, onClose, onMa
                         <button id="quote-xlsx" disabled={!quote} onClick={() => download(quoteXlsx(quote, details, company, locale), fileName('xlsx'), XLSX_TYPE)}>
                             {t('quote.downloadXlsx')}
                         </button>{' '}
+                        <button
+                            id="quote-mail"
+                            disabled={!quote}
+                            title={t('quote.mailTitle')}
+                            onClick={() =>
+                                sendByMail({
+                                    to: details.clientEmail || '',
+                                    subject: t('quote.mailSubject', {number: quoteNumber(details), company: company.name || ''}).trim(),
+                                    body: t('quote.mailBody', {client: details.client || '', number: quoteNumber(details), total: money(quote.total, locale), company: company.name || ''}),
+                                    bytes: quotePdf(quote, details, company, locale),
+                                    fileName: fileName('pdf'),
+                                })
+                            }
+                        >
+                            {t('quote.mail')}
+                        </button>{' '}
+                        {onInvoice && (
+                            <>
+                                <button id="quote-invoice" title={t('invoice.menuTitle')} onClick={onInvoice}>
+                                    {t('invoice.make')}
+                                </button>{' '}
+                            </>
+                        )}
                         <button id="quote-manage-prices" onClick={() => onManagePrices(listId)}>
                             {t('quote.managePrices')}
                         </button>

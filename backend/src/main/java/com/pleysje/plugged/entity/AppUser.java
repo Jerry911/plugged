@@ -77,6 +77,14 @@ public class AppUser {
     @Column(length = 20)
     private String theme;
 
+    /**
+     * The professional features are on (Mijn account › Professioneel): offertes, facturen, klanten, signing. Off for a new account: who
+     * draws his own installation does not see them.
+     */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean professional = false;
+
     protected AppUser() {
     }
 
@@ -207,6 +215,14 @@ public class AppUser {
 
     public void setTheme(String theme) {
         this.theme = theme;
+    }
+
+    public boolean isProfessional() {
+        return professional;
+    }
+
+    public void setProfessional(boolean professional) {
+        this.professional = professional;
     }
 
     /** Replaces the rules this user switched off. */

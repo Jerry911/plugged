@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 import {render} from '@testing-library/react'
-import {AllSheets, makePdf} from '../../../features/project/pdfExport.jsx'
+import {AllSheets, makePdf, pdfFileName} from '../../../features/project/pdfExport.jsx'
 import {defaultTree} from '../../../model/boardLayout.js'
 import {t} from '../../../i18n/translate.js'
 import {baseProject as base, node} from '../../utils.jsx'
@@ -53,6 +53,14 @@ test('default file name', async () => {
     const {container} = render(<AllSheets project={p} />)
     await makePdf(p, container)
     expect(save).toHaveBeenLastCalledWith('schema.pdf')
+})
+test('the PDF is named after the address of the installation, else after the project', () => {
+    const footer = {straat: 'Kerkstraat', nr: '12 b001', postcode: '9000', gemeente: 'Gent'}
+    expect(pdfFileName({footer})).toBe('Kerkstraat 12 b001, 9000 Gent.pdf')
+    expect(pdfFileName({footer: {straat: 'Kerkstraat', nr: '1/2'}})).toBe('Kerkstraat 1 2.pdf')
+    expect(pdfFileName({footer: {gemeente: 'Gent'}, name: 'Garage'})).toBe('Gent.pdf')
+    expect(pdfFileName({footer: {}, name: ' Garage: nieuw '})).toBe('Garage nieuw.pdf')
+    expect(pdfFileName({footer: {}})).toBe('schema.pdf')
 })
 
 test('wide boards are exported on several sheets with continuous numbering', () => {

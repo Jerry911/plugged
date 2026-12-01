@@ -438,6 +438,7 @@ export default {
         waterproof: 'Étanche',
         pageScale: {
             title: 'Échelle de {name}',
+            allPages: '(toutes les feuilles sans échelle propre)',
             scale: 'Échelle',
             project: 'Comme le projet ({scale})',
             keep: 'Garder les dimensions (le dessin devient plus grand ou plus petit sur la feuille)',

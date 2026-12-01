@@ -1,19 +1,27 @@
-import {hasIndicator, indicatorMark, placedShapesOf} from '../../symbols/symbolShapes.js'
+import {hasIndicator, placedShapesOf, withIndicator} from '../../symbols/symbolShapes.js'
 import {typeOf} from '../../symbols/symbolLibrary.js'
 import {billOfMaterials} from '../../model/materials.js'
 import {t} from '../../i18n/translate.js'
 import {baseProject, node} from '../utils.jsx'
 
-test('the switches with a circle can have an indicator: the cross of the verklikkerlamp symbol, in their circle', () => {
+test('the switches with a circle can have an indicator: a cross in their circle, drawn large enough to read as one', () => {
     const project = baseProject()
-    const verklikker = typeOf(project, 'verklikker'),
-        schakelaar2 = typeOf(project, 'schakelaar2')
+    const schakelaar2 = typeOf(project, 'schakelaar2')
     expect(['schakelaar', 'schakelaar2', 'wissel', 'kruis', 'dimmer', 'drukknop'].every((k) => hasIndicator(typeOf(project, k)))).toBe(true)
     expect(['stopcontact', 'lichtpunt', 'rolluik', 'verklikker'].some((k) => hasIndicator(typeOf(project, k)))).toBe(false)
-    // the same cross as the library draws in its 'Schakelaar met verklikkerlamp' (the same circle as the tweepolige schakelaar)
-    const crosses = verklikker.shapes.slice(-2)
-    expect(indicatorMark(schakelaar2.shapes)).toEqual(crosses.map(({t: type, x1, y1, x2, y2}) => ({t: type, x1, y1, x2, y2})))
-    expect(placedShapesOf(schakelaar2, {v: true})).toHaveLength(schakelaar2.shapes.length + 2)
+    // the dot of the switch (r 1.75) becomes a white circle of r 3 with a thinner cross in it
+    const shapes = withIndicator(schakelaar2.shapes),
+        circle = shapes.find((shape) => shape.t === 'circle')
+    expect(circle).toEqual({t: 'circle', cx: 11.5, cy: 12, r: 3, f: 2})
+    expect(shapes.slice(-2)).toEqual([
+        {t: 'line', x1: 9.64, y1: 10.14, x2: 13.36, y2: 13.86, sw: 0.8},
+        {t: 'line', x1: 9.64, y1: 13.86, x2: 13.36, y2: 10.14, sw: 0.8},
+    ])
+    expect(placedShapesOf(schakelaar2, {v: true})).toEqual(shapes)
+    // the verklikker symbol of the library: drawn the same as a tweepolige schakelaar with its indicator
+    expect(placedShapesOf(typeOf(project, 'verklikker')).filter((shape) => shape.t !== 'line' || shape.sw)).toEqual(shapes.filter((shape) => shape.t !== 'line' || shape.sw))
+    // a circle that is already large enough keeps its size
+    expect(withIndicator(typeOf(project, 'drukknop').shapes).filter((shape) => shape.t === 'circle').map((shape) => shape.r)).toEqual([4.2, 3])
     expect(placedShapesOf(schakelaar2, {})).toBe(schakelaar2.shapes)
     expect(placedShapesOf(typeOf(project, 'lichtpunt'), {v: true})).toBe(typeOf(project, 'lichtpunt').shapes)
 })

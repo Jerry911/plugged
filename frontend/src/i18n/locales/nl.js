@@ -439,6 +439,7 @@ export default {
         waterproof: 'Waterdicht',
         pageScale: {
             title: 'Schaal van {name}',
+            allPages: '(alle bladen zonder eigen schaal)',
             scale: 'Schaal',
             project: 'Zoals het project ({scale})',
             keep: 'Maten behouden (de tekening wordt groter of kleiner op het blad)',

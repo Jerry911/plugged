@@ -9,11 +9,14 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-01
+
 ### Added
 
-- Switches: a *Verklikkerlamp* checkbox (in the eendraadschema and on the situatieschema) draws the cross in the circle of the switch, like *Waterdicht* draws the h of a socket.
+- Switches: a *Verklikkerlamp* checkbox (in the eendraadschema and on the situatieschema) draws a cross in a larger circle of the switch, like *Waterdicht* draws the h of a socket; the *Schakelaar met verklikkerlamp* is drawn the same way.
 - Situatieschema and bedradingsschema: a scale per page (Kaderinfo opened on the page): a site plan at 1:200 next to floor plans at 1:50, the drawing keeping its real sizes.
 - Sheets can also be renamed by double-clicking their tab.
+- The PDF of a project is named after the address in the Kaderinfo (e.g. `Grensstraat 80, 2950 Kapellen.pdf`), else after the project, instead of `schema.pdf`.
 - Situatieschema: Shift + arrow moves a selection a fifth of a raster step; without raster an arrow moves it 1 mm.
 - Professional features, switched on under Mijn account › Professioneel (off for a new account): Offerte, Factuur, Prijzen, Klanten and Facturen.
 - Klanten: a client register (VAT numbers checked), to pick the client of an offerte or invoice.
@@ -130,7 +133,8 @@ The first release.
 - Three colour themes (Marine, Werkbank, Helder); works on laptops, tablets and phones.
 - Info page with how to use, FAQ, contact through the mail program and a donate link.
 
-[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/Jerry911/plugged/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/Jerry911/plugged/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/Jerry911/plugged/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Jerry911/plugged/compare/v1.0.0...v1.0.2

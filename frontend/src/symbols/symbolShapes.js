@@ -92,11 +92,23 @@ const switchCircle = (shapes = []) =>
 /** Whether a symbol is a switch that can get an indicator (a verklikkerlamp): a checkbox, like waterproof for a socket. */
 export const hasIndicator = (symbolType) => !!symbolType && INDICATOR_TYPES.has(symbolType.k) && !!switchCircle(symbolType.shapes)
 
-/** The cross of the indicator, inside the smallest circle of the switch, as the 'Schakelaar met verklikkerlamp' of the library draws it. */
-export const indicatorMark = (shapes) => {
+// the circle of a switch with an indicator: at least this radius (the small dot of most switches, 1.75, would hide the cross)
+const INDICATOR_RADIUS = 3
+
+/**
+ * The switch with its indicator: the smallest circle (the dot of the switch) drawn at least INDICATOR_RADIUS large, white inside, with the
+ * cross of the lamp in it, slightly thinner than the lines so it stays a cross and not a black dot.
+ */
+export const withIndicator = (shapes) => {
     const circle = switchCircle(shapes),
-        d = round2(circle.r * 0.6)
-    return [lineShape(round2(circle.cx - d), round2(circle.cy - d), round2(circle.cx + d), round2(circle.cy + d)), lineShape(round2(circle.cx - d), round2(circle.cy + d), round2(circle.cx + d), round2(circle.cy - d))]
+        r = Math.max(circle.r, INDICATOR_RADIUS),
+        d = round2(r * 0.62),
+        cross = (x1, y1, x2, y2) => ({...lineShape(round2(circle.cx + x1), round2(circle.cy + y1), round2(circle.cx + x2), round2(circle.cy + y2)), sw: 0.8})
+    return [
+        ...shapes.map((shape) => (shape === circle ? {...shape, r, f: 2} : shape)),
+        cross(-d, -d, d, d),
+        cross(-d, d, d, -d),
+    ]
 }
 
 /**
@@ -105,7 +117,13 @@ export const indicatorMark = (shapes) => {
  * (properties.v) gets a cross in its circle.
  */
 export const placedShapesOf = (symbolType, properties = {}) => {
-    if (properties?.v && hasIndicator(symbolType)) return [...symbolType.shapes, ...indicatorMark(symbolType.shapes)]
+    if (properties?.v && hasIndicator(symbolType)) return withIndicator(symbolType.shapes)
+    // the 'Schakelaar met verklikkerlamp' of the library: its cross in the small dot drawn the same way (the lines inside the dot go)
+    if (symbolType?.k === 'verklikker' && switchCircle(symbolType.shapes)) {
+        const circle = switchCircle(symbolType.shapes),
+            inside = (x, y) => Math.hypot(x - circle.cx, y - circle.cy) <= circle.r * 1.01
+        return withIndicator(symbolType.shapes.filter((shape) => !(shape.t === 'line' && inside(shape.x1, shape.y1) && inside(shape.x2, shape.y2))))
+    }
     const stack = socketStackOf(symbolType, properties)
     if (!stack) return symbolType.shapes
     const waterproof = !!(symbolType.sock.h || properties.h)

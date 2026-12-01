@@ -51,12 +51,19 @@ const InstallationNote = ({project}) => {
 
 export const FooterForm = ({project, setProject, focus, page}) => {
     const {t} = useTranslation()
+    // opened on the scale of a page while the schema has several pages (or this page has a scale of its own): the scale of that page is
+    // meant, not the one of the project that all other pages follow
+    const pages = page ? project[page.listKey] || [] : [],
+        pageScaleMeant = focus === 'schaal' && !!page && (pages.length > 1 || !!pages[page.pageIndex]?.schaal)
     const input = (field) => (
         <div key={field}>
-            <label htmlFor={'footer-' + field}>{t('footer.fields.' + field)}</label>
+            <label htmlFor={'footer-' + field}>
+                {t('footer.fields.' + field)}
+                {field === 'schaal' && pages.length > 1 && <small id="footer-schaal-all"> {t('situation.pageScale.allPages')}</small>}
+            </label>
             <input
                 id={'footer-' + field}
-                autoFocus={focus === field}
+                autoFocus={focus === field && !(field === 'schaal' && pageScaleMeant)}
                 data-tour={'footer-' + field}
                 inputMode={NUMBER_FIELDS.has(field) ? 'decimal' : undefined}
                 value={project.footer[field] || ''}
@@ -67,7 +74,7 @@ export const FooterForm = ({project, setProject, focus, page}) => {
     return (
         <>
             <div className="form">{FOOTER_FIELDS.map(input)}</div>
-            {page && <PageScaleFields project={project} setProject={setProject} listKey={page.listKey} pageIndex={page.pageIndex} />}
+            {page && <PageScaleFields project={project} setProject={setProject} listKey={page.listKey} pageIndex={page.pageIndex} focused={pageScaleMeant} />}
             <p className="footer-group" style={{margin: '10px 0 4px'}}>
                 <b>{t('footer.measurements')}</b> <small>{t('footer.measurementsHint')}</small>
             </p>
@@ -90,7 +97,7 @@ export const FooterForm = ({project, setProject, focus, page}) => {
  * 1:50). A page with a drawing keeps its real sizes (redrawn larger or smaller on the sheet) unless unticked: then the drawing stays on the
  * sheet and its sizes change, as when the scale of the project changes.
  */
-export const PageScaleFields = ({project, setProject, listKey, pageIndex}) => {
+export const PageScaleFields = ({project, setProject, listKey, pageIndex, focused = false}) => {
     const {t} = useTranslation()
     const [keepSizes, setKeepSizes] = useState(true)
     const page = project[listKey]?.[pageIndex]
@@ -113,7 +120,7 @@ export const PageScaleFields = ({project, setProject, listKey, pageIndex}) => {
             <div className="form">
                 <div>
                     <label htmlFor="footer-page-scale-select">{t('situation.pageScale.scale')}</label>
-                    <select id="footer-page-scale-select" value={page.schaal ? String(scale) : ''} onChange={(event) => choose(event.target.value)}>
+                    <select id="footer-page-scale-select" autoFocus={focused} value={page.schaal ? String(scale) : ''} onChange={(event) => choose(event.target.value)}>
                         <option value="">{t('situation.pageScale.project', {scale: '1:' + projectScale})}</option>
                         {scales.map((candidate) => (
                             <option key={candidate} value={String(candidate)}>

@@ -551,6 +551,9 @@ test('a plan has a scale of its own, set in the Kaderinfo: the drawing keeps its
     await goto(page, app, backend, doc)
     await page.locator('#sit-sheet-footer-schaal').click()
     await expect(page.locator('#footer-page-scale')).toContainText('Plattegrond 1')
+    // with two plans the click on the scale is about this plan: its own scale has the focus, the one of the project says it is for all
+    await expect(page.locator('#footer-page-scale-select')).toBeFocused()
+    await expect(page.locator('#footer-schaal-all')).toBeVisible()
     await expect(page.locator('#footer-page-scale-keep')).toBeChecked()
     await page.locator('#footer-page-scale-select').selectOption('100')
     await page.locator('#footer-close').click()
@@ -562,4 +565,11 @@ test('a plan has a scale of its own, set in the Kaderinfo: the drawing keeps its
     expect(saved.sit[0].items[0].s).toBe(7)
     await page.locator('#sit-page-2').click()
     await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:50')
+    // the scale of the project changes the plans without a scale of their own only
+    await page.locator('#sit-sheet-footer-schaal').click()
+    await page.locator('#footer-schaal').fill('1:75')
+    await page.locator('#footer-close').click()
+    await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:75')
+    await page.locator('#sit-page-1').click()
+    await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:100')
 })

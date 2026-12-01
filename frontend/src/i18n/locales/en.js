@@ -438,6 +438,7 @@ export default {
         waterproof: 'Waterproof',
         pageScale: {
             title: 'Scale of {name}',
+            allPages: '(all sheets without a scale of their own)',
             scale: 'Scale',
             project: 'As the project ({scale})',
             keep: 'Keep the sizes (the drawing becomes larger or smaller on the sheet)',

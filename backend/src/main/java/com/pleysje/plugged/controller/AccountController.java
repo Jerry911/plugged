@@ -35,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
  *       (400 for an id that is not a rule id, or too many)</li>
  *   <li>GET /api/account/theme: {theme}, the colours of the interface he chose (marine, werkbank or helder); PUT /api/account/theme {theme}
  *       stores them (400 for another name)</li>
+ *   <li>GET /api/account/professional: {professional}, whether the professional features are on; PUT /api/account/professional
+ *       {professional} switches them</li>
  *   <li>DELETE /api/account {password}: removes his account and what is his, and signs him out (403 wrong password, 409 for the primary
  *       administrator)</li>
  * </ul>
@@ -80,6 +82,16 @@ public class AccountController {
     @PutMapping("/theme")
     public Map<String, String> setTheme(@Valid @RequestBody AuthRequests.ThemeSetting body, Authentication authentication) {
         return ApiLog.run(log, "PUT /api/account/theme", "", () -> Map.of("theme", accounts.setTheme(Authentications.userId(authentication), body.theme())));
+    }
+
+    @GetMapping("/professional")
+    public Map<String, Boolean> professional(Authentication authentication) {
+        return Map.of("professional", accounts.professional(Authentications.userId(authentication)));
+    }
+
+    @PutMapping("/professional")
+    public Map<String, Boolean> setProfessional(@RequestBody AuthRequests.ProfessionalSetting body, Authentication authentication) {
+        return ApiLog.run(log, "PUT /api/account/professional", "", () -> Map.of("professional", accounts.setProfessional(Authentications.userId(authentication), body.professional())));
     }
 
     @DeleteMapping

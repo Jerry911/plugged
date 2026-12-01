@@ -53,6 +53,10 @@ export class FakeBackend {
     info = {...testInfo} // GET /api/info: what the "test" profile of the real application says
     disabledRules = [] // the rules of Controleer the user switched off
     theme = 'marine' // the colours of the interface (Account → Mijn account)
+    professional = true // the professional features (Mijn account): offerte, factuur, klanten
+    customers = new Map() // id → {id, name, updated, document}
+    invoices = [] // {id, kind, number, date, total, clientName, projectId, creditFor, paid, created, document}
+    signRequests = [] // {id, token, projectId, document, created, expires, signedAt, signerName, signature}
     qrKeys = new Map() // project id -> the secret of its QR code (made the first time it is asked for)
     newQrKey() {
         return Array.from({length: 32}, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'[Math.floor(Math.random() * 64)]).join('')
@@ -152,7 +156,64 @@ export class FakeBackend {
             return this.projects.has(id) && key && this.qrKeys.get(id) === key ? json(this.projects.get(id)) : empty(404)
         }
         if (path === '/api/public/symbols') return json(this.symbols.filter((s) => s.builtin))
-        if (path === '/api/auth/status') return json({setupRequired: false, adminEmail: testInfo.contactEmail, user: FAKE_USER})
+        if (path === '/api/auth/status') return json({setupRequired: false, adminEmail: testInfo.contactEmail, user: {...FAKE_USER, professional: this.professional}})
+        // the professional features (backend business/BusinessController)
+        if (path === '/api/account/professional') {
+            if (m === 'PUT') this.professional = !!JSON.parse(req.postData()).professional
+            return json({professional: this.professional})
+        }
+        if (path.startsWith('/api/customers')) {
+            const id = Number(path.split('/')[3])
+            if (m === 'GET') return json([...this.customers.values()].sort((a, b) => a.name.localeCompare(b.name)))
+            if (m === 'DELETE') return this.customers.delete(id), empty()
+            const document = JSON.parse(req.postData()).document,
+                customer = {id: id || this.customers.size + 1, name: document.name, updated: this.now(), document}
+            this.customers.set(customer.id, customer)
+            return json(customer, id ? 200 : 201)
+        }
+        if (path.startsWith('/api/invoices')) {
+            const id = Number(path.split('/')[3]),
+                summary = ({document: _document, ...rest}) => rest
+            if (path.endsWith('/paid')) {
+                const invoice = this.invoices.find((candidate) => candidate.id === id)
+                invoice.paid = JSON.parse(req.postData()).paid
+                return json(summary(invoice))
+            }
+            if (id) return json(this.invoices.find((candidate) => candidate.id === id))
+            if (m === 'POST') {
+                const issue = JSON.parse(req.postData()),
+                    year = Number(issue.date.slice(0, 4)),
+                    seq = this.invoices.filter((candidate) => candidate.kind === issue.kind && candidate.date.startsWith(String(year))).length + 1
+                const invoice = {...issue, id: this.invoices.length + 1, number: (issue.kind === 'credit' ? 'C' : 'F') + year + '-' + String(seq).padStart(4, '0'), paid: null, created: this.now()}
+                this.invoices.push(invoice)
+                return json(invoice, 201)
+            }
+            const project = new URL(req.url()).searchParams.get('project')
+            return json(this.invoices.filter((invoice) => project == null || String(invoice.projectId) === project).map(summary).reverse())
+        }
+        if (path.startsWith('/api/sign-requests')) {
+            const id = Number(path.split('/')[3])
+            if (m === 'DELETE') return (this.signRequests = this.signRequests.filter((request) => request.id !== id)), empty()
+            if (m === 'POST') {
+                const create = JSON.parse(req.postData()),
+                    request = {id: this.signRequests.length + 100, token: 'tok' + Math.random().toString(36).slice(2, 12), projectId: create.projectId, document: create.document, created: this.now(), expires: '2099-01-01T00:00:00Z', signedAt: null, signerName: null, signature: null}
+                this.signRequests.push(request)
+                return json(request, 201)
+            }
+            const project = Number(new URL(req.url()).searchParams.get('project'))
+            return json(this.signRequests.filter((request) => request.projectId === project).map(({document: _document, ...rest}) => rest).reverse())
+        }
+        if (path.startsWith('/api/public/sign/')) {
+            const request = this.signRequests.find((candidate) => candidate.token === decodeURIComponent(path.split('/')[4]))
+            if (!request) return json({detail: 'niet gevonden'}, 404)
+            if (m === 'POST') {
+                if (request.signedAt) return json({detail: 'al getekend'}, 409)
+                const signing = JSON.parse(req.postData())
+                Object.assign(request, {signedAt: this.now(), signerName: signing.name, signature: signing.signature})
+            }
+            const {document, created, expires, signedAt, signerName, signature} = request
+            return json({document, created, expires, signedAt, signerName, signature})
+        }
         if (path === '/api/groups') return json([])
         if (path === '/api/info') return json(this.info)
         // Account → Prijzen (only own price lists here, not shared)
@@ -283,6 +344,8 @@ class RealBackend {
         await this.request.put('/api/account/rules', {data: {disabled: []}})
         // the default colours again (a test may have chosen another theme)
         await this.request.put('/api/account/theme', {data: {theme: 'marine'}})
+        // the professional features on (offerte, factuur), as in the fake
+        await this.request.put('/api/account/professional', {data: {professional: true}})
     }
     /** stores `doc` as project n of the test */
     async seed(n, doc) {

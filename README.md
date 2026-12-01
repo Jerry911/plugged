@@ -49,6 +49,39 @@ To make a port permanent without environment variables:
 ## Data
 Every project is saved as one JSON document (with its owner and the groups it is shared with) in a file-based H2 database: `backend/data/plugged` when you run from `backend/`, the `plugged-data` volume (`/data`) in Docker. Override the location with `SPRING_DATASOURCE_URL` (e.g. `jdbc:h2:file:/some/dir/plugged`). The symbols are stored in the same database: the standard ones shared by everybody, the own ones per user or group. Use **JSON ↑ / JSON ↓** in the header to export and import a project file.
 
+## Professional features
+Who draws his own installation does not need offertes or invoices: they are **professional features**, off for a new account and switched on
+under Account › Mijn account › **Professioneel** (`users.professional`, `GET/PUT /api/account/professional`, `user.professional` in
+`/api/auth/status`). Only then the Project menu has **Offerte** and **Factuur**, and the Account page the tabs **Prijzen**, **Klanten** and
+**Facturen**; the server refuses to make clients, invoices or signing links without it (403 `business.notProfessional`). What was made stays
+readable when it is switched off. The workflow on site:
+
+1. Walk through the building with the client and draw it; **Offerte** prices the bill of materials (below).
+2. The client **signs** it on the spot, on the tablet (*Nu laten tekenen*: name, a signature drawn with finger or pen, "voor akkoord"), or at home:
+   *Tekenlink maken* makes a link (`/?sign=<token>`, 30 days, one signature) the electrician copies or mails; the client sees the offerte on that
+   page (`features/quote/SignPage.jsx`, no account), downloads its PDF and signs. The signature comes into the offerte the next time it is
+   opened. It is kept with the version and total it was given for (`project.quote.signature`), so a change afterwards shows, and it is on the
+   PDF. A link needs a server the client can reach: not in the desktop program.
+3. After the installation, **Factuur** starts from the offerte (material, labour, extra lines; options the client took can be added) and the
+   electrician changes what turned out differently: other material, more hours (*nacalculatie*; the dialog compares the total with the
+   offerte). A deposit already paid is deducted. The draft lives in the project (`project.invoice`) until it is **issued**: the server gives it
+   the next number of its series (`F2026-0001`; creditnota's `C2026-0001`), in order of date, and it never changes again
+   (`business/InvoiceEntity`); a mistake is corrected with a **creditnota** from the issued invoice.
+4. The invoice goes out as a **PDF** (with the gestructureerde mededeling for the payment) and as a **Peppol e-invoice** (UBL 2.1 after Peppol BIS
+   Billing 3.0 / EN 16931, `model/ubl.js`, the PDF inside). Belgian companies have to exchange structured e-invoices over Peppol since
+   1 January 2026; private clients do not. Plugged has no Peppol access point of its own: the electrician uploads the file to his (his
+   accounting software, Billit, Digiteal, B2Brouter, ...), which delivers it to the client's KBO number (scheme 0208). Before the download
+   Plugged lists what an access point would refuse (no VAT or KBO number, no IBAN, a client without a Belgian VAT number, ...).
+
+**Mail**: Plugged never sends e-mail itself. *Mailen* hands the PDF to the share sheet of a tablet or phone (Web Share), or downloads it and
+opens the user's own mail program with the address, subject and text filled in (`mailto:`, `features/business/sendByMail.js`).
+
+**Klanten** (Account › Klanten, `business/CustomerEntity`, `GET/POST/PUT/DELETE /api/customers`): name, contact, address, VAT number (Belgian
+ones checked modulo 97), e-mail, phone. An offerte or invoice picks its client there, or stores the one typed in it. **Facturen** lists every
+issued invoice and creditnota with PDF, Peppol, mail and *betaald*. Clients, invoices and signing requests are in the copy of *Mijn gegevens*
+and removed with the account. API: `GET/POST /api/invoices`, `GET /api/invoices/{id}`, `PUT /api/invoices/{id}/paid`,
+`GET/POST/DELETE /api/sign-requests`, and for the client without an account `GET/POST /api/public/sign/{token}`.
+
 ## Offerte (price lists)
 A professional user keeps what he pays for his material in **price lists** (Account › **Prijzen**, `features/pricing/PricingPanel.jsx`; stored by the server as JSON owned by the editor, `pricing/PriceListService`, `GET/POST/PUT/DELETE /api/price-lists`). A list is his own; he can share it with his groups (their members use it and can copy it, only the owner changes it; a save names its version, 409 when it changed since). A new list (`model/pricing.js`, `newPriceList`) already has the usual articles without prices: mechanisms, centre plates and rockers, cover frames of 1 to 4 places horizontal and vertical, flush boxes, light and appliance points, XVB/VOB cables, breakers, differentials, boards. Parts of a price list:
 - **Artikels**: code, description, kind, unit (piece or metre), purchase price excl. VAT and labour minutes. A cable article names its designation (`XVB 3G2,5`, compared without spaces, fire class or `mm²`), a protection article its kind and specs (`2P B16`, `2P 40A 30mA`; what it leaves out matches anything).
@@ -220,6 +253,7 @@ Everything under `/api/` needs a signed-in user (401 otherwise), except `/api/au
 ## Situatieschema drawing
 - Drawing and dragging snap to the grid points (the *Raster* choice bottom right, the only control there; a blue marker shows the snapped point, with a preview for walls and rooms). Its last choice, **Vrij (geen raster)**, draws at any position.
 - Zoom with the − / % / + buttons in the top right of the drawing (50%–400%); click the percentage to reset.
+- **Curved walls**: select a wall and drag the white dot in its middle, or type its *Bocht* in metres (a minus for the other side; 0 or *Recht maken*: straight). The wall is the arc through its ends and that middle (`wall.b`, the distance of the middle from the straight line along its left normal; `model/wallArc.js`). Rooms follow the arc and their floor area counts the bulge, box selection and *Maten* (the length along the arc) too. A door or window snaps onto the arc, turned with it, and its gap and the lines of a window follow the curve (`item.k`, the curvature there); the openings on a wall stay on it when it is bent.
 - **Kamer** asks for the name of the room once its four walls are drawn (Cancel or nothing typed: the walls only) and puts it in the middle with its floor area under it (`roomLabel` in `model/planTemplates.js`; the area of a text with *Oppervlakte van de kamer eronder* is worked out from the walls around it, `model/rooms.js`).
 - **Meten** (the folding rule under the tools of the rail opens a small panel with *Meten* and *Schaal van het plan*; key E, English M, French G, chooses *Meten* directly): click points along a route (a cable run, a wall); every segment and, from two on, the total are written in metres at the scale of the project. A double click, Enter or a right click ends it, Esc clears it, another tool or sheet removes it. It is only on the screen, never part of the drawing.
 - **Plan as background** (the picture entry under *Meten* in the rail opens its panel: choose, visibility, print, move, another plan, remove; the scale is *Schaal van het plan* in the *Meten* panel; `model/underlay.js`, `features/situation/underlayImage.js`): a page of a PDF (which page is asked when there are several) or a PNG/JPEG/WebP picture goes behind the sheet (`page.underlay = {src, x, y, w, h, opacity, print, name}`), fitted in the drawing area. *Schaal van het plan*: click two points whose real distance you know (a dimension line) and type it: the plan grows or shrinks around the first point to the scale of the project. *Verschuiven*: drag it into place. The slider sets how strongly it shows; *Afdrukken* (on by default) also puts it in the PDF and the print. It is part of the project, so it is kept small: a file of at most 20 MB is read, turned into a JPEG of at most 2400 pixels and 800 kB (lower quality first, then fewer pixels), and all plans of one project together stay under 3 MB (a save is one request of at most 5 MB). pdf.js is loaded only when a PDF is chosen and is not stored by the service worker at installation. The AI link does not show the image to an assistant (`ai/Underlays.java`: `get_project` gives a placeholder, `save_project` puts the stored image back).

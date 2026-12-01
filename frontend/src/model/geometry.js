@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure helpers for the situatieschema: real-world dimensions (via the footer scale) and hit testing.
 // Coordinates on the sheet are millimetres of an A4 landscape sheet (297 x 210).
+import {straightPieces, wallPoints} from './wallArc.js'
 import {getLocale} from '../i18n/translate.js'
 
 const METRES_PER_UNIT = {mm: 0.001, cm: 0.01, m: 1}
@@ -108,13 +109,13 @@ export const segmentHitsBox = (ax, ay, bx, by, box) => {
 
 export const boxesOverlap = (a, b) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0
 
-/** The box around a wall, with a small margin. */
-export const wallBox = (wall) => ({
-    x0: Math.min(wall.x1, wall.x2) - 0.8,
-    y0: Math.min(wall.y1, wall.y2) - 0.8,
-    x1: Math.max(wall.x1, wall.x2) + 0.8,
-    y1: Math.max(wall.y1, wall.y2) + 0.8,
-})
+/** The box around a wall (around its arc when it is curved), with a small margin. */
+export const wallBox = (wall) => {
+    const points = wallPoints(wall),
+        xs = points.map((point) => point.x),
+        ys = points.map((point) => point.y)
+    return {x0: Math.min(...xs) - 0.8, y0: Math.min(...ys) - 0.8, x1: Math.max(...xs) + 0.8, y1: Math.max(...ys) + 0.8}
+}
 
 /** Approximate extent of an item on the sheet (used for box selection and the delete button). */
 export const itemBox = (item) => {
@@ -140,6 +141,8 @@ export const unionBox = (boxes) =>
 
 /** The walls and items inside (or touching) the selection rectangle, as selection entries {k: 'wall' | 'item', id}. */
 export const hitsInBox = (box, walls, items) => [
-    ...walls.filter((wall) => segmentHitsBox(wall.x1, wall.y1, wall.x2, wall.y2, box)).map((wall) => ({k: 'wall', id: wall.id})),
+    ...walls
+        .filter((wall) => straightPieces(wall).some((piece) => segmentHitsBox(piece.x1, piece.y1, piece.x2, piece.y2, box)))
+        .map((wall) => ({k: 'wall', id: wall.id})),
     ...items.filter((item) => boxesOverlap(itemBox(item), box)).map((item) => ({k: 'item', id: item.id})),
 ]

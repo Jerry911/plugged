@@ -83,6 +83,10 @@ public final class AuthRequests {
             @NotNull(message = "account.invalidTheme") @Pattern(regexp = THEME_PATTERN, message = "account.invalidTheme") String theme) {
     }
 
+    /** PUT /api/account/professional: the professional features on or off. */
+    public record ProfessionalSetting(boolean professional) {
+    }
+
     public record DeleteAccount(String password) {
     }
 

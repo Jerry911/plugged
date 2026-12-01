@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The rooms of a floor plan: the closed areas the walls enclose. Walls are loose segments (sheet millimetres), joined end to end, at
 // T-junctions (an end on another wall) and where they cross; the rooms are the faces of that planar graph, without the outside.
+import {straightPieces} from './wallArc.js'
 import {fromSheet} from './geometry.js'
 import {flatten} from './tree.js'
 
@@ -40,7 +41,9 @@ const signedArea = (points) => points.reduce((sum, point, index) => {
  * The rooms enclosed by the walls: [{points, area}] with `area` in sheet mm² (positive), the smallest first. A wall that ends in the
  * middle of a room (a dangling end) does not split it.
  */
-export const roomFaces = (walls = []) => {
+export const roomFaces = (allWalls = []) => {
+    // 0. a curved wall as short straight pieces along its arc (model/wallArc.js), so the room follows it and its area counts the bulge
+    const walls = allWalls.flatMap(straightPieces)
     // 1. split every wall where another wall meets or crosses it
     const segments = []
     walls.forEach((wall, index) => {

@@ -5,6 +5,7 @@
 import {useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {deleteMyAccount, exportMyData, saveTheme} from '../../api/authApi.js'
+import {saveProfessional} from '../../api/businessApi.js'
 import {applyTheme, DEFAULT_THEME, THEMES} from '../../app/theme.js'
 import {ChangePasswordForm, Field, Message, useSubmit} from '../auth/AuthScreens.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -13,14 +14,22 @@ import Icon from '../../components/Icon.jsx'
  * `user` the signed-in user ({primary}: the primary administrator cannot remove his account); `onDeleted()` after the account
  * was removed (the editor then signs out).
  */
-export default function AccountPanel({user, onDeleted}) {
+export default function AccountPanel({user, onDeleted, professional = !!user.professional, onProfessionalChange = () => {}}) {
     const {t} = useTranslation()
     const [exportResult, setExportResult] = useState(null),
         [exporting, setExporting] = useState(false),
         [confirmPassword, setConfirmPassword] = useState(''),
         [confirmed, setConfirmed] = useState(false),
         [theme, setTheme] = useState(() => document.documentElement.dataset.theme || DEFAULT_THEME),
-        [themeError, setThemeError] = useState('')
+        [themeError, setThemeError] = useState(''),
+        [professionalError, setProfessionalError] = useState('')
+    // the professional features show at once; the server keeps the choice
+    const switchProfessional = async (on) => {
+        onProfessionalChange(on)
+        const result = await saveProfessional(on)
+        if (!result.ok) onProfessionalChange(!on)
+        setProfessionalError(result.ok ? '' : result.error)
+    }
     const {busy, error, submit} = useSubmit()
     // the new colours show at once; the server keeps them for the next sign-in, on any device
     const chooseTheme = async (name) => {
@@ -57,6 +66,16 @@ export default function AccountPanel({user, onDeleted}) {
                     {t(role)}
                 </span>
             </div>
+            <section id="account-professional" className="accountcard">
+                <h3>
+                    <Icon name="star" size={18} /> {t('account.professional.title')}
+                </h3>
+                <p>{t('account.professional.text')}</p>
+                <label className="check">
+                    <input id="account-professional-on" type="checkbox" checked={professional} onChange={(event) => switchProfessional(event.target.checked)} /> {t('account.professional.on')}
+                </label>
+                <Message id="account-professional-error" kind="error" text={professionalError} />
+            </section>
             <section id="account-theme" className="accountcard">
                 <h3>
                     <Icon name="palette" size={18} /> {t('account.theme.title')}

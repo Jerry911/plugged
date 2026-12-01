@@ -29,6 +29,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {DEFAULT_ITEM_SIZE, SituationSheet} from './SituationSheet.jsx'
 import TemplateDialog from './TemplateDialog.jsx'
 import {hasDrawing, roomLabel, templatePages} from '../../model/planTemplates.js'
+import {STRAIGHT, bendTowards, isCurved, nearestOnWall, wallLength} from '../../model/wallArc.js'
 import {MAX_PROJECT_IMAGE_BYTES, calibratedUnderlay, fittedUnderlay, imageBytes, movedUnderlay, projectImageBytes} from '../../model/underlay.js'
 import {UnderlayError, underlayFromFile} from './underlayImage.js'
 import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
@@ -119,6 +120,18 @@ const DRAWING_BOTTOM = 185
 const isOnSheet = (point) => point.x >= 0 && point.x <= 297 && point.y >= 0 && point.y <= DRAWING_BOTTOM
 const ARROW_DIRECTIONS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}
 const isOpening = (item) => item.kind === 'door' || item.kind === 'window'
+// a wall with this bend (model/wallArc.js); 0 makes it straight again (the key is left out)
+const withBend = (wall, bend) => {
+    const {b: _old, ...straight} = wall
+    return Math.abs(bend) >= STRAIGHT ? {...straight, b: bend} : straight
+}
+// a length that may start with a minus (the side of a bend)
+const parseSignedLength = (text) => {
+    const trimmed = String(text).trim(),
+        negative = trimmed.startsWith('-'),
+        metres = parseLength(negative ? trimmed.slice(1) : trimmed)
+    return metres == null ? null : negative ? -metres : metres
+}
 const movedWall = (wall, dx, dy) => ({...wall, x1: wall.x1 + dx, y1: wall.y1 + dy, x2: wall.x2 + dx, y2: wall.y2 + dy})
 const samePoint = (a, b) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
 // where a wire is when it is moved as a whole: its first free point (an end on a symbol moves with the symbol)
@@ -218,23 +231,48 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         const point = sheetPointOf(event)
         return {x: snap(point.x), y: snap(point.y)}
     }
-    // the nearest point on a wall, with the angle of that wall
-    const nearestWallPoint = (point) => {
-        let best = {distance: 1e9, angle: 0}
-        walls.forEach((wall) => {
-            const dx = wall.x2 - wall.x1,
-                dy = wall.y2 - wall.y1,
-                along = Math.max(0, Math.min(1, ((point.x - wall.x1) * dx + (point.y - wall.y1) * dy) / (dx * dx + dy * dy || 1))),
-                distance = Math.hypot(wall.x1 + along * dx - point.x, wall.y1 + along * dy - point.y)
-            if (distance < best.distance)
-                best = {distance, angle: (Math.atan2(dy, dx) * 180) / Math.PI, x: wall.x1 + along * dx, y: wall.y1 + along * dy}
-        })
-        return best
+    // the nearest point on a wall (on its arc when it is curved), with the direction and the curvature of the wall there
+    const nearestWallPoint = (point) =>
+        walls.reduce(
+            (best, wall) => {
+                const near = nearestOnWall(wall, point)
+                return near.distance < best.distance ? near : best
+            },
+            {distance: 1e9, angle: 0, curvature: 0},
+        )
+    // a wall bent (0: straight); the doors and windows on it stay on it, bent along with it (a door turned the other way stays so)
+    const bendWall = (id, bend) => {
+        const before = walls.find((wall) => wall.id === id),
+            after = withBend(before, bend)
+        const follow = (item) => {
+            const was = nearestOnWall(before, item)
+            if (!isOpening(item) || was.distance > 0.5) return item
+            const now = nearestOnWall(after, item),
+                turned = Math.round(((item.r || 0) - was.angle) / 180) % 2 !== 0,
+                {k: _bend, ...rest} = item
+            return {
+                ...rest,
+                x: round2(now.x),
+                y: round2(now.y),
+                r: round2(now.angle + (turned ? 180 : 0)),
+                ...(now.curvature ? {k: Math.round((turned ? -1 : 1) * now.curvature * 1e5) / 1e5} : {}),
+            }
+        }
+        updatePage({walls: walls.map((wall) => (wall.id === id ? after : wall)), items: items.map(follow)})
     }
-    // a door or window at `position`: on the nearest wall (turned along it) when there is one close by
+    // a door or window at `position`: on the nearest wall (turned along it, and bent with it when the wall is curved) when there is one close
+    // by; elsewhere straight
     const snapOpeningToWall = (item, position) => {
-        const nearest = nearestWallPoint(position)
-        return nearest.distance < WALL_SNAP_DISTANCE ? {...item, x: nearest.x, y: nearest.y, r: nearest.angle} : {...item, ...position}
+        const nearest = nearestWallPoint(position),
+            {k: _bend, ...straight} = item
+        if (nearest.distance >= WALL_SNAP_DISTANCE) return {...straight, ...position}
+        return {
+            ...straight,
+            x: round2(nearest.x),
+            y: round2(nearest.y),
+            r: round2(nearest.angle),
+            ...(nearest.curvature ? {k: Math.round(nearest.curvature * 1e5) / 1e5} : {}),
+        }
     }
     const selectedIds = new Set(selection.map((entry) => entry.id))
     const listOf = (kind) => ({wall: walls, item: items, wire: wires, box: boxes})[kind]
@@ -703,6 +741,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             const end = wireTargetAt(point, id).end
             return updatePage({wires: wires.map((wire) => (wire.id !== id ? wire : {...wire, [part]: end}))})
         }
+        // the middle of a wall: bends it through the point (close to the straight line it is straight again)
+        if (part === 'bend') return bendWall(id, bendTowards(original, point))
         if (part === 'a' || part === 'b') {
             const [xKey, yKey] = part === 'a' ? ['x1', 'y1'] : ['x2', 'y2'],
                 key = kind === 'box' ? 'boxes' : 'walls'
@@ -865,6 +905,13 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             x2 = round2(selectedWall.x1 + direction.x * length),
             y2 = round2(selectedWall.y1 + direction.y * length)
         if (x2 !== selectedWall.x2 || y2 !== selectedWall.y2) updatePage({walls: walls.map((wall) => (wall.id === selectedWall.id ? {...wall, x2, y2} : wall))})
+    }
+    // the bend of the selected wall, typed in metres at the scale (0 or empty: straight)
+    const setWallBend = (text) => {
+        const metres = String(text).trim() === '' ? 0 : parseSignedLength(text)
+        if (metres == null) return
+        const bend = round2(toSheet(Math.abs(metres), scale) * Math.sign(metres))
+        if (bend !== round2(Number(selectedWall.b) || 0)) bendWall(selectedWall.id, bend)
     }
     const setOpeningWidth = (text) => {
         const metres = parseLength(text),
@@ -1062,7 +1109,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     // right panel makes it bigger
     useFillHeight(leftPanel)
     useFillHeight(rightPanel)
-    const wallInputKey = (wall) => `${wall.id}:${wall.x1},${wall.y1},${wall.x2},${wall.y2}`
+    const wallInputKey = (wall) => `${wall.id}:${wall.x1},${wall.y1},${wall.x2},${wall.y2}:${wall.b || 0}`
     // a starter template (TemplateDialog): its first floor on this sheet when it is empty, the other floors (or all of them, when this
     // sheet has a drawing) on new sheets right after it; a template that needs a larger scale sets the scale of the project
     const insertTemplate = (template, templateScale) => {
@@ -1404,6 +1451,25 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                                 onBlur={(event) => setWallLength(event.target.value)}
                             />
                         </label>
+                        <label title={t('situation.bendTitle')}>
+                            {t('situation.bend')}
+                            <input
+                                id={P + '-wall-bend'}
+                                className="props-wide"
+                                key={wallInputKey(selectedWall) + ':' + (selectedWall.b || 0)}
+                                defaultValue={isCurved(selectedWall) ? (selectedWall.b < 0 ? '-' : '') + formatLength(Math.abs(selectedWall.b), scale) : '0'}
+                                onKeyDown={(event) => event.key === 'Enter' && setWallBend(event.target.value)}
+                                onBlur={(event) => setWallBend(event.target.value)}
+                            />
+                        </label>
+                        {isCurved(selectedWall) && (
+                            <p id={P + '-wall-arc'} className="props-note">
+                                {t('situation.arcLength', {length: formatLength(wallLength(selectedWall), scale)})}{' '}
+                                <button id={P + '-wall-straighten'} onClick={() => bendWall(selectedWall.id, 0)}>
+                                    {t('situation.straighten')}
+                                </button>
+                            </p>
+                        )}
                         <div className="tb icons">
                             <IconButton
                                 id={P + '-wall-duplicate'}

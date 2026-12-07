@@ -605,7 +605,7 @@ export default {
         sides: {bottom: 'Bottom', top: 'Top'},
         from: 'From module',
         to: 'To module',
-        railHint: 'The busbar joins the terminals of the devices above it. Draw a wire to the dot on the left to feed it.',
+        railHint: 'The busbar joins the terminals of the devices above it. Draw a wire from a dot to feed it: the wire takes the colour and thickness of that conductor. Drag the blue area over the dots to move them.',
         addRail: 'Busbar below',
         addRailTitle: 'A busbar under (or over) the selected devices of this row',
         noRoom: 'No room left on this row.',

@@ -110,6 +110,67 @@ export const wirePoints = (wire, resolve) => {
 
 export const pathOf = (points) => points.map((point, index) => (index ? 'L' : 'M') + point.x + ' ' + point.y).join(' ')
 
+/** The part [t0, t1] (0..1) of segment a-b inside a box {x0, y0, x1, y1} (its inside, not its edge), or null. */
+const insideOf = (a, b, box) => {
+    let t0 = 0,
+        t1 = 1
+    const dx = b.x - a.x,
+        dy = b.y - a.y
+    for (const [p, q] of [
+        [-dx, a.x - box.x0],
+        [dx, box.x1 - a.x],
+        [-dy, a.y - box.y0],
+        [dy, box.y1 - a.y],
+    ]) {
+        if (p === 0) {
+            if (q <= 0) return null
+        } else {
+            const r = q / p
+            if (p < 0) t0 = Math.max(t0, r)
+            else t1 = Math.min(t1, r)
+        }
+    }
+    return t1 - t0 > 1e-6 ? [t0, t1] : null
+}
+
+/**
+ * A wire cut where it runs through the boxes `behind` (behind the devices of a distribution board, model/dinBoard.js behindBands):
+ * {front: [[points]], behind: [[points]]}, runs of points to draw as the wire is and dotted.
+ */
+export const splitBehind = (points, behind = []) => {
+    const front = [],
+        back = [],
+        add = (runs, a, b) => {
+            const last = runs[runs.length - 1]
+            if (last && samePlace(last[last.length - 1], a)) last.push(b)
+            else runs.push([a, b])
+        }
+    points.slice(1).forEach((b, index) => {
+        const a = points[index],
+            at = (t) => ({x: Math.round((a.x + (b.x - a.x) * t) * 100) / 100, y: Math.round((a.y + (b.y - a.y) * t) * 100) / 100})
+        // the parts inside any box, merged, in order along the segment
+        const inside = behind
+            .map((box) => insideOf(a, b, box))
+            .filter(Boolean)
+            .sort((left, right) => left[0] - right[0])
+            .reduce((merged, part) => {
+                const last = merged[merged.length - 1]
+                if (last && part[0] <= last[1]) last[1] = Math.max(last[1], part[1])
+                else merged.push([...part])
+                return merged
+            }, [])
+        let t = 0
+        inside.forEach(([t0, t1]) => {
+            if (t0 > t) add(front, t ? at(t) : a, at(t0))
+            add(back, at(t0), t1 < 1 ? at(t1) : b)
+            t = t1
+        })
+        if (t < 1) add(front, t ? at(t) : a, b)
+    })
+    return {front, behind: back}
+}
+const samePlace = (a, b) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
+
 export const lengthOf = (points) => points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0)
 
 /** The point of segment a-b nearest to p, with its distance. */

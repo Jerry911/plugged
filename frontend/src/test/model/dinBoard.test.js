@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The distribution boards of the bedradingsschema: where a board, its devices and rails lie, where a device may go, and what a rail joins.
 import {
+    behindBands,
     boardGeometry,
+    feedAt,
     deviceAt,
     deviceTerminals,
     DIN_TYPES,
@@ -13,6 +15,7 @@ import {
     newRail,
     railTeeth,
     railTerminals,
+    railWireStyle,
     resizedBoard,
     shiftBoardItems,
     slotAt,
@@ -21,6 +24,7 @@ import {
     withBoardBoxes,
 } from '../../model/dinBoard.js'
 import {itemBox} from '../../model/geometry.js'
+import {splitBehind} from '../../model/wiring.js'
 import {rescaledPage} from '../../model/pageScale.js'
 
 // a board of 2 rows of 12 modules at (20, 20): 8 mm a module, module 0 starts at x 29.6, the devices of row 0 from y 48.8 to 84
@@ -116,9 +120,9 @@ test('a rail joins the terminals of its side to the bars of their conductor; a t
     // on top: the teeth go up from the terminals on top
     const top = railTeeth(board, {...rail, side: 'top'}, devices)
     expect(top.every((tooth) => tooth.y1 === 48.8 && tooth.y2 < 48.8)).toBe(true)
-    // the feed end: one connection point per conductor, left of the first module
+    // the connection points: one per conductor, at the left end
     expect(railTerminals(board, rail).map((terminal) => terminal.label)).toEqual(['L', 'N'])
-    expect(railTerminals(board, rail)[0].x).toBeLessThan(29.6)
+    expect(railTerminals(board, rail)[0].x).toBe(29.6)
 })
 
 test('devices move a module or a row when there is room; a rail spans the devices of one row', () => {
@@ -177,4 +181,50 @@ test('a page with a board can take another scale: the devices and rails keep fol
     expect(scaled.items[1]).toEqual(page.items[1])
     expect(scaled.items[2]).toEqual(page.items[2])
     expect(Number.isFinite(scaled.items[0].x)).toBe(true)
+})
+
+test('the connection points of a rail: at its left end by default, dragged along it in half modules, at most two modules past its ends', () => {
+    const rail = newRail('r', board, 0, 2, 6)
+    expect(railTerminals(board, rail)[0].x).toBeCloseTo(29.6 + 2 * 8)
+    expect(feedAt(board, rail, {x: 29.6 + 4.3 * 8, y: 0})).toBe(2.5)
+    expect(feedAt(board, rail, {x: 0, y: 0})).toBe(-2)
+    expect(feedAt(board, rail, {x: 290, y: 0})).toBe(6)
+    // past the right end, the bars run on to the connection points
+    const moved = {...rail, feed: 5}
+    expect(railTerminals(board, moved)[1]).toMatchObject({x: 29.6 + 7 * 8, label: 'N'})
+    expect(itemBox(withBoardBoxes([board, moved])[1]).x1).toBeGreaterThan(29.6 + 7 * 8)
+})
+
+test('a wire from a rail takes the colour of its conductor and the thickness of the bar', () => {
+    const items = [board, newRail('r', board, 0, 0, 4, 'L3N')]
+    expect(railWireStyle(items, {item: 'r', pin: 0})).toEqual({color: 'brown', w: 1, style: 'solid'})
+    expect(railWireStyle(items, {item: 'r', pin: 1})).toMatchObject({color: 'black'})
+    expect(railWireStyle(items, {item: 'r', pin: 2})).toMatchObject({color: 'gray'})
+    expect(railWireStyle(items, {item: 'r', pin: 3})).toMatchObject({color: 'blue'})
+    // a small board: thinner bars, a thinner wire
+    const small = {...board, mw: 3}
+    expect(railWireStyle([small, items[1]], {item: 'r', pin: 3})).toMatchObject({w: 0.5})
+    expect(railWireStyle(items, {x: 1, y: 2})).toBeNull()
+    expect(railWireStyle(items, {item: 'b', pin: 0})).toBeNull()
+})
+
+test('a wire through the devices of a row is cut there: that part is drawn dotted (behind the DIN rail)', () => {
+    const bands = behindBands([board])
+    expect(bands).toEqual([
+        {x0: 25.6, y0: 48.8, x1: 129.6, y1: 84},
+        {x0: 25.6, y0: 117.6, x1: 129.6, y1: 152.8},
+    ])
+    // down from above the first row to below the second one: behind both rows
+    const {front, behind} = splitBehind([{x: 50, y: 40}, {x: 50, y: 160}], bands)
+    expect(behind).toEqual([
+        [{x: 50, y: 48.8}, {x: 50, y: 84}],
+        [{x: 50, y: 117.6}, {x: 50, y: 152.8}],
+    ])
+    expect(front).toHaveLength(3)
+    // along the edge of the devices (a terminal): in front
+    expect(splitBehind([{x: 30, y: 84}, {x: 60, y: 84}], bands).behind).toEqual([])
+    // a bend inside a band continues the dotted run
+    expect(splitBehind([{x: 10, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 140, y: 70}], bands).behind).toEqual([
+        [{x: 25.6, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 129.6, y: 70}],
+    ])
 })

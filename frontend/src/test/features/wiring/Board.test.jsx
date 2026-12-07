@@ -334,3 +334,38 @@ test('the width changes as it is typed or stepped, without Enter: clicking the d
     expect(getById('board-prop-mods').value).toBe('16')
 })
 
+
+test('the connection points of a selected rail are dragged along it, without moving the rail', () => {
+    const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 0, to: 6, cond: 'LN', side: 'bottom'}
+    const {spy} = open(wiring([board, mcb('a', 0), rail]))
+    fireEvent.pointerDown(getById('wire-item-r'), {clientX: moduleX(3), clientY: 90})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    const handle = document.querySelector('#wire-sheet .din-rail-feed-handle')
+    fireEvent.pointerDown(handle, {clientX: 29.6, clientY: 90})
+    fireEvent.pointerMove(getById('wire-sheet'), {clientX: 29.6 + 3.1 * 8, clientY: 95})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    expect(page(spy).items[2]).toMatchObject({from: 0, to: 6, feed: 3})
+})
+
+test('a wire drawn from a rail takes the colour and thickness of that conductor', () => {
+    const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 0, to: 6, cond: 'LN', side: 'bottom'}
+    const {container, spy} = open(wiring([board, rail]))
+    clickId('wire-tool-wire')
+    // the N bar is the second one, at the left end of the rail
+    const n = [...container.querySelectorAll('#wire-sheet .din-rail-feed')][1]
+    const x = +n.getAttribute('cx'),
+        y = +n.getAttribute('cy')
+    click(container, x, y)
+    click(container, x, 170)
+    click(container, x, 170)
+    expect(page(spy).wires[0]).toMatchObject({a: {item: 'r', pin: 1}, color: 'blue', w: 1, style: 'solid'})
+})
+
+test('a wire through the devices of a row is drawn dotted there: it runs behind the DIN rail', () => {
+    const wire = {id: 'w', a: {x: 60, y: 30}, b: {x: 60, y: 100}, points: [], style: 'solid', color: 'brown', w: 0.5, ortho: false}
+    const {container} = open(wiring([board, mcb('a', 3)], [wire]))
+    const behind = container.querySelector('.wire .wire-behind')
+    expect(behind.getAttribute('d')).toBe('M60 48.8 L60 84')
+    expect(behind.getAttribute('stroke-dasharray')).toBeTruthy()
+    expect(container.querySelector('.wire path').getAttribute('d')).toBe('M60 30 L60 48.8 M60 84 L60 100')
+})

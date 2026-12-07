@@ -66,6 +66,8 @@ import {
     contentsOf,
     deviceAt,
     DIN_TYPES,
+    feedAt,
+    railWireStyle,
     isBoardKind,
     isFree,
     nearestFree,
@@ -757,7 +759,9 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             end = resolve(b)
         setWireDraft(null)
         if (!start || !end || (samePoint(start, end) && !points.length)) return
-        updatePage({wires: [...wires, {id: newId(), a, b, points, style: pen.style, color: pen.color, w: pen.w, ortho: pen.ortho}]})
+        // a wire from (or to) a rail takes the colour and thickness of its bar: it continues it
+        const fromRail = railWireStyle(items, a) || railWireStyle(items, b) || {}
+        updatePage({wires: [...wires, {id: newId(), a, b, points, style: pen.style, color: pen.color, w: pen.w, ortho: pen.ortho, ...fromRail}]})
     }
     // ends the wire being drawn at its last bend (right click, Enter); a wire without bends is dropped
     const endWireAtLastPoint = () => {
@@ -913,6 +917,13 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             }
             const end = wireTargetAt(point, id).end
             return updatePage({wires: wires.map((wire) => (wire.id !== id ? wire : {...wire, [part]: end}))})
+        }
+        // the connection points of a rail slide along it (in half modules), or past its ends
+        if (kind === 'item' && part === 'feed' && original?.kind === 'rail') {
+            const board = items.find((item) => item.id === original.board)
+            if (!board) return
+            const feed = feedAt(board, original, point)
+            return updatePage({items: items.map((item) => (item.id === id ? {...item, feed} : item))})
         }
         if (kind === 'item' && onBoard(original)) return dragOnBoard(currentDrag, point)
         // the middle of a wall: bends it through the point (close to the straight line it is straight again)
@@ -1276,9 +1287,13 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         pins,
         wirePreview:
             wireDraft && cursor
-                ? {...pen, points: wirePoints({a: wireDraft.a, b: hoverEnd || cursor, points: wireDraft.points, ortho: pen.ortho}, resolve)}
+                ? {
+                      ...pen,
+                      ...(railWireStyle(items, wireDraft.a) || railWireStyle(items, hoverEnd) || {}),
+                      points: wirePoints({a: wireDraft.a, b: hoverEnd || cursor, points: wireDraft.points, ortho: pen.ortho}, resolve),
+                  }
                 : wireDraft
-                  ? {...pen, points: [resolve(wireDraft.a), ...wireDraft.points]}
+                  ? {...pen, ...(railWireStyle(items, wireDraft.a) || {}), points: [resolve(wireDraft.a), ...wireDraft.points]}
                   : null,
         boxPreview: tool === 'box' && pending && cursor ? {from: pending, to: cursor} : null,
         boardPreview,

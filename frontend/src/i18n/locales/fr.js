@@ -606,7 +606,7 @@ export default {
         sides: {bottom: 'En bas', top: 'En haut'},
         from: 'Du module',
         to: 'Au module',
-        railHint: 'Le peigne relie les bornes des appareils au-dessus. Tirez un fil vers le point de gauche pour l’alimenter.',
+        railHint: 'Le peigne relie les bornes des appareils au-dessus. Tirez un fil depuis un point pour l’alimenter : le fil prend la couleur et l’épaisseur de ce conducteur. Glissez la zone bleue sur les points pour les déplacer.',
         addRail: 'Peigne en dessous',
         addRailTitle: 'Un peigne sous (ou sur) les appareils sélectionnés de cette rangée',
         noRoom: 'Plus de place sur cette rangée.',

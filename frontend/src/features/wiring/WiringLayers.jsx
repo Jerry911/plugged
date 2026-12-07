@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What a page of the bedradingsschema has on top of a plan: the rectangles (boxes), the wires with their junction dots and, in the editor, the
 // connection points of the symbols, the wire being drawn and the handles of the selected wire.
-import {colourOf, dashArray, EARTH_YELLOW, junctions, lengthOf, pathOf, wirePoints} from '../../model/wiring.js'
+import {colourOf, dashArray, EARTH_YELLOW, junctions, lengthOf, pathOf, splitBehind, wirePoints} from '../../model/wiring.js'
 import {formatLength} from '../../model/geometry.js'
 
 const SELECTION_COLOUR = '#0a6cff'
@@ -27,6 +27,22 @@ export function StyledPath({d, style, color, w = 0.35, ...rest}) {
             {color === 'yellowgreen' && !dashes && (
                 <path d={d} fill="none" stroke={EARTH_YELLOW} strokeWidth={width} strokeDasharray={`${width * 4} ${width * 4}`} pointerEvents="none" />
             )}
+        </>
+    )
+}
+
+/**
+ * A wire as it is drawn: in its own style, and dotted where it runs behind the devices of a distribution board (`behind`, the bands of
+ * model/dinBoard.js behindBands).
+ */
+function WirePath({points, d, wire, behind}) {
+    const parts = behind.length ? splitBehind(points, behind) : null
+    if (!parts?.behind.length) return <StyledPath d={d} style={wire.style} color={wire.color} w={wire.w} />
+    const runs = (list) => list.map(pathOf).join(' ')
+    return (
+        <>
+            {parts.front.length > 0 && <StyledPath d={runs(parts.front)} style={wire.style} color={wire.color} w={wire.w} />}
+            <StyledPath className="wire-behind" d={runs(parts.behind)} style="dotted" color={wire.color} w={wire.w} />
         </>
     )
 }
@@ -85,7 +101,7 @@ const wireLabel = (points, scale) => {
  * The wires of a page. resolve(end) = where a wire end is on the sheet. In the editor: the connection points of the symbols (editor.pins), the
  * handles of a selected wire (its ends and bends can be dragged) and the wire being drawn (editor.wirePreview: its points).
  */
-export function WiresLayer({wires, resolve, editor, prefix, isSelected, interaction, showLengths, scale}) {
+export function WiresLayer({wires, resolve, editor, prefix, isSelected, interaction, showLengths, scale, behind = []}) {
     const drawn = wires.map((wire) => ({wire, points: wirePoints(wire, resolve)})).filter((entry) => entry.points.length > 1)
     return (
         <>
@@ -95,7 +111,7 @@ export function WiresLayer({wires, resolve, editor, prefix, isSelected, interact
                     label = showLengths && wireLabel(points, scale)
                 return (
                     <g key={wire.id} className="wire" data-wire={wire.id}>
-                        <StyledPath d={d} style={wire.style} color={wire.color} w={wire.w} />
+                        <WirePath points={points} d={d} wire={wire} behind={behind} />
                         {selected && (
                             <path d={d} fill="none" stroke={SELECTION_COLOUR} strokeWidth={(wire.w || 0.35) + 1.4} opacity=".35" pointerEvents="none" />
                         )}

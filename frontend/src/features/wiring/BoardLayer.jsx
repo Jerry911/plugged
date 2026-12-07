@@ -290,21 +290,22 @@ export function DinDevice({board, item, editor, selected, props}) {
 }
 
 /** A comb busbar: a bar per conductor in its colour, its teeth up (or down) to the terminals of the devices it covers, its feed end. */
-export function DinRail({board, rail, devices, selected, props}) {
+export function DinRail({board, rail, devices, selected, props, feedProps}) {
     const g = boardGeometry(board),
         mw = g.mw,
         geometry = railGeometry(board, rail),
         teeth = railTeeth(board, rail, devices),
         ys = geometry.bars.map((bar) => bar.y),
         top = Math.min(...ys, geometry.edge) - mw * 0.2,
-        bottom = Math.max(...ys, geometry.edge) + mw * 0.2
+        bottom = Math.max(...ys, geometry.edge) + mw * 0.2,
+        dot = round2(Math.max(geometry.barWidth * 0.7, mw * 0.1))
     return (
         <g {...props} className="din-rail" data-cond={rail.cond}>
             {props?.id && (
                 <rect
-                    x={round2(geometry.feedX - mw * 0.2)}
+                    x={round2(geometry.barX0 - mw * 0.2)}
                     y={round2(top)}
-                    width={round2(geometry.x1 - geometry.feedX + mw * 0.2)}
+                    width={round2(geometry.barX1 - geometry.barX0 + mw * 0.4)}
                     height={round2(bottom - top)}
                     fill="transparent"
                 />
@@ -321,33 +322,61 @@ export function DinRail({board, rail, devices, selected, props}) {
                 />
             ))}
             {geometry.bars.map((bar) => (
-                <g key={bar.conductor}>
-                    <line
-                        x1={geometry.feedX}
-                        y1={bar.y}
-                        x2={round2(geometry.x1 - mw * 0.12)}
-                        y2={bar.y}
-                        stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
-                        strokeWidth={round2(mw * 0.2)}
-                        strokeLinecap="round"
-                    />
-                    <circle cx={geometry.feedX} cy={bar.y} r={round2(mw * 0.14)} fill="#fff" stroke={INK} strokeWidth={round2(mw * 0.04)} />
-                </g>
+                <line
+                    key={bar.conductor}
+                    x1={geometry.barX0}
+                    y1={bar.y}
+                    x2={geometry.barX1}
+                    y2={bar.y}
+                    stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
+                    strokeWidth={geometry.barWidth}
+                    strokeLinecap="round"
+                />
             ))}
             {teeth.map((tooth, index) => (
                 <circle key={'d' + index} cx={tooth.x} cy={tooth.y2} r={round2(mw * 0.09)} fill={CONDUCTOR_COLOURS[tooth.conductor] || INK} />
             ))}
+            {/* the connection points: a small ring on every bar, where a wire attaches */}
+            {geometry.bars.map((bar) => (
+                <circle
+                    key={'feed' + bar.conductor}
+                    className="din-rail-feed"
+                    cx={geometry.feedX}
+                    cy={bar.y}
+                    r={dot}
+                    fill="#fff"
+                    stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
+                    strokeWidth={round2(dot * 0.45)}
+                />
+            ))}
             {selected && (
                 <rect
-                    x={round2(geometry.feedX - mw * 0.3)}
+                    x={round2(geometry.barX0 - mw * 0.3)}
                     y={round2(top - 0.3)}
-                    width={round2(geometry.x1 - geometry.feedX + mw * 0.3)}
+                    width={round2(geometry.barX1 - geometry.barX0 + mw * 0.6)}
                     height={round2(bottom - top + 0.6)}
                     fill={SELECTION_COLOUR}
                     fillOpacity=".12"
                     stroke={SELECTION_COLOUR}
                     strokeWidth=".4"
                     pointerEvents="none"
+                />
+            )}
+            {/* selected in the editor: a handle over the connection points, to drag them along the rail (or past its ends) */}
+            {selected && feedProps && (
+                <rect
+                    {...feedProps}
+                    className="din-rail-feed-handle"
+                    x={round2(geometry.feedX - Math.max(1.2, mw * 0.25))}
+                    y={round2(Math.min(...ys) - Math.max(1.2, mw * 0.25))}
+                    width={round2(2 * Math.max(1.2, mw * 0.25))}
+                    height={round2(Math.max(...ys) - Math.min(...ys) + 2 * Math.max(1.2, mw * 0.25))}
+                    rx=".6"
+                    fill={SELECTION_COLOUR}
+                    fillOpacity=".25"
+                    stroke={SELECTION_COLOUR}
+                    strokeWidth=".4"
+                    style={{...feedProps.style, cursor: 'ew-resize'}}
                 />
             )}
         </g>
@@ -442,7 +471,15 @@ export function BoardsLayer({items, editor, prefix, isSelected, interaction, pre
                 <DinDevice key={item.id} board={boards.get(item.board)} item={item} editor={editor} selected={isSelected(item.id)} props={propsOf(item)} />
             ))}
             {rails.map((rail) => (
-                <DinRail key={rail.id} board={boards.get(rail.board)} rail={rail} devices={devices} selected={isSelected(rail.id)} props={propsOf(rail)} />
+                <DinRail
+                    key={rail.id}
+                    board={boards.get(rail.board)}
+                    rail={rail}
+                    devices={devices}
+                    selected={isSelected(rail.id)}
+                    props={propsOf(rail)}
+                    feedProps={editor ? interaction('item', rail.id, 'feed') : null}
+                />
             ))}
             {previewBoard &&
                 (() => {

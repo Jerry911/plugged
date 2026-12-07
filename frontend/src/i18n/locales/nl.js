@@ -607,7 +607,7 @@ export default {
         sides: {bottom: 'Onderaan', top: 'Bovenaan'},
         from: 'Van module',
         to: 'Tot en met module',
-        railHint: 'De kamrail verbindt de klemmen van de toestellen erboven. Trek een draad naar het bolletje links om hem te voeden.',
+        railHint: 'De kamrail verbindt de klemmen van de toestellen erboven. Trek een draad vanaf een bolletje om hem te voeden: de draad krijgt de kleur en dikte van die geleider. Sleep het blauwe vlak over de bolletjes om ze te verplaatsen.',
         addRail: 'Kamrail eronder',
         addRailTitle: 'Een kamrail onder (of boven) de geselecteerde toestellen van deze rij',
         noRoom: 'Geen plaats meer op deze rij.',

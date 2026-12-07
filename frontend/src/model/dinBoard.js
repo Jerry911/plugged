@@ -9,11 +9,15 @@
 //                                                             on board `board`, row `row` (0 = top), first module `mod` (0 = left); type = a key
 //                                                             of DIN_TYPES, poles = one of its variants; w (optional) = another width in
 //                                                             modules; lbl = the marking (A, B1, ...), spec = what is written on it (C16, 30 mA)
-//   rail:  {id, kind: 'rail', board, row, from, to, cond, side}
+//   rail:  {id, kind: 'rail', board, row, from, to, cond, side, feed}
 //                                                             a comb busbar under (side 'bottom', the default) or over ('top') modules
-//                                                             from..to-1 of a row; cond = a key of RAIL_TYPES (which conductors it has)
+//                                                             from..to-1 of a row; cond = a key of RAIL_TYPES (which conductors it has);
+//                                                             feed = where its connection points are, in modules from its start (0, the
+//                                                             default: at its left end; dragged along it, or past an end)
 // A device and a rail have no position of their own: they follow their board. Their connection points (pins) take wires like the
 // connection points of a symbol: an end {item, pin} stays on its terminal when the board moves.
+
+import {WIRE_COLOURS, WIRE_WIDTHS} from './wiring.js'
 
 /** The kinds of item that make up a board. */
 export const BOARD_KINDS = new Set(['board', 'din', 'rail'])
@@ -233,14 +237,11 @@ export const RAIL_TYPES = {
     L3N: ['L1', 'L2', 'L3', 'N'],
 }
 export const RAIL_TYPE_ORDER = Object.keys(RAIL_TYPES)
-/** The colour of a conductor (as the cores of a cable: brown, black, grey for the phases, blue for neutral). */
-export const CONDUCTOR_COLOURS = {
-    L: '#7b4a1e',
-    L1: '#7b4a1e',
-    L2: '#000000',
-    L3: '#8a8a8a',
-    N: '#1565c0',
-}
+/** The wire colour of a conductor (as the cores of a cable: brown, black, grey for the phases, blue for neutral), and its drawing colour. */
+export const CONDUCTOR_WIRE_COLOURS = {L: 'brown', L1: 'brown', L2: 'black', L3: 'gray', N: 'blue'}
+export const CONDUCTOR_COLOURS = Object.fromEntries(Object.entries(CONDUCTOR_WIRE_COLOURS).map(([conductor, colour]) => [conductor, WIRE_COLOURS[colour]]))
+/** How far the connection points of a rail can be dragged past its ends (modules). */
+export const FEED_REACH = 2
 
 const round2 = (value) => Math.round(value * 100) / 100
 const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value))
@@ -338,12 +339,18 @@ export const railGeometry = (board, rail) => {
         conductors = RAIL_TYPES[rail.cond] || RAIL_TYPES.LN,
         edge = bottom ? g.deviceBottom(rail.row) : g.deviceTop(rail.row),
         x0 = g.x0 + rail.from * g.mw,
-        x1 = g.x0 + rail.to * g.mw
+        x1 = g.x0 + rail.to * g.mw,
+        // the connection points: a wire attaches there
+        feedX = round2(x0 + (Number(rail.feed) || 0) * g.mw)
     return {
         x0,
         x1,
-        // the feed end: a wire attaches there
-        feedX: round2(x0 - 0.6 * g.mw),
+        feedX,
+        // the bars run from end to end, and on to the connection points when they lie past an end
+        barX0: round2(Math.min(x0 + 0.12 * g.mw, feedX)),
+        barX1: round2(Math.max(x1 - 0.12 * g.mw, feedX)),
+        // as thick as a wire of the largest width (thinner on a small board): a wire from it looks like it
+        barWidth: barWidthOf(g.mw),
         bottom,
         edge,
         bars: conductors.map((conductor, index) => ({
@@ -352,6 +359,49 @@ export const railGeometry = (board, rail) => {
         })),
     }
 }
+
+/** The thickness of the bars of a rail (mm) on a board with modules mw wide. */
+const barWidthOf = (mw) => round2(Math.min(WIRE_WIDTHS[WIRE_WIDTHS.length - 1], 0.2 * mw))
+
+/** Where the connection points of a rail go for a point of the sheet: in half modules along it, at most FEED_REACH past its ends. */
+export const feedAt = (board, rail, point) => {
+    const g = boardGeometry(board),
+        along = Math.round(((point.x - (g.x0 + rail.from * g.mw)) / g.mw) * 2) / 2
+    return Math.min(rail.to - rail.from + FEED_REACH, Math.max(-FEED_REACH, along))
+}
+
+/**
+ * What a wire that starts or ends on a connection point of a rail looks like: the colour of that conductor and the thickness of the bar
+ * (the nearest wire width), so it continues the bar. null for any other end.
+ */
+export const railWireStyle = (items, end) => {
+    if (end?.item == null) return null
+    const rail = items.find((item) => item.id === end.item && item.kind === 'rail'),
+        board = rail && items.find((item) => item.id === rail.board)
+    if (!board) return null
+    const conductor = (RAIL_TYPES[rail.cond] || RAIL_TYPES.LN)[end.pin]
+    if (!conductor) return null
+    const width = barWidthOf(boardGeometry(board).mw),
+        w = WIRE_WIDTHS.reduce((best, candidate) => (Math.abs(candidate - width) < Math.abs(best - width) ? candidate : best))
+    return {color: CONDUCTOR_WIRE_COLOURS[conductor] || 'black', w, style: 'solid'}
+}
+
+/**
+ * Where wires run behind the devices: per row of every board the band of the devices over its whole width (the DIN rail with its
+ * devices and blanking plates). A wire drawn through it is drawn dotted there. [{x0, y0, x1, y1}]
+ */
+export const behindBands = (items) =>
+    items
+        .filter((item) => item.kind === 'board')
+        .flatMap((board) => {
+            const g = boardGeometry(board)
+            return Array.from({length: board.rows}, (_, row) => ({
+                x0: round2(g.x0 - 0.5 * g.mw),
+                y0: round2(g.deviceTop(row)),
+                x1: round2(g.x0 + (board.mods + 0.5) * g.mw),
+                y1: round2(g.deviceBottom(row)),
+            }))
+        })
 
 /** The conductor of a rail a terminal goes to, or null. `phase` = the turn of a single-phase device on a three-phase rail (L1, L2, L3, ...). */
 const conductorFor = (label, conductors, phase) => {
@@ -424,9 +474,9 @@ export const boardItemBox = (item, boards) => {
     const geometry = railGeometry(board, item),
         ys = geometry.bars.map((bar) => bar.y)
     return {
-        x0: geometry.feedX - 0.5,
+        x0: geometry.barX0 - 0.5,
         y0: Math.min(...ys, geometry.edge) - 0.5,
-        x1: geometry.x1,
+        x1: geometry.barX1 + 0.5,
         y1: Math.max(...ys, geometry.edge) + 0.5,
     }
 }

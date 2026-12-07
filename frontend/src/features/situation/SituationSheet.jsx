@@ -17,7 +17,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {endResolver, pinPosition, symbolPins} from '../../model/wiring.js'
 import {BoxesLayer, WiresLayer} from '../wiring/WiringLayers.jsx'
 import {BoardsLayer} from '../wiring/BoardLayer.jsx'
-import {boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
+import {behindBands, boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
 
 /** The default size (mm on the sheet) of each kind of item. */
 export const DEFAULT_ITEM_SIZE = {sym: 7, text: 4, door: 10, window: 10}
@@ -520,6 +520,8 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                 interaction={interaction}
                 showLengths={showLengths}
                 scale={scale}
+                // dotted where a wire runs behind the devices of a distribution board
+                behind={behindBands(items)}
             />
             {editor && <DrawingPreview editor={editor} scale={scale} />}
             {editor?.measure && <Measurement measure={editor.measure} scale={scale} t={t} />}

@@ -47,6 +47,8 @@ export default {
         edsUnknown: '(inconnu : {types})',
         projectImported: 'Projet importé',
         invalidProjectFile: 'Ce fichier de projet (.json) n’est pas valide.',
+        newerProjectFile: 'Ce fichier a été créé avec Plugged {file}, plus récent que cette version ({version}) : vérifiez que tout a bien été repris.',
+        version: 'Plugged version {version}',
         edsExported: 'EDS exporté : {circuits} circuits, {nodes} éléments',
         edsApproximated: '(comme élément libre : {names})',
     },

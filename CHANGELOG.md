@@ -11,6 +11,13 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ### Added
 
+- The version of Plugged shows next to its name on the sign-in and register pages and at the bottom of the Info page.
+- An exported project file (.json) says which Plugged made it and when (`plugged: {version, exported}`); opening a file of a newer version shows a warning to check that everything came across.
+
+## [1.1.0] - 2026-12-07
+
+### Added
+
 - Situatieschema and bedradingsschema: turn a drawing from portrait to landscape (or back) in one go. The *90°* button next to *Maten* turns the whole drawing a quarter clockwise around its middle, with the plan behind it; a selection turns as a whole with *Als geheel draaien* (90° either way) or Shift+R. Walls, doors, windows, symbols, wires, frames and distribution boards turn together; texts and boards stay upright; the drawing is kept on the sheet, and a message says when it is too large for it (a smaller scale makes it fit). Ctrl+A selects everything on the sheet.
 - Bedradingsschema: distribution boards (*Verdeelkast (DIN)* at the top of the components). A board asks its rows and modules per row; DIN components (main switch, differential, circuit breaker, RCBO, surge protection, kWh meter, impulse relay, contactor, smart module such as a Shelly, time switch, dimmer, bell transformer, power supply, fuse holder, DIN socket, indicator light, terminal, blanking plate and a free one) go on its rows, are dragged along a row or to another row, and have poles, width, marking and label. Comb busbars (*Kamrail*: L, L+N, 3 phases, 3 phases + N) join the terminals under or over the devices of a row; wires attach to the terminals of the devices and to the feed end of a busbar, and follow the board when it moves.
 
@@ -142,7 +149,8 @@ The first release.
 - Three colour themes (Marine, Werkbank, Helder); works on laptops, tablets and phones.
 - Info page with how to use, FAQ, contact through the mail program and a donate link.
 
-[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Jerry911/plugged/compare/v1.0.5...v1.1.0
 [1.0.5]: https://github.com/Jerry911/plugged/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/Jerry911/plugged/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/Jerry911/plugged/compare/v1.0.2...v1.0.3

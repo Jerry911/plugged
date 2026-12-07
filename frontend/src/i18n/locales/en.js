@@ -47,6 +47,8 @@ export default {
         edsUnknown: '(unknown: {types})',
         projectImported: 'Project imported',
         invalidProjectFile: 'This is not a valid project file (.json).',
+        newerProjectFile: 'This file was made with Plugged {file}, newer than this version ({version}): check that everything came across.',
+        version: 'Plugged version {version}',
         edsExported: 'EDS exported: {circuits} circuits, {nodes} elements',
         edsApproximated: '(as free element: {names})',
     },

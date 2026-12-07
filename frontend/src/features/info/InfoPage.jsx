@@ -9,6 +9,7 @@ import RichText, {renderInline} from '../../i18n/RichText.jsx'
 import {translation} from '../../i18n/translate.js'
 import SCREENSHOT_SIZES from './screenshotSizes.json'
 import UiIcon from '../../components/Icon.jsx'
+import {PLUGGED_VERSION} from '../../app/version.js'
 
 /** Where the source code is (AGPL: whoever uses Plugged can get it). */
 // the tools with a key, in the order of the rail; Draad and Kader are only on the bedradingsschema
@@ -465,6 +466,9 @@ export default function InfoPage({onTour, visitor, onLogin, onRegister}) {
                     <SourceLink id="source-link-bottom" />
                 </div>
                 <p className="cstatus">{t('info.support.contribute')}</p>
+                <p id="info-version" className="cstatus">
+                    {t('app.version', {version: PLUGGED_VERSION})}
+                </p>
             </section>
             {enlarged && <Lightbox image={enlarged} onClose={() => setEnlarged(null)} />}
         </div>

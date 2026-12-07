@@ -21,8 +21,21 @@ const serviceWorker = () => ({
     },
 })
 
+// The version of Plugged: the <version> of the project in backend/pom.xml (the only place it is written), built into the page as
+// __PLUGGED_VERSION__ (src/app/version.js). 'dev' when the pom cannot be read.
+const pluggedVersion = () => {
+    try {
+        const pom = readFileSync(new URL('../backend/pom.xml', import.meta.url), 'utf8')
+        // the first <version> after the project's own artifactId (the one before it is the version of the Spring Boot parent)
+        return pom.match(/<artifactId>plugged<\/artifactId>[\s\S]*?<version>([^<]+)<\/version>/)?.[1].trim() || 'dev'
+    } catch {
+        return 'dev'
+    }
+}
+
 export default defineConfig({
     plugins: [react(), serviceWorker()],
+    define: {__PLUGGED_VERSION__: JSON.stringify(pluggedVersion())},
     server: {proxy: {'/api': 'http://localhost:8080'}},
     // the libraries that are imported only when they are used (an export, a PDF as plan): prepared when the dev server starts, so the first
     // use does not make it prepare them and reload the page

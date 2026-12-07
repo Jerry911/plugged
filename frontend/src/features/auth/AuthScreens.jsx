@@ -7,6 +7,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import LanguageSelect from '../../i18n/LanguageSelect.jsx'
 import {changePassword, login, logout, register, setupAdmin} from '../../api/authApi.js'
 import Icon from '../../components/Icon.jsx'
+import {PLUGGED_VERSION} from '../../app/version.js'
 
 /** The top bar (name and language) and a card in the middle of the page. */
 /**
@@ -19,6 +20,9 @@ export function AuthLayout({children, onInfo, onLogin, onRegister, wide}) {
         <div className="authpage">
             <div className="bar ui authbar">
                 <span className="authbrand">Plugged</span>
+                <span id="plugged-version" className="authversion" title={t('app.version', {version: PLUGGED_VERSION})}>
+                    {PLUGGED_VERSION}
+                </span>
                 <span style={{flex: 1}} />
                 {onInfo && (
                     <a id="auth-info-link" className="authbarlink" href="#info" onClick={onInfo}>

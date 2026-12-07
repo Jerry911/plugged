@@ -28,7 +28,8 @@ export const isProjectEmpty = (project) =>
     !(project.wire || []).some((page) => page.walls.length || page.items.length || page.wires.length || page.boxes.length)
 
 // Old projects had one tree (`tree`) and one plan (`plan`) instead of pages; their items were turned with `a` instead of `r`.
-const toCurrentFormat = (document) => {
+const toCurrentFormat = ({plugged: _madeBy, ...document}) => {
+    // `plugged` (the version that exported a file, app/version.js) belongs to the file, not to the project
     const empty = newProject()
     if (document.een) return {...empty, ...document}
     return {

@@ -48,6 +48,8 @@ export default {
         edsUnknown: '(onbekend: {types})',
         projectImported: 'Project geïmporteerd',
         invalidProjectFile: 'Dit is geen geldig projectbestand (.json).',
+        newerProjectFile: 'Dit bestand is gemaakt met Plugged {file}, nieuwer dan deze versie ({version}): kijk na of alles goed is overgekomen.',
+        version: 'Plugged versie {version}',
         edsExported: 'EDS geëxporteerd: {circuits} kringen, {nodes} elementen',
         edsApproximated: '(als vrij element: {names})',
     },

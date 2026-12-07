@@ -1,5 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
+import {PLUGGED_VERSION} from '../../app/version.js'
 import {act, fireEvent, render, waitFor} from '@testing-library/react'
 import App from '../../app/App.jsx'
 import * as pako from 'pako'
@@ -613,6 +614,9 @@ test('pdf, print, json export and json import', async () => {
     importFile('oud.json', JSON.stringify(old))
     await waitFor(() => expect(getById('eds-tree-n')).toHaveTextContent('Oud sc'))
     await statusIs(t('app.projectImported'))
+    // a file of a newer Plugged opens, with a word of warning
+    importFile('nieuw.json', JSON.stringify({...old, plugged: {version: '999.0.0'}}))
+    await statusIs(t('app.newerProjectFile', {file: '999.0.0', version: PLUGGED_VERSION}))
 })
 
 const flawed = {
@@ -804,6 +808,8 @@ test('library comes from the backend and the own symbols travel along in the JSO
     exportAs('json')
     const out = JSON.parse(await readBlob(URL.createObjectURL.mock.calls[0][0]))
     expect(out.custom).toEqual([{id: 'z', name: 'Zelf', cat: 'Eigen', parents: ['kring'], place: true, shapes: zelf.shapes}])
+    // the file says which Plugged made it
+    expect(out.plugged).toEqual({version: PLUGGED_VERSION, exported: expect.stringMatching(/^\d{4}-\d\d-\d\dT/)})
 })
 test('components stored inside an old project move into the library', async () => {
     setup({

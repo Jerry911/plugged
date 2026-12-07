@@ -1216,3 +1216,10 @@ button.presence.offline {
     gap: 8px;
     margin-top: 12px
 }
+
+/* the version of Plugged next to its name (app/version.js) */
+.authversion {
+    font-size: 11px;
+    opacity: .7;
+    align-self: center
+}

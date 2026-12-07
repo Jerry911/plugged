@@ -49,6 +49,7 @@ const SymbolEditor = lazyComponent(() => import('../features/symbolEditor/Symbol
     QrDialog = lazyComponent(() => import('../features/project/QrDialog.jsx').then((module) => module.QrDialog)),
     SchemaPdfPage = lazyComponent(() => import('../features/project/SchemaPdfPage.jsx').then((module) => module.default))
 import {isProjectEmpty, newProject, normalizeProject} from './projectDocument.js'
+import {exportStamp, isNewerVersion, PLUGGED_VERSION} from './version.js'
 
 const TABS = [
     {id: 'een', label: 'tabs.oneWire', short: 'tabs.oneWireShort'},
@@ -600,9 +601,12 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     }
     const importJsonText = (text) => {
         try {
-            setProject(normalizeProject(JSON.parse(text)))
+            const document = JSON.parse(text)
+            setProject(normalizeProject(document))
             showImported()
-            setStatusMessage(t('app.projectImported'))
+            // a file of a newer Plugged may hold what this one does not know: say so
+            const made = document?.plugged?.version
+            setStatusMessage(isNewerVersion(made, PLUGGED_VERSION) ? t('app.newerProjectFile', {file: made, version: PLUGGED_VERSION}) : t('app.projectImported'))
         } catch {
             window.alert(t('app.invalidProjectFile'))
         }
@@ -629,7 +633,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 place: symbol.place,
                 shapes: symbol.shapes,
             }))
-        download(JSON.stringify({...project, custom}), 'application/json', fileBaseName() + '.json')
+        // the Plugged that made the file (app/version.js): to know which version wrote it when a later one reads it
+        download(JSON.stringify({...project, custom, plugged: exportStamp()}), 'application/json', fileBaseName() + '.json')
     }
     const exportEdsFile = async () => {
         // the EDS code is loaded when it is used; it recognises the default labels in every language

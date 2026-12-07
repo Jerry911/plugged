@@ -132,6 +132,8 @@ export const wallBox = (wall) => {
 
 /** Approximate extent of an item on the sheet (used for box selection and the delete button). */
 export const itemBox = (item) => {
+    // a distribution board, its devices and rails: the box worked out from the board (model/dinBoard.js withBoardBoxes)
+    if (item._box) return item._box
     if (item.kind === 'text') {
         const size = item.s || 4,
             width = Math.max(size, String(item.txt || '').length * size * 0.55)

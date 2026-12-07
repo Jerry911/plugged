@@ -118,35 +118,45 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
                     {verify.warningCount > 0 && <CountBadge kind="warning" count={verify.warningCount} />}
                 </button>
             )}
-            <button id={idPrefix + '-rename'} className="pageact" title={t('pages.rename')} aria-label={t('pages.rename')} onClick={renamePage}>
-                <Icon name="edit" />
-            </button>
-            <button id={idPrefix + '-duplicate'} className="pageact" title={t('pages.duplicate')} aria-label={t('pages.duplicate')} onClick={duplicatePage}>
-                <Icon name="duplicate" />
-            </button>
-            <button
-                id={idPrefix + '-earlier'}
-                className="pageact"
-                title={t('pages.moveEarlier')}
-                aria-label={t('pages.moveEarlier')}
-                disabled={pageIndex < 1}
-                onClick={() => swapWith(-1)}
-            >
-                <Icon name="earlier" />
-            </button>
-            <button
-                id={idPrefix + '-later'}
-                className="pageact"
-                title={t('pages.moveLater')}
-                aria-label={t('pages.moveLater')}
-                disabled={pageIndex >= pages.length - 1}
-                onClick={() => swapWith(1)}
-            >
-                <Icon name="later" />
-            </button>
-            <button id={idPrefix + '-delete'} className="pageact" title={t('pages.delete')} aria-label={t('pages.delete')} disabled={pages.length < 2} onClick={deletePage}>
-                <Icon name="delete" />
-            </button>
+            {/* the buttons for the page shown: in the row of the tabs; on a phone a row of their own (layout.css) */}
+            <span className="pageacts">
+                <button id={idPrefix + '-rename'} className="pageact" title={t('pages.rename')} aria-label={t('pages.rename')} onClick={renamePage}>
+                    <Icon name="edit" />
+                </button>
+                <button id={idPrefix + '-duplicate'} className="pageact" title={t('pages.duplicate')} aria-label={t('pages.duplicate')} onClick={duplicatePage}>
+                    <Icon name="duplicate" />
+                </button>
+                <button
+                    id={idPrefix + '-earlier'}
+                    className="pageact"
+                    title={t('pages.moveEarlier')}
+                    aria-label={t('pages.moveEarlier')}
+                    disabled={pageIndex < 1}
+                    onClick={() => swapWith(-1)}
+                >
+                    <Icon name="earlier" />
+                </button>
+                <button
+                    id={idPrefix + '-later'}
+                    className="pageact"
+                    title={t('pages.moveLater')}
+                    aria-label={t('pages.moveLater')}
+                    disabled={pageIndex >= pages.length - 1}
+                    onClick={() => swapWith(1)}
+                >
+                    <Icon name="later" />
+                </button>
+                <button
+                    id={idPrefix + '-delete'}
+                    className="pageact"
+                    title={t('pages.delete')}
+                    aria-label={t('pages.delete')}
+                    disabled={pages.length < 2}
+                    onClick={deletePage}
+                >
+                    <Icon name="delete" />
+                </button>
+            </span>
         </div>
     )
 }

@@ -60,6 +60,35 @@ import {CopyPlanDialog, copyPlan, LineStyleFields} from '../wiring/WiringPanels.
 import Icon from '../../components/Icon.jsx'
 import GenerateOneWireDialog, {counted, planSummary} from './GenerateOneWireDialog.jsx'
 import {generateOneWire, planOneWire} from '../../model/generateOneWire.js'
+import {hasDrawing as hasTurnableDrawing, rotatedDrawing} from '../../model/rotateDrawing.js'
+import {
+    boardsById,
+    contentsOf,
+    deviceAt,
+    DIN_TYPES,
+    isBoardKind,
+    isFree,
+    nearestFree,
+    newBoard,
+    newRail,
+    resizedBoard,
+    shiftBoardItems,
+    slotAt,
+    spanOf,
+    widthOf,
+} from '../../model/dinBoard.js'
+import {
+    BoardDialog,
+    BoardProperties,
+    dinEntries,
+    DinPaletteGroup,
+    DinProperties,
+    dinKeyType,
+    dinName,
+    isDinKey,
+    RailFields,
+    RailProperties,
+} from '../wiring/BoardPanels.jsx'
 
 // the tools in the order of the rail on the drawing; null = a separator between groups
 const TOOLS = ['select', 'erase', null, 'wall', 'room', 'door', 'window', null, 'sym', 'text']
@@ -141,6 +170,10 @@ const movedWall = (wall, dx, dy) => ({...wall, x1: wall.x1 + dx, y1: wall.y1 + d
 const samePoint = (a, b) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
 // where a wire is when it is moved as a whole: its first free point (an end on a symbol moves with the symbol)
 const wireReference = (wire, resolve) => (wire.a?.item == null ? wire.a : wire.points?.[0] || (wire.b?.item == null ? wire.b : resolve(wire.a)))
+// items whose connection points take wires: symbols, and the devices and rails of a distribution board (model/dinBoard.js)
+const hasPins = (item) => item.kind === 'sym' || item.kind === 'din' || item.kind === 'rail'
+// a device or rail: it has no position of its own, it follows its board
+const onBoard = (item) => item.kind === 'din' || item.kind === 'rail'
 
 /**
  * `onPageIndex(index)` shows another sheet (after a template added sheets); `onStatus(text)` a message for the user (a toast).
@@ -172,6 +205,12 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         // the wire being drawn: {a: its start (an end, see model/wiring.js), points: its bends so far}
         [wireDraft, setWireDraft] = useState(null),
         [copyPlanOpen, setCopyPlanOpen] = useState(false),
+        // distribution boards: the point a new board goes (its dialog is open), the first module of a rail being placed, the mouse over a
+        // board while a DIN component is chosen, the conductors and side of the next rail
+        [boardDialogAt, setBoardDialogAt] = useState(null),
+        [railStart, setRailStart] = useState(null),
+        [hoverPoint, setHoverPoint] = useState(null),
+        [railPen, setRailPen] = useState({cond: 'LN', side: 'bottom'}),
         [generateOpen, setGenerateOpen] = useState(false),
         [componentType, setComponentType] = useState(null),
         // the symbols chosen last on this tab, newest first, kept in this browser
@@ -214,7 +253,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     const updatePage = (patch) =>
         setProject({...project, [listKey]: project[listKey].map((existing, index) => (index === pageIndex ? {...existing, ...patch} : existing))})
     const nodes = placeableNodes(project),
-        pinsOf = pagePins(project, nodes),
+        pinsOf = pagePins(project, nodes, items),
         resolve = endResolver(items, pinsOf),
         unplaced = unplacedNodes(project),
         hidden = hiddenNodes(project),
@@ -285,7 +324,9 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     const selectedIds = new Set(selection.map((entry) => entry.id))
     const listOf = (kind) => ({wall: walls, item: items, wire: wires, box: boxes})[kind]
     // the page without the elements with these ids: wires on deleted symbols keep their end where it was
-    const withoutIds = (ids) => {
+    const withoutIds = (given) => {
+        // a board goes with its devices and rails
+        const ids = new Set([...given, ...contentsOf(items, given)])
         const deletedItems = new Set(items.filter((item) => ids.has(item.id)).map((item) => item.id))
         return {
             walls: walls.filter((wall) => !ids.has(wall.id)),
@@ -314,7 +355,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         return {
             walls: walls.map((wall) => (moved.has(wall.id) ? movedWall(from(wall), dx, dy) : wall)),
             items: items.map((item) => {
-                if (!moved.has(item.id)) return item
+                // devices and rails go with their board
+                if (!moved.has(item.id) || onBoard(item)) return item
                 const start = from(item),
                     position = {x: round2(start.x + dx), y: round2(start.y + dy)}
                 return moved.size === 1 && isOpening(item) ? snapOpeningToWall(item, position) : {...item, ...position}
@@ -327,11 +369,44 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 : {}),
         }
     }
-    const moveSelection = (dx, dy) => updatePage(movedPage(selectedIds, dx, dy))
-    const rotateSelection = (degrees) => updatePage({items: items.map((item) => (selectedIds.has(item.id) ? {...item, r: (item.r || 0) + degrees} : item))})
+    // devices and rails alone in the selection: the arrows move them a module along or a row up or down (when there is room)
+    const onlyOnBoard = selection.length > 0 && selection.every((entry) => entry.k === 'item' && onBoard(items.find((item) => item.id === entry.id) || {}))
+    const moveSelection = (dx, dy) => {
+        if (!onlyOnBoard) return updatePage(movedPage(selectedIds, dx, dy))
+        const shifted = shiftBoardItems(items, selectedIds, Math.sign(dy), Math.sign(dx))
+        if (shifted) updatePage({items: shifted})
+        else onStatus(t('dinBoard.doesNotFit'))
+    }
+    const rotateSelection = (degrees) =>
+        updatePage({
+            items: items.map((item) => (selectedIds.has(item.id) && !isBoardKind(item) ? {...item, r: (item.r || 0) + degrees} : item)),
+        })
+    // Everything on the page, as selection entries (Ctrl+A); the devices and rails of a board go with their board.
+    const allEntries = () => [
+        ...walls.map((wall) => ({k: 'wall', id: wall.id})),
+        ...items.filter((item) => !onBoard(item)).map((item) => ({k: 'item', id: item.id})),
+        ...(wiring ? [...wires.map((wire) => ({k: 'wire', id: wire.id})), ...boxes.map((box) => ({k: 'box', id: box.id}))] : []),
+    ]
+    // The selection (or with nothing selected, or everything selected, the whole drawing with the plan behind it) turned a quarter as a whole
+    // around its middle (model/rotateDrawing.js): to turn a plan from portrait to landscape. It stays selected.
+    const rotateAsWhole = (turns) => {
+        const everything = allEntries(),
+            whole = !selection.length || everything.every((entry) => selectedIds.has(entry.id)),
+            {page: turned, fits} = rotatedDrawing(page, whole ? null : selectedIds, turns, freeDrawing ? 0 : gridSize)
+        const {walls: newWalls, items: newItems, wires: newWires, boxes: newBoxes, underlay} = turned
+        updatePage({
+            walls: newWalls,
+            items: newItems,
+            ...(wiring ? {wires: newWires, boxes: newBoxes} : {}),
+            ...(underlay ? {underlay} : {}),
+        })
+        if (!fits) onStatus(t('situation.rotateTooLarge'))
+    }
     // the selected elements as they can be copied: an end of a wire on a symbol that is not copied becomes a free end where it is
     const selectedElements = () => {
-        const copiedItems = items.filter((item) => selectedIds.has(item.id)),
+        // a board is copied with its devices and rails
+        const withContents = new Set([...selectedIds, ...contentsOf(items, selectedIds)]),
+            copiedItems = items.filter((item) => withContents.has(item.id)),
             itemIds = new Set(copiedItems.map((item) => item.id)),
             freeEnd = (end) => {
                 if (end?.item == null || itemIds.has(end.item)) return end
@@ -353,16 +428,50 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             copyEnd = (end) => (end?.item == null ? shift(end) : {...end, item: itemIds.get(end.item)}),
             newWalls = elements.walls.map((wall) => ({...movedWall(wall, offset, offset), id: newId()})),
             combos = new Map(),
-            newItems = elements.items.map((item) => {
+            // devices and rails: on the copy of their board; a device copied without its board goes to a free place on its board (on this
+            // page), else it is left out, like a rail without its board
+            pool = [...items],
+            pageBoards = boardsById(items),
+            newItems = elements.items.flatMap((item) => {
+                if (onBoard(item)) {
+                    if (elements.items.some((other) => other.id === item.board)) {
+                        const copy = {
+                            ...item,
+                            id: itemIds.get(item.id),
+                            board: itemIds.get(item.board),
+                        }
+                        pool.push(copy)
+                        return [copy]
+                    }
+                    const board = pageBoards.get(item.board),
+                        w = item.kind === 'din' && widthOf(item),
+                        mod = board && w && nearestFree(pool, board, item.row, item.mod + w, w)
+                    if (mod == null || mod === false) {
+                        itemIds.delete(item.id)
+                        return []
+                    }
+                    const copy = {...item, id: itemIds.get(item.id), mod}
+                    pool.push(copy)
+                    return [copy]
+                }
                 const copy = {...item, id: itemIds.get(item.id), ...shift(item)}
                 if (item.combo) {
                     if (!combos.has(item.combo)) combos.set(item.combo, newId())
                     copy.combo = combos.get(item.combo)
                 }
-                return copy
+                return [copy]
             }),
             newWires = wiring
-                ? elements.wires.map((wire) => ({...wire, id: newId(), a: copyEnd(wire.a), b: copyEnd(wire.b), points: (wire.points || []).map(shift)}))
+                ? elements.wires
+                      // a wire on a device that could not be copied is left out
+                      .filter((wire) => [wire.a, wire.b].every((end) => end?.item == null || itemIds.has(end.item)))
+                      .map((wire) => ({
+                          ...wire,
+                          id: newId(),
+                          a: copyEnd(wire.a),
+                          b: copyEnd(wire.b),
+                          points: (wire.points || []).map(shift),
+                      }))
                 : [],
             newBoxes = wiring ? elements.boxes.map((box) => ({...movedWall(box, offset, offset), id: newId()})) : []
         updatePage({
@@ -612,7 +721,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     const wireTargetAt = (raw, ignoreWire) => {
         let best = null
         items.forEach((item) => {
-            if (item.kind !== 'sym') return
+            if (!hasPins(item)) return
             pinsOf(item).forEach((pin, index) => {
                 const distance = Math.hypot(pin.x - raw.x, pin.y - raw.y)
                 if (distance <= PIN_SNAP_DISTANCE && (!best || distance < best.distance))
@@ -677,6 +786,61 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             name = wiring ? '' : (prompt(t('situation.roomNamePrompt')) || '').trim()
         updatePage({walls: [...walls, ...newWalls], ...(name ? {items: [...items, roomLabel(name, corner, oppositeCorner, newId())]} : {})})
     }
+    // Distribution boards (model/dinBoard.js). A click with a part chosen in the palette: a board asks its rows and modules first (it goes
+    // with its top left on the grid point clicked); a rail takes two clicks on one row (its first and last module); a device goes on the
+    // module clicked, or the nearest free one of that row.
+    const placeOnBoard = (type, raw, gridPoint) => {
+        if (type === 'board') return setBoardDialogAt(gridPoint)
+        const slot = slotAt(items, raw)
+        if (!slot || slot.row == null) return onStatus(t(items.some((item) => item.kind === 'board') ? 'dinBoard.notOnBoard' : 'dinBoard.noBoard'))
+        if (type === 'rail') {
+            const mod = Math.min(slot.board.mods - 1, Math.max(0, Math.floor(slot.mod)))
+            if (!railStart || railStart.board !== slot.board.id || railStart.row !== slot.row) return setRailStart({board: slot.board.id, row: slot.row, mod})
+            const rail = newRail(newId(), slot.board, slot.row, Math.min(railStart.mod, mod), Math.max(railStart.mod, mod) + 1, railPen.cond, railPen.side)
+            setRailStart(null)
+            return updatePage({items: [...items, rail]})
+        }
+        const device = deviceAt(items, raw, type, newId())
+        if (!device) return onStatus(t('dinBoard.noRoom'))
+        updatePage({items: [...items, device]})
+    }
+    const placeBoard = ({rows, mods, name}) => {
+        const board = newBoard(newId(), boardDialogAt, rows, mods, name)
+        setBoardDialogAt(null)
+        updatePage({items: [...items, board]})
+        setTool('select')
+        setComponentType(null)
+        setSelection([{k: 'item', id: board.id}])
+    }
+    // the dragged device(s) or rail(s) go to the module and row under the mouse: along their board, or (one device) onto another board;
+    // nothing moves where they do not fit
+    const dragOnBoard = (currentDrag, point) => {
+        const from = slotAt(items, currentDrag.start),
+            to = slotAt(items, point),
+            original = currentDrag.original
+        if (!from || !to || from.row == null || to.row == null) return
+        const base = items.map((item) => currentDrag.originals[item.id] || item),
+            ids = new Set(
+                Object.values(currentDrag.originals)
+                    .filter((item) => onBoard(item) && item.board === original.board)
+                    .map((item) => item.id),
+            ),
+            modules = Math.round(to.mod - from.mod),
+            rows = to.row - from.row
+        if (to.board.id === original.board) {
+            if (!rows && !modules) return updatePage({items: base})
+            const shifted = shiftBoardItems(base, ids, rows, modules)
+            if (shifted) updatePage({items: shifted})
+            return
+        }
+        if (original.kind !== 'din') return
+        const mod = Math.round(to.mod - (from.mod - original.mod)),
+            others = base.filter((item) => item.id !== original.id)
+        if (isFree(others, to.board, to.row, mod, widthOf(original)))
+            updatePage({
+                items: base.map((item) => (item.id === original.id ? {...item, board: to.board.id, row: to.row, mod} : item)),
+            })
+    }
     const onSheetClick = (event) => {
         if (justBoxSelected.current) {
             justBoxSelected.current = false
@@ -717,7 +881,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             }
         } else if (tool === 'door' || tool === 'window') {
             updatePage({items: [...items, snapOpeningToWall({id: newId(), kind: tool, r: 0, w: 10}, point)]})
-        } else if (tool === 'sym' && componentType)
+        } else if (tool === 'sym' && isDinKey(componentType)) placeOnBoard(dinKeyType(componentType), sheetPointOf(event), point)
+        else if (tool === 'sym' && componentType)
             updatePage({
                 items: [
                     ...items,
@@ -749,6 +914,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             const end = wireTargetAt(point, id).end
             return updatePage({wires: wires.map((wire) => (wire.id !== id ? wire : {...wire, [part]: end}))})
         }
+        if (kind === 'item' && onBoard(original)) return dragOnBoard(currentDrag, point)
         // the middle of a wall: bends it through the point (close to the straight line it is straight again)
         if (part === 'bend') return bendWall(id, bendTowards(original, point))
         if (part === 'a' || part === 'b') {
@@ -771,6 +937,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         }
         if (selectionBox) return setSelectionBox({...selectionBox, to: sheetPointOf(event)})
         if (drag) return dragTo(drag, sheetPointOf(event))
+        if (tool === 'sym' && isDinKey(componentType)) setHoverPoint(sheetPointOf(event))
         if (tool !== 'select' && tool !== 'erase') {
             const point = tool === 'wire' ? wireTargetAt(sheetPointOf(event)).point : snappedPointOf(event)
             aim.current = point
@@ -803,6 +970,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         setSelection(selectionBox.add ? [...selection, ...hits.filter((hit) => !selectedIds.has(hit.id))] : hits)
     }
     const cancelDrawing = () => {
+        setRailStart(null)
+        setHoverPoint(null)
         setPending(null)
         setWireDraft(null)
         setCursor(null)
@@ -881,6 +1050,16 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     // cover frame (the same combo id; a combination has one direction). A combination of one symbol is no combination.
     const selectedSymbols = items.filter((item) => item.kind === 'sym' && selectedIds.has(item.id)),
         comboOf = (item) => (item?.combo ? items.filter((other) => other.combo === item.combo) : [])
+    // the selected devices of a board: a rail under (or over) them all, when they are on one row
+    const selectedDevices = items.filter((item) => item.kind === 'din' && selectedIds.has(item.id))
+    const railUnderSelection = () => {
+        const span = spanOf(selectedDevices),
+            board = span && items.find((item) => item.id === span.board)
+        if (!board) return onStatus(t('dinBoard.notOneRow'))
+        const rail = newRail(newId(), board, span.row, span.from, span.to, railPen.cond, railPen.side)
+        updatePage({items: [...items, rail]})
+        setSelection([{k: 'item', id: rail.id}])
+    }
     const withCombos = (list) => {
         const sizes = new Map()
         for (const item of list) if (item.combo) sizes.set(item.combo, (sizes.get(item.combo) || 0) + 1)
@@ -944,9 +1123,13 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 else if (key === 'd' && selection.length) {
                     duplicateSelection()
                     done = true
+                } else if (key === 'a') {
+                    // everything on the page
+                    setSelection(allEntries())
+                    done = true
                 }
                 if (done) event.preventDefault()
-                if (['c', 'x', 'v', 'd'].includes(key)) return
+                if (['c', 'x', 'v', 'd', 'a'].includes(key)) return
             }
             // a letter chooses a tool (shown when the mouse is on its button in the rail), with or without a selection
             const keyTool = toolOfKey(event, [...railTools.filter(Boolean), ...(wiring ? [] : MENU_TOOLS)], t)
@@ -965,6 +1148,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 moveSelection(direction[0] * step, direction[1] * step)
                 event.preventDefault()
             } else if (event.key === 'r') rotateSelection(15)
+            // Shift+R: the selection turns a quarter as a whole
+            else if (event.key === 'R' && !event.ctrlKey && !event.metaKey) rotateAsWhole(1)
         }
         addEventListener('keydown', onKeyDown)
         return () => removeEventListener('keydown', onKeyDown)
@@ -977,6 +1162,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             if (event.key !== 'Escape' || tool === 'select') return
             // the wire being drawn goes first, the wire tool stays on
             if (wireDraft) return setWireDraft(null)
+            // so does the first click of a rail
+            if (railStart) return setRailStart(null)
             // so does a measurement: Esc clears it, the next Esc leaves the tool
             if (measure) return setMeasure(null)
             cancelDrawing()
@@ -1047,18 +1234,42 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     const showPins = wiring && (tool === 'wire' || selection.some((entry) => entry.k === 'wire')),
         hoverEnd = showPins && cursor && tool === 'wire' ? wireTargetAt(cursor).end : null,
         pins = showPins
-            ? items
-                  .filter((item) => item.kind === 'sym')
-                  .flatMap((item) =>
-                      pinsOf(item).map((pin, index) => ({
-                          item: item.id,
-                          pin: index,
-                          x: pin.x,
-                          y: pin.y,
-                          active: hoverEnd?.item === item.id && hoverEnd.pin === index,
-                      })),
-                  )
+            ? items.filter(hasPins).flatMap((item) =>
+                  pinsOf(item).map((pin, index) => ({
+                      item: item.id,
+                      pin: index,
+                      x: pin.x,
+                      y: pin.y,
+                      active: hoverEnd?.item === item.id && hoverEnd.pin === index,
+                  })),
+              )
             : null
+    // where the chosen DIN component or rail will land on the board under the mouse (red where it does not fit)
+    const dinType = tool === 'sym' ? dinKeyType(componentType) : null,
+        boardPreview = (() => {
+            if (!dinType || dinType === 'board' || !hoverPoint) return null
+            const slot = slotAt(items, hoverPoint)
+            if (!slot || slot.row == null) return null
+            const {board, row} = slot
+            if (dinType === 'rail') {
+                const mod = Math.min(board.mods - 1, Math.max(0, Math.floor(slot.mod))),
+                    start = railStart && railStart.board === board.id && railStart.row === row ? railStart.mod : mod
+                return {
+                    board: board.id,
+                    row,
+                    from: Math.min(start, mod),
+                    to: Math.max(start, mod) + 1,
+                    ok: true,
+                    rail: true,
+                }
+            }
+            const definition = DIN_TYPES[dinType] || DIN_TYPES.free,
+                w = definition.variants[definition.def].w,
+                mod = nearestFree(items, board, row, slot.mod - w / 2, w)
+            if (mod != null) return {board: board.id, row, from: mod, to: mod + w, ok: true}
+            const wanted = Math.max(0, Math.min(board.mods - w, Math.round(slot.mod - w / 2)))
+            return {board: board.id, row, from: wanted, to: wanted + w, ok: false}
+        })()
     const editor = {
         svgRef,
         prefix: P,
@@ -1070,6 +1281,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                   ? {...pen, points: [resolve(wireDraft.a), ...wireDraft.points]}
                   : null,
         boxPreview: tool === 'box' && pending && cursor ? {from: pending, to: cursor} : null,
+        boardPreview,
         selection,
         interactionProps,
         pending,
@@ -1101,6 +1313,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             onPointerLeave: () => {
                 setDrag(null)
                 setCursor(null)
+                setHoverPoint(null)
                 setSelectionBox(null)
             },
             onContextMenu: (event) => {
@@ -1281,7 +1494,63 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                         </div>
                     </PropertiesBox>
                 )}
-                {selectedItem && (
+                {wiring && dinType === 'rail' && !selection.length && (
+                    <PropertiesBox
+                        id="wire-rail-pen"
+                        title={t('dinBoard.rail')}
+                        titleId="wire-rail-pen-heading"
+                        closeId="wire-rail-pen-close"
+                        closeLabel={t('wiring.closePen')}
+                        onClose={() => chooseTool('select')}
+                    >
+                        <RailFields idPrefix="rail-pen" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
+                    </PropertiesBox>
+                )}
+                {selectedItem?.kind === 'board' && (
+                    <BoardProperties
+                        board={selectedItem}
+                        items={items}
+                        onChange={(patch) => {
+                            const next = resizedBoard(items, selectedItem, patch)
+                            if (next) updateSelectedItem(patch)
+                            else onStatus(t('dinBoard.doesNotFit'))
+                        }}
+                        onDuplicate={duplicateSelection}
+                        onDelete={deleteSelection}
+                        onClose={() => setSelection([])}
+                    />
+                )}
+                {selectedItem?.kind === 'din' && (
+                    <DinProperties
+                        item={selectedItem}
+                        onChange={(patch) => {
+                            const next = {...selectedItem, ...patch},
+                                board = items.find((item) => item.id === selectedItem.board)
+                            // a wider device must still fit where it is
+                            if (board && !isFree(items, board, next.row, next.mod, widthOf(next), new Set([selectedItem.id])))
+                                return onStatus(t('dinBoard.doesNotFit'))
+                            updateSelectedItem(patch)
+                        }}
+                        onDuplicate={duplicateSelection}
+                        onDelete={deleteSelection}
+                        onClose={() => setSelection([])}
+                    />
+                )}
+                {selectedItem?.kind === 'rail' && (
+                    <RailProperties
+                        rail={selectedItem}
+                        board={items.find((item) => item.id === selectedItem.board)}
+                        onChange={(patch) => {
+                            updateSelectedItem(patch)
+                            const {from: _from, to: _to, ...style} = patch
+                            setRailPen({...railPen, ...style})
+                        }}
+                        onDuplicate={duplicateSelection}
+                        onDelete={deleteSelection}
+                        onClose={() => setSelection([])}
+                    />
+                )}
+                {selectedItem && !isBoardKind(selectedItem) && (
                     <PropertiesBox
                         id={P + '-props'}
                         title={t('situation.properties')}
@@ -1535,6 +1804,14 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                         closeLabel={t('situation.closeSelection')}
                         onClose={() => setSelection([])}
                     >
+                        {wiring && selectedDevices.length > 0 && (
+                            <div id="multi-rail" className="mounting" title={t('dinBoard.addRailTitle')}>
+                                <RailFields idPrefix="multi-rail" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
+                                <button id="multi-add-rail" type="button" onClick={railUnderSelection}>
+                                    {t('dinBoard.addRail')}
+                                </button>
+                            </div>
+                        )}
                         {!wiring && selectedSymbols.length > 1 && (
                             <div id="multi-mounting" className="mounting" title={t('situation.mountingHint')}>
                                 <button id="multi-combine" type="button" onClick={combineSelection}>
@@ -1558,6 +1835,23 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                                 </label>
                             </div>
                         )}
+                        <div className="tb icons" title={t('situation.rotateWholeHint')}>
+                            <IconButton
+                                id={P + '-multi-turn-ccw'}
+                                icon={TOOLBAR_ICONS.counterClockwise}
+                                text="90°"
+                                title={t('situation.rotateWholeCounterClockwiseTitle')}
+                                onClick={() => rotateAsWhole(-1)}
+                            />
+                            <IconButton
+                                id={P + '-multi-turn-cw'}
+                                icon={TOOLBAR_ICONS.clockwise}
+                                text="90°"
+                                title={t('situation.rotateWholeClockwiseTitle')}
+                                onClick={() => rotateAsWhole(1)}
+                            />
+                            <span className="props-note">{t('situation.rotateWhole')}</span>
+                        </div>
                         <div className="tb icons">
                             <IconButton
                                 id={P + '-multi-rotate-ccw'}
@@ -1601,10 +1895,25 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                     activeType={componentType}
                     recent={recentSymbols.filter((key) => allTypes(project).some((symbolType) => symbolType.k === key && (wiring ? inWiring(symbolType) : symbolType.place)))}
                     onChoose={(key) => {
+                        cancelDrawing()
                         setComponentType(key)
                         setTool('sym')
                         setRecentSymbols(rememberRecent(wiring, key))
                     }}
+                    before={
+                        wiring && dinEntries(t, search).length ? (
+                            <DinPaletteGroup
+                                search={search}
+                                activeKey={tool === 'sym' ? componentType : null}
+                                onChoose={(key) => {
+                                    // the parts of a board are always at the top of the list: they do not go in the strip of the last symbols
+                                    cancelDrawing()
+                                    setComponentType(key)
+                                    setTool('sym')
+                                }}
+                            />
+                        ) : null
+                    }
                     symbolScale={wiring ? null : symbolScaleOf(page)}
                     onSymbolScale={(value) => updatePage({symScale: value})}
                 />
@@ -1618,6 +1927,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                         </button>
                     </div>
                 )}
+                {boardDialogAt && <BoardDialog onPlace={placeBoard} onClose={() => setBoardDialogAt(null)} />}
                 {copyPlanOpen && <CopyPlanDialog project={project} onCopy={insertPlan} onClose={() => setCopyPlanOpen(false)} />}
                 {generateOpen && oneWirePlan && (
                     <GenerateOneWireDialog
@@ -1644,6 +1954,17 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                     </ZoomPane>
                     {!wiring && (
                         <input id={P + '-underlay-file'} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" hidden onChange={chooseUnderlay} />
+                    )}
+                    {dinType && (
+                        <div id="wire-board-hint" className="ui modehint" role="status">
+                            {dinType === 'board'
+                                ? t('dinBoard.hints.board')
+                                : !items.some((item) => item.kind === 'board')
+                                  ? t('dinBoard.noBoard')
+                                  : dinType === 'rail'
+                                    ? t(railStart ? 'dinBoard.hints.railEnd' : 'dinBoard.hints.railStart')
+                                    : t('dinBoard.hints.din', {name: dinName(t, dinType)})}
+                        </div>
                     )}
                     {underlayMode && (
                         <div id={P + '-underlay-hint'} className="ui modehint" role="status">
@@ -1677,6 +1998,23 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                             onClick={() => updatePage({dims: !showLengths})}
                         >
                             <Icon name="ruler" /> {t('situation.lengths')}
+                        </button>
+                        <button
+                            id={P + '-turn-drawing'}
+                            title={t('situation.turnDrawingTitle')}
+                            disabled={!hasTurnableDrawing(page) && !page.underlay}
+                            onClick={() => {
+                                setSelection([])
+                                const {page: turned, fits} = rotatedDrawing(page, null, 1, freeDrawing ? 0 : gridSize)
+                                updatePage(turned)
+                                if (!fits) onStatus(t('situation.rotateTooLarge'))
+                            }}
+                        >
+                            {/* the rotate icon turned round: clockwise */}
+                            <span style={{display: 'inline-flex', transform: 'scaleX(-1)'}}>
+                                <Icon name="rotate" />
+                            </span>{' '}
+                            90°
                         </button>
                     </ZoomControls>
                     {pending && (tool === 'wall' || tool === 'room') && (

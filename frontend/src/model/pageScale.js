@@ -40,6 +40,8 @@ export function rescaledPage(page, factor) {
         ...page,
         walls: (page.walls || []).map(line),
         items: (page.items || []).map((item) => {
+            // the devices and rails of a distribution board follow their board
+            if (item.kind === 'din' || item.kind === 'rail') return item
             const moved = {...item, x: x(item.x), y: y(item.y)}
             // a door or window: its width is a real width; on a curved wall its bend (1/radius) follows
             if (item.kind === 'door' || item.kind === 'window') return {...moved, w: round2((item.w || 10) * factor), ...(item.k ? {k: Math.round((item.k / factor) * 1e5) / 1e5} : {})}

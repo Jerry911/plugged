@@ -1,0 +1,294 @@
+// Copyright 2026 Pleysier Jeroen
+// SPDX-License-Identifier: AGPL-3.0-only
+// Distribution boards on the bedradingsschema: a board asks its rows and modules, DIN components go on its rows, rails join their terminals,
+// wires attach to the terminals, and a board goes (or is copied) with everything on it.
+import {fireEvent} from '@testing-library/react'
+import SituationSchema from '../../../features/situation/SituationSchema.jsx'
+import {baseProject, byId, clickId, getById, mount} from '../../utils.jsx'
+import {newBoard} from '../../../model/dinBoard.js'
+
+const wiring = (items = [], wires = []) => ({
+    ...baseProject(),
+    wire: [{id: 'w1', name: 'Bedrading 1', walls: [], items, wires, boxes: []}],
+})
+const sheet = (container) => container.querySelector('svg.sheet')
+const click = (container, x, y, extra = {}) => fireEvent.click(sheet(container), {clientX: x, clientY: y, ...extra})
+const page = (spy) => spy.project.wire[0]
+const open = (project) => mount(SituationSchema, project, {pageIndex: 0, listKey: 'wire'})
+// a board of 2 rows of 12 modules at (20, 20): 8 mm a module; module m of row 0 has its middle at x 29.6 + (m + .5) * 8, y 66.4
+const board = newBoard('b', {x: 20, y: 20}, 2, 12, 'Bord')
+const moduleX = (mod) => 29.6 + (mod + 0.5) * 8
+const ROW0 = 66.4
+const mcb = (id, mod, extra = {}) => ({
+    id,
+    kind: 'din',
+    board: 'b',
+    row: 0,
+    mod,
+    type: 'mcb',
+    poles: '1P+N',
+    spec: 'C16',
+    ...extra,
+})
+
+test('the palette starts with the distribution board group: the board, the rail and the DIN components', () => {
+    const {container} = open(wiring())
+    const group = getById('comp-category-din')
+    expect(group.open).toBe(true)
+    expect(group.querySelector('#comp-din-board')).toBeTruthy()
+    expect(group.querySelector('#comp-din-rail')).toBeTruthy()
+    expect(group.querySelector('#comp-din-rcd')).toBeTruthy()
+    expect(group.querySelector('#comp-din-smart')).toBeTruthy()
+    // the search filters it like the symbols
+    fireEvent.change(getById('comp-filter'), {
+        target: {value: 'differentieel'},
+    })
+    expect(container.querySelector('#comp-din-rcd')).toBeTruthy()
+    expect(container.querySelector('#comp-din-board')).toBeNull()
+})
+
+test('a board asks its rows and modules per row, goes where the sheet was clicked and is selected', () => {
+    const {container, spy} = open(wiring())
+    clickId('comp-din-board')
+    expect(getById('wire-board-hint').textContent).toMatch(/linkerbovenhoek/)
+    click(container, 21, 19)
+    fireEvent.change(getById('board-rows'), {target: {value: '3'}})
+    clickId('board-mods-18')
+    expect(getById('board-size').textContent).toBe('3 × 18 = 54 modules')
+    fireEvent.change(getById('board-name'), {target: {value: 'Bord keuken'}})
+    clickId('board-ok')
+    expect(byId('board-dialog')).toBeNull()
+    // three rows at the largest size would run off the sheet: it goes up a little
+    expect(page(spy).items).toEqual([
+        expect.objectContaining({
+            kind: 'board',
+            x: 20,
+            y: 18.2,
+            rows: 3,
+            mods: 18,
+            mw: 6,
+            name: 'Bord keuken',
+        }),
+    ])
+    expect(getById('wire-board-props')).toBeTruthy()
+    expect(getById('wire-board-title').textContent).toMatch(/0 van 54/)
+    expect(container.querySelectorAll('#wire-sheet .din-board .din-slot')).toHaveLength(54)
+})
+
+test('a board with too many rows or modules cannot be placed', () => {
+    const {container} = open(wiring())
+    clickId('comp-din-board')
+    click(container, 20, 20)
+    fireEvent.change(getById('board-mods', {}), {target: {value: '99'}})
+    expect(getById('board-ok')).toBeDisabled()
+    clickId('board-cancel')
+    expect(byId('board-dialog')).toBeNull()
+})
+
+test('a DIN component goes on the module clicked; on a full place it goes beside it; outside a board nothing is placed', () => {
+    const {container, spy} = open(wiring([board]))
+    clickId('comp-din-mcb')
+    click(container, moduleX(3), ROW0)
+    expect(page(spy).items[1]).toMatchObject({
+        kind: 'din',
+        board: 'b',
+        row: 0,
+        mod: 3,
+        type: 'mcb',
+        poles: '1P+N',
+        spec: 'C16',
+    })
+    clickId('comp-din-rcd')
+    click(container, moduleX(3), ROW0)
+    const rcd = page(spy).items[2]
+    expect(rcd).toMatchObject({type: 'rcd', poles: '2P'})
+    expect([1, 4]).toContain(rcd.mod)
+    click(container, 250, 150)
+    expect(page(spy).items).toHaveLength(3)
+    expect(container.querySelectorAll('#wire-sheet .din-device')).toHaveLength(2)
+})
+
+test('the properties of a device: kind, poles, width, marking and label; a wider device must still fit', () => {
+    const {spy} = open(wiring([board, mcb('a', 0), mcb('c', 2)]))
+    fireEvent.pointerDown(getById('wire-item-a'), {
+        clientX: moduleX(0),
+        clientY: ROW0,
+    })
+    fireEvent.pointerUp(getById('wire-sheet'))
+    expect(getById('wire-din-props')).toBeTruthy()
+    fireEvent.change(getById('din-prop-mark'), {target: {value: 'A'}})
+    fireEvent.change(getById('din-prop-spec'), {target: {value: 'B20'}})
+    fireEvent.change(getById('din-prop-poles'), {target: {value: '2P'}})
+    expect(page(spy).items[1]).toMatchObject({
+        lbl: 'A',
+        spec: 'B20',
+        poles: '2P',
+    })
+    // three modules wide would run onto the breaker at module 2: refused
+    const width = getById('din-prop-width')
+    fireEvent.change(width, {target: {value: '3'}})
+    fireEvent.keyDown(width, {key: 'Enter'})
+    expect(page(spy).items[1].w).toBeUndefined()
+    fireEvent.change(getById('din-prop-type'), {target: {value: 'rcbo'}})
+    expect(page(spy).items[1]).toMatchObject({type: 'rcbo', poles: '1P+N'})
+})
+
+test('a rail takes two clicks on one row and joins the terminals of the devices above it', () => {
+    const {container, spy} = open(wiring([board, mcb('a', 0), mcb('b2', 1), mcb('c', 2)]))
+    clickId('comp-din-rail')
+    fireEvent.change(getById('rail-pen-cond'), {target: {value: 'LN'}})
+    click(container, moduleX(0), ROW0)
+    expect(getById('wire-board-hint').textContent).toMatch(/laatste module/)
+    click(container, moduleX(2), ROW0)
+    expect(page(spy).items[4]).toMatchObject({
+        kind: 'rail',
+        board: 'b',
+        row: 0,
+        from: 0,
+        to: 3,
+        cond: 'LN',
+        side: 'bottom',
+    })
+    // a tooth per terminal at the bottom: L and N of three breakers
+    expect(container.querySelectorAll('#wire-sheet .din-rail line')).toHaveLength(6 + 2)
+})
+
+test('a rail under a selection of devices of one row', () => {
+    const {spy} = open(wiring([board, mcb('a', 0), mcb('b2', 1), mcb('c', 4)]))
+    fireEvent.pointerDown(getById('wire-item-a'), {
+        clientX: moduleX(0),
+        clientY: ROW0,
+    })
+    fireEvent.pointerUp(getById('wire-sheet'))
+    fireEvent.pointerDown(getById('wire-item-c'), {
+        clientX: moduleX(4),
+        clientY: ROW0,
+        shiftKey: true,
+    })
+    fireEvent.pointerUp(getById('wire-sheet'))
+    fireEvent.change(getById('multi-rail-cond'), {target: {value: 'L3N'}})
+    clickId('multi-add-rail')
+    expect(page(spy).items.at(-1)).toMatchObject({
+        kind: 'rail',
+        from: 0,
+        to: 5,
+        cond: 'L3N',
+    })
+    expect(getById('wire-rail-props')).toBeTruthy()
+})
+
+test('a wire attaches to a terminal of a device and follows the board when it moves', () => {
+    const {container, spy} = open(wiring([board, mcb('a', 3)]))
+    clickId('wire-tool-wire')
+    // the terminals of the breaker are connection points: L and N on top and at the bottom
+    expect(container.querySelectorAll('#wire-pins circle')).toHaveLength(4)
+    click(container, 55.8, 48.6)
+    click(container, 55.6, 10)
+    click(container, 55.6, 10)
+    expect(page(spy).wires[0]).toMatchObject({
+        a: {item: 'a', pin: 0},
+        b: {x: 55, y: 10},
+    })
+    clickId('wire-tool-select')
+    // dragging the board moves the device, and the wire stays on its terminal
+    fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
+    fireEvent.pointerMove(getById('wire-sheet'), {clientX: 32, clientY: 22})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    expect(page(spy).items[0]).toMatchObject({x: 30, y: 20})
+    expect(page(spy).items[1]).toMatchObject({board: 'b', row: 0, mod: 3})
+    expect(page(spy).wires[0].a).toMatchObject({item: 'a', pin: 0})
+    expect(container.querySelector('.wire path').getAttribute('d')).toMatch(/^M65\.6 48\.8/)
+})
+
+test('a device dragged along its row snaps to the modules and does not land on another one', () => {
+    const {spy} = open(wiring([board, mcb('a', 0), mcb('c', 4)]))
+    fireEvent.pointerDown(getById('wire-item-a'), {
+        clientX: moduleX(0),
+        clientY: ROW0,
+    })
+    fireEvent.pointerMove(getById('wire-sheet'), {
+        clientX: moduleX(2),
+        clientY: ROW0,
+    })
+    expect(page(spy).items[1].mod).toBe(2)
+    fireEvent.pointerMove(getById('wire-sheet'), {
+        clientX: moduleX(4),
+        clientY: ROW0,
+    })
+    expect(page(spy).items[1].mod).toBe(2)
+    // a row down
+    fireEvent.pointerMove(getById('wire-sheet'), {
+        clientX: moduleX(4),
+        clientY: ROW0 + 8.6 * 8,
+    })
+    expect(page(spy).items[1]).toMatchObject({row: 1, mod: 4})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    // the arrows move it a module
+    fireEvent.keyDown(window, {key: 'ArrowRight'})
+    expect(page(spy).items[1]).toMatchObject({row: 1, mod: 5})
+})
+
+test('a board is deleted with its devices and rails; a wire on them keeps a free end', () => {
+    const wire = {
+        id: 'w',
+        a: {item: 'a', pin: 0},
+        b: {x: 55, y: 10},
+        points: [],
+        style: 'solid',
+        color: 'black',
+        w: 0.35,
+        ortho: true,
+    }
+    const {spy} = open(
+        wiring(
+            [
+                board,
+                mcb('a', 3),
+                {
+                    id: 'r',
+                    kind: 'rail',
+                    board: 'b',
+                    row: 0,
+                    from: 0,
+                    to: 6,
+                    cond: 'LN',
+                    side: 'bottom',
+                },
+            ],
+            [wire],
+        ),
+    )
+    fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    clickId('board-prop-delete')
+    expect(page(spy).items).toEqual([])
+    expect(page(spy).wires[0].a).toEqual({x: 55.6, y: 48.8})
+})
+
+test('a board is copied with its devices and rails', () => {
+    const {spy} = open(wiring([newBoard('b', {x: 20, y: 20}, 1, 12), mcb('a', 3), {id: 'r', kind: 'rail', board: 'b', row: 0, from: 0, to: 6, cond: 'LN'}]))
+    fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    clickId('board-prop-duplicate')
+    const items = page(spy).items
+    expect(items).toHaveLength(6)
+    const copy = items[3]
+    expect(copy).toMatchObject({kind: 'board', x: 25, y: 25})
+    expect(items.slice(4)).toEqual([
+        expect.objectContaining({kind: 'din', board: copy.id, mod: 3}),
+        expect.objectContaining({kind: 'rail', board: copy.id, from: 0, to: 6}),
+    ])
+})
+
+test('a board only shrinks when nothing falls off it', () => {
+    const {spy} = open(wiring([board, mcb('a', 10)]))
+    fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    const mods = getById('board-prop-mods')
+    fireEvent.change(mods, {target: {value: '8'}})
+    fireEvent.keyDown(mods, {key: 'Enter'})
+    expect(page(spy).items[0].mods).toBe(12)
+    fireEvent.change(getById('board-prop-mods'), {target: {value: '16'}})
+    fireEvent.keyDown(getById('board-prop-mods'), {key: 'Enter'})
+    expect(page(spy).items[0].mods).toBe(16)
+})

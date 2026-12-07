@@ -30,18 +30,20 @@ test('the tab has the wire and frame tools, its own ids, no list of elements to 
     expect(byId('sit-unplaced-panel')).toBeNull()
     expect(byId('wire-template')).toBeNull()
     // the symbols of control circuits first in the palette, the furniture last
-    const keys = [...container.querySelectorAll('#sit-palette .compbtn')].map((button) => button.id)
+    // (the distribution board and its DIN components come before them, in a group of their own)
+    const keys = [...container.querySelectorAll('#sit-palette .compbtn')].map((button) => button.id).filter((id) => !id.startsWith('comp-din-'))
     expect(keys[0]).toBe('comp-contact_no')
     expect(keys.at(-1)).toBe('comp-auto')
     expect(keys).toContain('comp-kring')
     // one folding group per category: the contacts first and open, the others folded until a search opens them all
-    const groups = [...container.querySelectorAll('#sit-palette details.palgroup')]
+    expect(container.querySelector('#sit-palette details.palgroup').id).toBe('comp-category-din')
+    const groups = [...container.querySelectorAll('#sit-palette details.palgroup:not(#comp-category-din)')]
     expect(groups[0].id).toBe('comp-category-Contacten___schakelaars')
     expect(groups.map((group) => group.open)).toEqual(groups.map((_, index) => index === 0))
     expect(groups.at(-1).id).toBe('comp-category-Inrichting')
     expect(getById('comp-iec_13_03_v').closest('details')).toBe(groups[0])
     fireEvent.change(getById('comp-filter'), {target: {value: 'standhoudend'}})
-    const found = [...container.querySelectorAll('#sit-palette details.palgroup')]
+    const found = [...container.querySelectorAll('#sit-palette details.palgroup:not(#comp-category-din)')]
     expect(found.every((group) => group.open)).toBe(true)
     expect(found.some((group) => group.querySelector('#comp-iec_13_03_v'))).toBe(true)
 })

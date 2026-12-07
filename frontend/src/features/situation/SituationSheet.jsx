@@ -16,6 +16,8 @@ import {unionBounds} from '../../symbols/shapeHit.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {endResolver, pinPosition, symbolPins} from '../../model/wiring.js'
 import {BoxesLayer, WiresLayer} from '../wiring/WiringLayers.jsx'
+import {BoardsLayer} from '../wiring/BoardLayer.jsx'
+import {boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
 
 /** The default size (mm on the sheet) of each kind of item. */
 export const DEFAULT_ITEM_SIZE = {sym: 7, text: 4, door: 10, window: 10}
@@ -38,6 +40,8 @@ export const symbolScaleOf = (page) => (page.wires ? 1 : Number(page.symScale) |
 /** The items of a page as they are drawn: the symbols at their size times the symbol size of the page. */
 export const shownItems = (page) => {
     const factor = symbolScaleOf(page)
+    // the distribution boards of the bedradingsschema: their devices and rails get their box on the sheet (model/dinBoard.js)
+    if (page.wires) return withBoardBoxes(page.items)
     return factor === 1
         ? page.items
         : page.items.map((item) => (item.kind === 'sym' ? {...item, s: Math.round((item.s || DEFAULT_ITEM_SIZE.sym) * factor * 100) / 100} : item))
@@ -53,10 +57,15 @@ export const itemTypeOf = (project, item, nodes = placeableNodes(project)) => {
     return node ? typeOf(project, node.type) : (item.type && allTypes(project).find((symbolType) => symbolType.k === item.type)) || null
 }
 
-/** The connection points of the symbols of a page on the sheet: pinsOf(item) = [{x, y}] (see model/wiring.js). */
-export const pagePins = (project, nodes = placeableNodes(project)) => {
-    const cache = new Map()
+/**
+ * The connection points of the symbols of a page on the sheet: pinsOf(item) = [{x, y}] (see model/wiring.js). `items` = the items of the page:
+ * the devices and rails of a distribution board find their board there (model/dinBoard.js).
+ */
+export const pagePins = (project, nodes = placeableNodes(project), items = []) => {
+    const cache = new Map(),
+        boards = boardsById(items)
     return (item) => {
+        if (isBoardKind(item)) return boardItemPins(item, boards)
         const key = `${item.id}:${item.x},${item.y},${item.r},${item.s},${item.type}`
         if (!cache.has(key))
             cache.set(
@@ -282,12 +291,12 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
         // every marking goes to a free spot around its symbol: not behind a wall, another symbol or another marking
         labelSpots = placeLabels(
             walls,
-            items.map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
+            items.filter((item) => !isBoardKind(item)).map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
             items.filter((item) => item.kind === 'sym' && labelOf(item)).map((item) => ({item, size: sizeOf(item), text: labelOf(item), extent: extentOf(item)})),
             showLengths ? walls.map((wall) => lengthLabelBox(wall, scale)).filter(Boolean) : [],
         ),
         interaction = (kind, id, part) => (editor ? editor.interactionProps(kind, id, part) : {}),
-        resolve = endResolver(items, pagePins(project, nodes))
+        resolve = endResolver(items, pagePins(project, nodes, items))
     return (
         <Sheet
             project={project}
@@ -310,6 +319,12 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                     width={page.underlay.w}
                     height={page.underlay.h}
                     opacity={page.underlay.opacity ?? 0.5}
+                    // turned with the drawing (model/rotateDrawing.js): around its middle
+                    transform={
+                        page.underlay.r
+                            ? `rotate(${page.underlay.r} ${page.underlay.x + page.underlay.w / 2} ${page.underlay.y + page.underlay.h / 2})`
+                            : undefined
+                    }
                     preserveAspectRatio="none"
                     pointerEvents="none"
                 />
@@ -384,7 +399,9 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
             })}
             {showLengths && walls.map((wall) => <WallLength key={'d' + wall.id} wall={wall} scale={scale} />)}
             <BoxesLayer boxes={boxes} editor={editor} prefix={prefix} isSelected={isSelected} interaction={interaction} />
+            <BoardsLayer items={items} editor={editor} prefix={prefix} isSelected={isSelected} interaction={interaction} preview={editor?.boardPreview} />
             {items.map((item) => {
+                if (isBoardKind(item)) return null
                 const size = sizeOf(item),
                     selected = isSelected(item.id),
                     itemProps = editor ? {id: `${prefix}-item-${item.id}`, ...interaction('item', item.id)} : {}

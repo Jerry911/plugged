@@ -40,7 +40,7 @@ export const matchesSearch = (symbolType, search) => {
  * The symbols to place, with a search field and the ones used last. symbolScale / onSymbolScale: how big the symbols of this sheet are drawn
  * (the plan; null on the bedradingsschema, which draws them at their own size).
  */
-export function ComponentPalette({project, symbolTypes, placedCount, search, onSearch, activeType, onChoose, grouped = false, recent = [], symbolScale = null, onSymbolScale}) {
+export function ComponentPalette({project, symbolTypes, placedCount, search, onSearch, activeType, onChoose, grouped = false, recent = [], symbolScale = null, onSymbolScale, before = null}) {
     const {t} = useTranslation()
     const button = (symbolType) => (
         <ComponentButton
@@ -106,6 +106,8 @@ export function ComponentPalette({project, symbolTypes, placedCount, search, onS
                 </div>
             )}
             <div className="pallist fill-grow">
+                {/* the bedradingsschema: the distribution board and its DIN components first */}
+                {before}
                 {grouped
                     ? categories.map((category, index) => {
                           const inCategory = symbolTypes.filter((symbolType) => (symbolType.cat || '') === category)
@@ -119,7 +121,7 @@ export function ComponentPalette({project, symbolTypes, placedCount, search, onS
                           )
                       })
                     : symbolTypes.map(button)}
-                {!symbolTypes.length && <i id="comp-none">{t('situation.noComponentsFound')}</i>}
+                {!symbolTypes.length && !before && <i id="comp-none">{t('situation.noComponentsFound')}</i>}
             </div>
         </div>
     )

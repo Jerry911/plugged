@@ -184,6 +184,11 @@
     padding: 5px 8px
 }
 
+/* the buttons for the page shown: part of the row of tabs (a row of their own on a phone, below) */
+.pagebar .pageacts {
+    display: contents
+}
+
 .pagebar button:disabled {
     opacity: .4;
     cursor: default
@@ -375,9 +380,44 @@
         padding: 4px 7px
     }
 
-    /* the language picker shows its code (NL, FR, EN); the name is in the list */
+    /* every line of the bar is filled from edge to edge: the buttons grow alike, their content in the middle, so the lines end neatly
+       instead of ragged (the language picker grows too, so its name shows whole) */
+    .bar > :not(.sep):not(.bar-spacer) {
+        flex: 1 1 auto
+    }
+
+    .bar > button, .bar > .pm > button, .bar > select {
+        justify-content: center
+    }
+
+    .bar > .pm {
+        display: flex
+    }
+
+    .bar > .pm > button {
+        flex: 1
+    }
+
     .bar .langsel {
-        max-width: 4.6em
+        margin-right: 0;
+        min-width: 0
+    }
+
+    /* the tabs of the pages fill their lines the same way; the buttons for the page shown share a line of their own */
+    .pagebar > button, .pagebar > .pagename {
+        flex: 1 1 auto;
+        justify-content: center
+    }
+
+    .pagebar .pageacts {
+        display: flex;
+        flex-basis: 100%;
+        gap: 4px
+    }
+
+    .pagebar .pageacts > button {
+        flex: 1;
+        justify-content: center
     }
 
     /* only the icon of the less used buttons (their text is the hover text), no separators: the bar takes two lines instead of five */

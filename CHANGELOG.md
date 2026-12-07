@@ -9,6 +9,15 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+### Added
+
+- Situatieschema and bedradingsschema: turn a drawing from portrait to landscape (or back) in one go. The *90°* button next to *Maten* turns the whole drawing a quarter clockwise around its middle, with the plan behind it; a selection turns as a whole with *Als geheel draaien* (90° either way) or Shift+R. Walls, doors, windows, symbols, wires, frames and distribution boards turn together; texts and boards stay upright; the drawing is kept on the sheet, and a message says when it is too large for it (a smaller scale makes it fit). Ctrl+A selects everything on the sheet.
+- Bedradingsschema: distribution boards (*Verdeelkast (DIN)* at the top of the components). A board asks its rows and modules per row; DIN components (main switch, differential, circuit breaker, RCBO, surge protection, kWh meter, impulse relay, contactor, smart module such as a Shelly, time switch, dimmer, bell transformer, power supply, fuse holder, DIN socket, indicator light, terminal, blanking plate and a free one) go on its rows, are dragged along a row or to another row, and have poles, width, marking and label. Comb busbars (*Kamrail*: L, L+N, 3 phases, 3 phases + N) join the terminals under or over the devices of a row; wires attach to the terminals of the devices and to the feed end of a busbar, and follow the board when it moves.
+
+### Fixed
+
+- Phone and narrow tablet: the lines of the top bar and of the sheet tabs fill the width evenly instead of ending ragged on the left; the buttons for the sheet shown (rename, duplicate, move, delete) share a line of their own, and the language picker shows its whole name.
+
 ## [1.0.5] - 2026-12-01
 
 ### Added

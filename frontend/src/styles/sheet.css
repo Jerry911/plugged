@@ -784,3 +784,53 @@
     font-size: 12px;
     color: var(--muted, #666)
 }
+
+/* Distribution boards of the bedradingsschema: the dialog of a new board, centred over a dimmed page */
+.dlg.boarddlg {
+    left: 50%;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    width: min(420px, calc(100vw - 16px));
+    padding: 12px 14px;
+    border-radius: 10px
+}
+
+.boarddlg p {
+    margin: 6px 0
+}
+
+.boarddlg-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    margin: 6px 0
+}
+
+.boarddlg-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px
+}
+
+.boarddlg-fields input {
+    width: 100%;
+    box-sizing: border-box
+}
+
+.boarddlg-choices {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 2px 0 6px
+}
+
+.boarddlg-choices button.on {
+    box-shadow: 0 0 0 2px #0a6cff
+}
+
+#board-name {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 2px
+}

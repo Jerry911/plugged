@@ -14,6 +14,9 @@
 //                                                             from..to-1 of a row; cond = a key of RAIL_TYPES (which conductors it has);
 //                                                             feed = where its connection points are, in modules from its start (0, the
 //                                                             default: at its left end; dragged along it, or past an end)
+// A wire attaches to a terminal of a device ({item, pin}), to the connection points of a rail ({item, pin}: pin = its conductor), or anywhere
+// along a bar of a rail ({item, pin, at}: at = modules from the start of the rail), so it can go straight to a terminal above or below.
+// A bar is drawn from its first to its last tooth or wire (the whole rail when it has none).
 // A device and a rail have no position of their own: they follow their board. Their connection points (pins) take wires like the
 // connection points of a symbol: an end {item, pin} stays on its terminal when the board moves.
 
@@ -358,6 +361,71 @@ export const railGeometry = (board, rail) => {
             y: round2(edge + (bottom ? 1 : -1) * (BAR_FIRST + index * BAR_STEP) * g.mw),
         })),
     }
+}
+
+/** The point of a bar of a rail where a wire attaches: `at` modules from its start, on the bar of conductor `pin`. */
+export const railPointAt = (board, rail, pin, at) => {
+    const geometry = railGeometry(board, rail),
+        bar = geometry.bars[pin]
+    return bar ? {x: round2(geometry.x0 + at * boardGeometry(board).mw), y: bar.y} : null
+}
+
+/** For model/wiring.js endResolver: the point of a wire end along a bar of a rail ({item, pin, at}), or null. */
+export const boardEndPoint = (items) => {
+    const boards = boardsById(items)
+    return (item, end) => (item.kind === 'rail' && boards.has(item.board) ? railPointAt(boards.get(item.board), item, end.pin, end.at) : null)
+}
+
+/**
+ * A bar of a rail close to a point of the sheet, as the end of a wire: {end: {item, pin, at, x, y}, point}, or null. The end goes straight
+ * under (or over) a point of `prefer` (the previous point of the wire) or a terminal of the row when one is close by, so the wire runs
+ * straight; else where it was clicked. Up to FEED_REACH modules past the ends of the rail (the bar grows to it).
+ */
+export const railBarAt = (items, raw, prefer = [], snapDistance = 2.5) => {
+    const boards = boardsById(items)
+    let best = null
+    items.forEach((rail) => {
+        if (rail.kind !== 'rail' || !boards.has(rail.board)) return
+        const board = boards.get(rail.board),
+            g = boardGeometry(board),
+            geometry = railGeometry(board, rail),
+            low = geometry.x0 - FEED_REACH * g.mw,
+            high = geometry.x1 + FEED_REACH * g.mw
+        if (raw.x < low || raw.x > high) return
+        geometry.bars.forEach((bar, pin) => {
+            const distance = Math.abs(raw.y - bar.y)
+            if (distance > Math.max(1.2, geometry.barWidth) || (best && distance >= best.distance)) return
+            const terminals = items
+                    .filter((item) => item.kind === 'din' && item.board === board.id && item.row === rail.row)
+                    .flatMap((device) => deviceTerminals(board, device).map((terminal) => terminal.x)),
+                candidates = [...prefer.filter(Boolean).map((point) => point.x), ...terminals].filter((x) => x >= low && x <= high),
+                aligned = candidates.reduce(
+                    (nearest, x) => (Math.abs(x - raw.x) <= snapDistance && (nearest == null || Math.abs(x - raw.x) < Math.abs(nearest - raw.x)) ? x : nearest),
+                    null,
+                ),
+                x = round2(aligned ?? Math.round(raw.x * 2) / 2),
+                at = Math.round(((x - geometry.x0) / g.mw) * 1000) / 1000
+            best = {distance, end: {item: rail.id, pin, at, x, y: bar.y}, point: {x, y: bar.y}}
+        })
+    })
+    return best && {end: best.end, point: best.point}
+}
+
+/**
+ * Where each bar of a rail is drawn: from its first to its last tooth or attached wire end (`ends`: [{pin, x}], the ends of the wires on the
+ * rail); a bar without teeth runs along the whole rail (and on to its wires). [{conductor, y, x0, x1}]
+ */
+export const barSpans = (board, rail, devices, ends = []) => {
+    const geometry = railGeometry(board, rail),
+        teeth = railTeeth(board, rail, devices)
+    return geometry.bars.map((bar, pin) => {
+        const wired = ends.filter((end) => end.pin === pin).map((end) => end.x),
+            toothed = teeth.filter((tooth) => tooth.conductor === bar.conductor).map((tooth) => tooth.x),
+            xs = toothed.length
+                ? [...toothed, ...wired]
+                : [geometry.x0 + 0.12 * boardGeometry(board).mw, geometry.x1 - 0.12 * boardGeometry(board).mw, ...wired]
+        return {...bar, x0: round2(Math.min(...xs)), x1: round2(Math.max(...xs))}
+    })
 }
 
 /** The thickness of the bars of a rail (mm) on a board with modules mw wide. */

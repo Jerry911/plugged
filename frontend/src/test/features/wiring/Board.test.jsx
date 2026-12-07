@@ -351,14 +351,35 @@ test('a wire drawn from a rail takes the colour and thickness of that conductor'
     const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 0, to: 6, cond: 'LN', side: 'bottom'}
     const {container, spy} = open(wiring([board, rail]))
     clickId('wire-tool-wire')
-    // the N bar is the second one, at the left end of the rail
-    const n = [...container.querySelectorAll('#wire-sheet .din-rail-feed')][1]
+    // its connection points: the left end of the bars (the N bar is the second one)
+    const n = container.querySelectorAll('#wire-pins circle')[1]
     const x = +n.getAttribute('cx'),
         y = +n.getAttribute('cy')
     click(container, x, y)
     click(container, x, 170)
     click(container, x, 170)
     expect(page(spy).wires[0]).toMatchObject({a: {item: 'r', pin: 1}, color: 'blue', w: 1, style: 'solid'})
+})
+
+test('a wire attaches anywhere along a bar, straight under the terminal it comes from; the bar reaches to it', () => {
+    // a rail under breakers at modules 2 and 3; a breaker at module 0 to feed it from
+    const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 2, to: 4, cond: 'LN', side: 'bottom'}
+    const {container, spy} = open(wiring([board, mcb('f', 0), mcb('a', 2), mcb('c', 3), rail]))
+    const bars = () => [...container.querySelectorAll('#wire-sheet .din-rail line[stroke-linecap="round"]')].map((line) => [+line.getAttribute('x1'), +line.getAttribute('x2')])
+    // no stub: each bar from its first to its last tooth (L at 47.6 and 55.6, N at 51.6 and 59.6)
+    expect(bars()).toEqual([
+        [47.6, 55.6],
+        [51.6, 59.6],
+    ])
+    clickId('wire-tool-wire')
+    // from the bottom N terminal of the breaker at module 0 (x 35.6) down to the N bar, clicked a little off: it goes straight down
+    const nBar = 84 + (0.55 + 0.4) * 8
+    click(container, 35.6, 84)
+    click(container, 36.4, nBar + 0.3)
+    expect(page(spy).wires[0]).toMatchObject({a: {item: 'f', pin: 3}, b: {item: 'r', pin: 1, at: -1.25}, color: 'blue'})
+    expect(container.querySelector('.wire path').getAttribute('d')).toBe(`M35.6 84 L35.6 ${nBar}`)
+    // the N bar now reaches to the wire
+    expect(bars()[1]).toEqual([35.6, 59.6])
 })
 
 test('a wire through the devices of a row is drawn dotted there: it runs behind the DIN rail', () => {

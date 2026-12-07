@@ -77,12 +77,15 @@ const round3 = (value) => Math.round(value * 1000) / 1000
  * Finds the sheet position of wire ends. `pinsOf(item)` = the connection points of a symbol item on the sheet ([{x, y}]); an end attached to a
  * symbol or pin that is gone falls back to where it was last seen (its x, y).
  */
-export const endResolver = (items, pinsOf) => {
+export const endResolver = (items, pinsOf, alongOf = null) => {
     const byId = new Map(items.map((item) => [item.id, item]))
     return (end) => {
         if (end?.item != null) {
-            const item = byId.get(end.item),
-                pin = item && pinsOf(item)[end.pin]
+            const item = byId.get(end.item)
+            // an end along a bar of a rail (model/dinBoard.js boardEndPoint): {item, pin, at}
+            const along = item && end.at != null && alongOf ? alongOf(item, end) : null
+            if (along) return along
+            const pin = item && pinsOf(item)[end.pin]
             if (pin) return pin
         }
         return end && Number.isFinite(end.x) ? {x: end.x, y: end.y} : null

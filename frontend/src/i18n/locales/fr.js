@@ -606,7 +606,7 @@ export default {
         sides: {bottom: 'En bas', top: 'En haut'},
         from: 'Du module',
         to: 'Au module',
-        railHint: 'Le peigne relie les bornes des appareils au-dessus. Tirez un fil depuis un point pour l’alimenter : le fil prend la couleur et l’épaisseur de ce conducteur. Glissez la zone bleue sur les points pour les déplacer.',
+        railHint: 'Le peigne relie les bornes des appareils au-dessus (placez-le aussi sous le différentiel qui l’alimente). Un fil s’attache n’importe où sur une barre, droit au-dessus ou en dessous d’une borne, et prend la couleur et l’épaisseur de ce conducteur. Une barre va de sa première à sa dernière connexion.',
         addRail: 'Peigne en dessous',
         addRailTitle: 'Un peigne sous (ou sur) les appareils sélectionnés de cette rangée',
         noRoom: 'Plus de place sur cette rangée.',

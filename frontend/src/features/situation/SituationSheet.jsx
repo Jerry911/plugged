@@ -17,7 +17,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {endResolver, pinPosition, symbolPins} from '../../model/wiring.js'
 import {BoxesLayer, WiresLayer} from '../wiring/WiringLayers.jsx'
 import {BoardsLayer} from '../wiring/BoardLayer.jsx'
-import {behindBands, boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
+import {behindBands, boardEndPoint, boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
 
 /** The default size (mm on the sheet) of each kind of item. */
 export const DEFAULT_ITEM_SIZE = {sym: 7, text: 4, door: 10, window: 10}
@@ -296,7 +296,7 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
             showLengths ? walls.map((wall) => lengthLabelBox(wall, scale)).filter(Boolean) : [],
         ),
         interaction = (kind, id, part) => (editor ? editor.interactionProps(kind, id, part) : {}),
-        resolve = endResolver(items, pagePins(project, nodes, items))
+        resolve = endResolver(items, pagePins(project, nodes, items), boardEndPoint(items))
     return (
         <Sheet
             project={project}
@@ -399,7 +399,16 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
             })}
             {showLengths && walls.map((wall) => <WallLength key={'d' + wall.id} wall={wall} scale={scale} />)}
             <BoxesLayer boxes={boxes} editor={editor} prefix={prefix} isSelected={isSelected} interaction={interaction} />
-            <BoardsLayer items={items} editor={editor} prefix={prefix} isSelected={isSelected} interaction={interaction} preview={editor?.boardPreview} />
+            <BoardsLayer
+                items={items}
+                wires={wires}
+                resolve={resolve}
+                editor={editor}
+                prefix={prefix}
+                isSelected={isSelected}
+                interaction={interaction}
+                preview={editor?.boardPreview}
+            />
             {items.map((item) => {
                 if (isBoardKind(item)) return null
                 const size = sizeOf(item),

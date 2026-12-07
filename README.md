@@ -9,7 +9,7 @@ Spring Boot 4 backend (Java 25, JPA, file-based H2) with a React 19 + Vite front
 | Develop | `cd backend && mvn spring-boot:run`, and in a second terminal `cd frontend && npm i && npm run dev` | http://localhost:5173 (proxies `/api` to the backend) |
 | Run as one jar | `cd backend && mvn clean install`, then `PLUGGED_ADMIN_EMAIL=you@example.be java -jar target/plugged-*.jar` | http://localhost:8080 |
 | Run with Docker | `PLUGGED_ADMIN_EMAIL=you@example.be docker compose up --build` | http://localhost:8080 |
-| Build a Docker image with the version of the pom | `./docker-build.sh` (makes `plugged:<version>`, `plugged:<major.minor>` and `plugged:latest`) | |
+| Build a Docker image with the version of the pom | `./docker-build.sh` (makes `plugged:<version>`, `plugged:<major.minor>` and `plugged:latest`, then recreates the running Compose services of `plugged:latest` on it; `RESTART=0` only builds) | |
 | Run as a program on one computer (no server, no account) | `desktop/jpackage.sh`, then install what it made (see [Desktop program](#desktop-program-one-computer)) | opens by itself |
 
 On the first start Plugged asks for the details of the administrator account and a **setup key** that it prints in its log (the console; `docker compose logs plugged` in Docker), see [Accounts and signing in](#accounts-and-signing-in).

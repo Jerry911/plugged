@@ -13,6 +13,16 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 - The version of Plugged shows next to its name on the sign-in and register pages and at the bottom of the Info page.
 - An exported project file (.json) says which Plugged made it and when (`plugged: {version, exported}`); opening a file of a newer version shows a warning to check that everything came across.
+- `docker-build.sh` recreates the running Docker Compose services of `plugged:latest` on the new image after the build (`RESTART=0` to only build).
+- Verdeelkast: the connection points of a kamrail sit at its left end and can be dragged along it (or past its ends) with the blue handle of a selected rail, without moving the rail.
+- Verdeelkast: a wire attaches anywhere along a bar of a kamrail, straight above or below a terminal (or the previous point of the wire) when one is close by; each bar runs from its first to its last tooth or wire, so no stubs stick out. The connection points of a rail only show when it is selected.
+- Verdeelkast: a wire drawn from (or to) a kamrail takes the colour of that conductor (brown, black, grey, blue) and the thickness of the bar.
+- Bedradingsschema: where a wire runs through the devices of a distribution board, it is drawn dotted: it runs behind the DIN rail.
+
+### Fixed
+
+- Verdeelkast: a circuit breaker of phase and neutral (1P+N) takes two modules, one per pole, like every other device.
+- Verdeelkast: the numbers in the Eigenschappen (width of a device, rows and modules of a board, first and last module of a rail) change as they are typed or stepped; before, they waited for Enter, and a click on the drawing closed the panel without changing anything.
 
 ## [1.1.0] - 2026-12-07
 

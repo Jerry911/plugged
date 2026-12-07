@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The distribution boards of the bedradingsschema: where a board, its devices and rails lie, where a device may go, and what a rail joins.
 import {
+    barSpans,
     behindBands,
+    boardEndPoint,
     boardGeometry,
     feedAt,
     deviceAt,
@@ -14,6 +16,8 @@ import {
     newBoard,
     newRail,
     railTeeth,
+    railBarAt,
+    railGeometry,
     railTerminals,
     railWireStyle,
     resizedBoard,
@@ -227,4 +231,33 @@ test('a wire through the devices of a row is cut there: that part is drawn dotte
     expect(splitBehind([{x: 10, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 140, y: 70}], bands).behind).toEqual([
         [{x: 25.6, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 129.6, y: 70}],
     ])
+})
+
+test('a wire end along a bar: found near the bar, straight under a preferred point or a terminal, resolved with the rail', () => {
+    const rail = newRail('r', board, 0, 2, 6)
+    const items = [board, din('a', 2), din('c', 4), rail]
+    const nY = railGeometry(board, rail).bars[1].y
+    // near a terminal of the row (N of the breaker at module 4: x 67.6): straight under it
+    expect(railBarAt(items, {x: 66.5, y: nY + 0.4})).toEqual({end: {item: 'r', pin: 1, at: 2.75, x: 67.6, y: nY}, point: {x: 67.6, y: nY}})
+    // a preferred point (the previous point of the wire) wins when it is nearer
+    expect(railBarAt(items, {x: 70, y: nY}, [{x: 70.2, y: 10}]).end.x).toBe(70.2)
+    // far from a bar, or far past the ends of the rail: nothing
+    expect(railBarAt(items, {x: 66, y: nY + 3})).toBeNull()
+    expect(railBarAt(items, {x: 120, y: nY})).toBeNull()
+    // the wire end follows the rail
+    expect(boardEndPoint(items)(rail, {item: 'r', pin: 1, at: 2.5})).toEqual({x: 65.6, y: nY})
+    expect(boardEndPoint(items)(board, {item: 'b', pin: 0, at: 1})).toBeNull()
+})
+
+test('a bar runs from its first to its last tooth or wire; without teeth along the whole rail', () => {
+    const rail = newRail('r', board, 0, 0, 6)
+    const spans = barSpans(board, rail, [din('a', 1), din('c', 3)])
+    expect(spans.map(({x0, x1}) => [x0, x1])).toEqual([
+        [39.6, 55.6],
+        [43.6, 59.6],
+    ])
+    expect(barSpans(board, rail, [din('a', 1)], [{pin: 0, x: 20}])[0]).toMatchObject({x0: 20, x1: 39.6})
+    const empty = barSpans(board, rail, [])
+    expect(empty[0].x0).toBeCloseTo(29.6 + 0.96)
+    expect(empty[0].x1).toBeCloseTo(29.6 + 48 - 0.96)
 })

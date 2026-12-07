@@ -66,7 +66,9 @@ import {
     contentsOf,
     deviceAt,
     DIN_TYPES,
+    boardEndPoint,
     feedAt,
+    railBarAt,
     railWireStyle,
     isBoardKind,
     isFree,
@@ -256,7 +258,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         setProject({...project, [listKey]: project[listKey].map((existing, index) => (index === pageIndex ? {...existing, ...patch} : existing))})
     const nodes = placeableNodes(project),
         pinsOf = pagePins(project, nodes, items),
-        resolve = endResolver(items, pinsOf),
+        resolve = endResolver(items, pinsOf, boardEndPoint(items)),
         unplaced = unplacedNodes(project),
         hidden = hiddenNodes(project),
         marks = circuitMarks(project),
@@ -731,6 +733,10 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             })
         })
         if (best) return best
+        // anywhere along a bar of a rail: straight under the previous point of the wire, or a terminal, when one is close by
+        const previous = wireDraft && (wireDraft.points.length ? wireDraft.points[wireDraft.points.length - 1] : resolve(wireDraft.a)),
+            onBar = railBarAt(items, raw, [previous])
+        if (onBar) return onBar
         const grid = {x: snap(raw.x), y: snap(raw.y)}
         for (const wire of wires) {
             if (wire.id === ignoreWire) continue

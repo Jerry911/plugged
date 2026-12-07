@@ -3,7 +3,18 @@
 // The front view of the distribution boards of a page of the bedradingsschema (model/dinBoard.js): the enclosure with its DIN rails, the
 // modular devices on them and the comb busbars. Drawn black on white like the rest of the sheet; the empty modules, the place a device or
 // rail will land and the selection only show in the editor.
-import {boardGeometry, boardsById, CONDUCTOR_COLOURS, deviceRect, deviceTerminals, DIN_TYPES, railGeometry, railTeeth, widthOf} from '../../model/dinBoard.js'
+import {
+    barSpans,
+    boardGeometry,
+    boardsById,
+    CONDUCTOR_COLOURS,
+    deviceRect,
+    deviceTerminals,
+    DIN_TYPES,
+    railGeometry,
+    railTeeth,
+    widthOf,
+} from '../../model/dinBoard.js'
 
 const SELECTION_COLOUR = '#0a6cff'
 const INK = '#000'
@@ -290,7 +301,7 @@ export function DinDevice({board, item, editor, selected, props}) {
 }
 
 /** A comb busbar: a bar per conductor in its colour, its teeth up (or down) to the terminals of the devices it covers, its feed end. */
-export function DinRail({board, rail, devices, selected, props, feedProps}) {
+export function DinRail({board, rail, devices, selected, props, feedProps, ends = []}) {
     const g = boardGeometry(board),
         mw = g.mw,
         geometry = railGeometry(board, rail),
@@ -321,12 +332,13 @@ export function DinRail({board, rail, devices, selected, props, feedProps}) {
                     strokeWidth={round2(mw * 0.09)}
                 />
             ))}
-            {geometry.bars.map((bar) => (
+            {/* each bar from its first to its last tooth or wire */}
+            {barSpans(board, rail, devices, ends).map((bar) => (
                 <line
                     key={bar.conductor}
-                    x1={geometry.barX0}
+                    x1={bar.x0}
                     y1={bar.y}
-                    x2={geometry.barX1}
+                    x2={bar.x1}
                     y2={bar.y}
                     stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
                     strokeWidth={geometry.barWidth}
@@ -336,19 +348,20 @@ export function DinRail({board, rail, devices, selected, props, feedProps}) {
             {teeth.map((tooth, index) => (
                 <circle key={'d' + index} cx={tooth.x} cy={tooth.y2} r={round2(mw * 0.09)} fill={CONDUCTOR_COLOURS[tooth.conductor] || INK} />
             ))}
-            {/* the connection points: a small ring on every bar, where a wire attaches */}
-            {geometry.bars.map((bar) => (
-                <circle
-                    key={'feed' + bar.conductor}
-                    className="din-rail-feed"
-                    cx={geometry.feedX}
-                    cy={bar.y}
-                    r={dot}
-                    fill="#fff"
-                    stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
-                    strokeWidth={round2(dot * 0.45)}
-                />
-            ))}
+            {/* selected: its connection points, a small ring on every bar (a wire also attaches anywhere along a bar) */}
+            {selected &&
+                geometry.bars.map((bar) => (
+                    <circle
+                        key={'feed' + bar.conductor}
+                        className="din-rail-feed"
+                        cx={geometry.feedX}
+                        cy={bar.y}
+                        r={dot}
+                        fill="#fff"
+                        stroke={CONDUCTOR_COLOURS[bar.conductor] || INK}
+                        strokeWidth={round2(dot * 0.45)}
+                    />
+                ))}
             {selected && (
                 <rect
                     x={round2(geometry.barX0 - mw * 0.3)}
@@ -455,13 +468,22 @@ export function DinBoard({board, editor, selected, props}) {
  * All boards of a page with their devices and rails, behind the wires. interaction(kind, id) = the pointer handlers of the editor; preview =
  * {board, row, from, to, ok} the modules a device or rail will take (dashed, red when it does not fit).
  */
-export function BoardsLayer({items, editor, prefix, isSelected, interaction, preview}) {
+export function BoardsLayer({items, wires = [], resolve = null, editor, prefix, isSelected, interaction, preview}) {
     const boards = boardsById(items)
     if (!boards.size) return null
     const devices = items.filter((item) => item.kind === 'din' && boards.has(item.board)),
         rails = items.filter((item) => item.kind === 'rail' && boards.has(item.board)),
         propsOf = (item) => (editor ? {id: `${prefix}-item-${item.id}`, ...interaction('item', item.id)} : {})
     const previewBoard = preview && boards.get(preview.board)
+    // the ends of the wires on a rail ({pin, x}): its bars reach to them
+    const railEnds = (railId) =>
+        resolve
+            ? wires
+                  .flatMap((wire) => [wire.a, wire.b])
+                  .filter((end) => end?.item === railId)
+                  .map((end) => ({pin: end.pin, x: resolve(end)?.x}))
+                  .filter((end) => Number.isFinite(end.x))
+            : []
     return (
         <g className="din-boards">
             {[...boards.values()].map((board) => (
@@ -479,6 +501,7 @@ export function BoardsLayer({items, editor, prefix, isSelected, interaction, pre
                     selected={isSelected(rail.id)}
                     props={propsOf(rail)}
                     feedProps={editor ? interaction('item', rail.id, 'feed') : null}
+                    ends={railEnds(rail.id)}
                 />
             ))}
             {previewBoard &&

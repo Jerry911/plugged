@@ -176,23 +176,39 @@ export function BoardDialog({onPlace, onClose}) {
     )
 }
 
-/** A number field that changes on Enter or when it loses the focus; a value that is refused springs back. */
-const NumberField = ({id, value, limits, onCommit}) => (
-    <input
-        id={id}
-        key={value}
-        type="number"
-        min={limits[0]}
-        max={limits[1]}
-        defaultValue={value}
-        onKeyDown={(event) => event.key === 'Enter' && onCommit(clampNumber(event.target.value, limits))}
-        onBlur={(event) => {
-            const next = clampNumber(event.target.value, limits)
-            if (next !== value) onCommit(next)
-            else event.target.value = value
-        }}
-    />
-)
+/**
+ * A number field that changes as soon as it holds a whole number within its limits (typed, or with its arrows): it does not wait for Enter or
+ * for the field to lose the focus, because a click on the drawing closes the panel before the field would lose it. While a number is being
+ * typed (16: first 1) a value outside the limits waits; Enter takes the nearest allowed one. Leaving the field shows the value in force again
+ * (a refused one springs back).
+ */
+function NumberField({id, value, limits, onCommit}) {
+    const [text, setText] = useState(String(value))
+    useEffect(() => setText(String(value)), [value])
+    const whole = (raw) => (/^\s*\d+\s*$/.test(raw) ? Number(raw) : null)
+    return (
+        <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={limits[0]}
+            max={limits[1]}
+            value={text}
+            onChange={(event) => {
+                setText(event.target.value)
+                const next = whole(event.target.value)
+                if (next != null && next >= limits[0] && next <= limits[1] && next !== value) onCommit(next)
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                const next = clampNumber(event.target.value, limits)
+                if (next !== value) onCommit(next)
+                setText(String(value))
+            }}
+            onBlur={() => setText(String(value))}
+        />
+    )
+}
 
 /** The buttons under the properties of a board part: duplicate and delete. */
 const PartButtons = ({prefix, onDuplicate, onDelete}) => {

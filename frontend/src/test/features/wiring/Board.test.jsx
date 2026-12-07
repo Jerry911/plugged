@@ -28,6 +28,8 @@ const mcb = (id, mod, extra = {}) => ({
     type: 'mcb',
     poles: '1P+N',
     spec: 'C16',
+    // compact breakers of one module; by default a 1P+N breaker is two modules wide (one per pole)
+    w: 1,
     ...extra,
 })
 
@@ -292,3 +294,43 @@ test('a board only shrinks when nothing falls off it', () => {
     fireEvent.keyDown(getById('board-prop-mods'), {key: 'Enter'})
     expect(page(spy).items[0].mods).toBe(16)
 })
+
+test('a breaker of phase and neutral takes two modules, one per pole; 4P four', () => {
+    const {container, spy} = open(wiring([board]))
+    clickId('comp-din-mcb')
+    click(container, moduleX(3), ROW0)
+    const placed = page(spy).items[1]
+    expect(placed).toMatchObject({type: 'mcb', poles: '1P+N'})
+    expect(placed.w).toBeUndefined()
+    expect(container.querySelector('#wire-item-' + placed.id + ' rect').getAttribute('width')).toBe('16')
+    clickId('wire-tool-select')
+    fireEvent.pointerDown(getById('wire-item-' + placed.id), {clientX: moduleX(placed.mod), clientY: ROW0})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    expect(getById('din-prop-width').value).toBe('2')
+    fireEvent.change(getById('din-prop-poles'), {target: {value: '4P'}})
+    expect(getById('din-prop-width').value).toBe('4')
+})
+
+test('the width changes as it is typed or stepped, without Enter: clicking the drawing right after keeps it', () => {
+    const {spy} = open(wiring([board, mcb('a', 3)]))
+    fireEvent.pointerDown(getById('wire-item-a'), {clientX: moduleX(3), clientY: ROW0})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    fireEvent.change(getById('din-prop-width'), {target: {value: '2'}})
+    expect(page(spy).items[1].w).toBe(2)
+    // a click on an empty spot of the sheet closes the panel: the width stays
+    fireEvent.pointerDown(getById('wire-sheet'), {clientX: 250, clientY: 170})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    expect(page(spy).items[1].w).toBe(2)
+    // the rows of a board: 16 modules typed as 1, 16 (1 is below the limit and waits)
+    fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
+    fireEvent.pointerUp(getById('wire-sheet'))
+    fireEvent.change(getById('board-prop-mods'), {target: {value: '1'}})
+    expect(page(spy).items[0].mods).toBe(12)
+    fireEvent.change(getById('board-prop-mods'), {target: {value: '16'}})
+    expect(page(spy).items[0].mods).toBe(16)
+    // leaving the field shows the value in force again
+    fireEvent.change(getById('board-prop-mods'), {target: {value: ''}})
+    fireEvent.blur(getById('board-prop-mods'))
+    expect(getById('board-prop-mods').value).toBe('16')
+})
+

@@ -76,7 +76,8 @@ export const DIN_TYPES = {
         spec: 'C16',
         variants: {
             '1P': {w: 1, top: ['L'], bottom: ['L']},
-            '1P+N': {w: 1, top: ['L', 'N'], bottom: ['L', 'N']},
+            // one module per pole: a breaker of phase and neutral takes two
+            '1P+N': {w: 2, top: ['L', 'N'], bottom: ['L', 'N']},
             '2P': {w: 2, top: ['L', 'N'], bottom: ['L', 'N']},
             '3P': {w: 3, top: ['L1', 'L2', 'L3'], bottom: ['L1', 'L2', 'L3']},
             '4P': {

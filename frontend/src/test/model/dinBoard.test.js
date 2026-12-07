@@ -25,6 +25,7 @@ import {rescaledPage} from '../../model/pageScale.js'
 
 // a board of 2 rows of 12 modules at (20, 20): 8 mm a module, module 0 starts at x 29.6, the devices of row 0 from y 48.8 to 84
 const board = newBoard('b', {x: 20, y: 20}, 2, 12, 'Bord')
+// the breakers of these tests are compact ones of one module (w: 1); by default a 1P+N breaker is two modules wide (one per pole)
 const din = (id, mod, type = 'mcb', extra = {}) => ({
     id,
     kind: 'din',
@@ -33,6 +34,7 @@ const din = (id, mod, type = 'mcb', extra = {}) => ({
     mod,
     type,
     poles: DIN_TYPES[type].def,
+    ...(type === 'mcb' ? {w: 1} : {}),
     ...extra,
 })
 
@@ -75,10 +77,11 @@ test('a device goes on the module clicked, or the nearest free one of the row; n
     // a differential of two modules clicked on the breaker lands beside it
     const second = deviceAt([board, first], point(3), 'rcd', 'd2')
     expect(second.mod === 1 || second.mod === 4).toBe(true)
-    expect(deviceAt([board], point(5, 1), 'mcb', 'd3')).toMatchObject({
-        row: 1,
-        mod: 5,
-    })
+    // a breaker of phase and neutral: two modules, one per pole, centred on the module clicked
+    const twoPole = deviceAt([board], point(5, 1), 'mcb', 'd3')
+    expect(twoPole).toMatchObject({row: 1, poles: '1P+N'})
+    expect(widthOf(twoPole)).toBe(2)
+    expect([4, 5]).toContain(twoPole.mod)
     // outside the rows: nothing
     expect(deviceAt([board], {x: 10, y: 10}, 'mcb', 'x')).toBeNull()
     const full = [board, ...Array.from({length: 12}, (_, mod) => din('f' + mod, mod))]

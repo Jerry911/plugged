@@ -187,10 +187,8 @@ test('a wire attaches to a terminal of a device and follows the board when it mo
     click(container, 55.8, 48.6)
     click(container, 55.6, 10)
     click(container, 55.6, 10)
-    expect(page(spy).wires[0]).toMatchObject({
-        a: {item: 'a', pin: 0},
-        b: {x: 55, y: 10},
-    })
+    // the free end stays straight above the terminal (55.6), not on the grid (55)
+    expect(page(spy).wires[0]).toMatchObject({a: {item: 'a', pin: 0}, b: {x: 55.6, y: 10}})
     clickId('wire-tool-select')
     // dragging the board moves the device, and the wire stays on its terminal
     fireEvent.pointerDown(getById('wire-item-b'), {clientX: 22, clientY: 22})
@@ -334,7 +332,6 @@ test('the width changes as it is typed or stepped, without Enter: clicking the d
     expect(getById('board-prop-mods').value).toBe('16')
 })
 
-
 test('the connection points of a selected rail are dragged along it, without moving the rail', () => {
     const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 0, to: 6, cond: 'LN', side: 'bottom'}
     const {spy} = open(wiring([board, mcb('a', 0), rail]))
@@ -365,7 +362,11 @@ test('a wire attaches anywhere along a bar, straight under the terminal it comes
     // a rail under breakers at modules 2 and 3; a breaker at module 0 to feed it from
     const rail = {id: 'r', kind: 'rail', board: 'b', row: 0, from: 2, to: 4, cond: 'LN', side: 'bottom'}
     const {container, spy} = open(wiring([board, mcb('f', 0), mcb('a', 2), mcb('c', 3), rail]))
-    const bars = () => [...container.querySelectorAll('#wire-sheet .din-rail line[stroke-linecap="round"]')].map((line) => [+line.getAttribute('x1'), +line.getAttribute('x2')])
+    const bars = () =>
+        [...container.querySelectorAll('#wire-sheet .din-rail line[stroke-linecap="round"]')].map((line) => [
+            +line.getAttribute('x1'),
+            +line.getAttribute('x2'),
+        ])
     // no stub: each bar from its first to its last tooth (L at 47.6 and 55.6, N at 51.6 and 59.6)
     expect(bars()).toEqual([
         [47.6, 55.6],
@@ -389,4 +390,20 @@ test('a wire through the devices of a row is drawn dotted there: it runs behind 
     expect(behind.getAttribute('d')).toBe('M60 48.8 L60 84')
     expect(behind.getAttribute('stroke-dasharray')).toBeTruthy()
     expect(container.querySelector('.wire path').getAttribute('d')).toBe('M60 30 L60 48.8 M60 84 L60 100')
+})
+
+test('a wire from the top of one device to the bottom of another in the same row runs straight behind the DIN rail (dotted)', () => {
+    const rcd = (id, mod) => ({id, kind: 'din', board: 'b', row: 0, mod, type: 'rcd', poles: '2P'})
+    const {container, spy} = open(wiring([board, rcd('d1', 0), rcd('d2', 2)]))
+    clickId('wire-tool-wire')
+    // the top L of the first differential (x 33.6) to the bottom L of the second one (x 49.6)
+    click(container, 33.6, 48.8)
+    click(container, 49.6, 84)
+    // L to L: brown, as the L of a rail
+    expect(page(spy).wires[0]).toMatchObject({a: {item: 'd1', pin: 0}, b: {item: 'd2', pin: 2}, ortho: false, color: 'brown'})
+    expect(container.querySelector('.wire .wire-behind').getAttribute('d')).toBe('M33.6 48.8 L49.6 84')
+    // top to top in a row stays at right angles
+    click(container, 41.6, 48.8)
+    click(container, 57.6, 48.8)
+    expect(page(spy).wires[1].ortho).toBe(true)
 })

@@ -6,6 +6,7 @@ import {
     behindBands,
     boardEndPoint,
     boardGeometry,
+    crossesRow,
     feedAt,
     deviceAt,
     deviceTerminals,
@@ -20,6 +21,7 @@ import {
     railGeometry,
     railTerminals,
     railWireStyle,
+    terminalWireStyle,
     resizedBoard,
     shiftBoardItems,
     slotAt,
@@ -219,17 +221,52 @@ test('a wire through the devices of a row is cut there: that part is drawn dotte
         {x0: 25.6, y0: 117.6, x1: 129.6, y1: 152.8},
     ])
     // down from above the first row to below the second one: behind both rows
-    const {front, behind} = splitBehind([{x: 50, y: 40}, {x: 50, y: 160}], bands)
+    const {front, behind} = splitBehind(
+        [
+            {x: 50, y: 40},
+            {x: 50, y: 160},
+        ],
+        bands,
+    )
     expect(behind).toEqual([
-        [{x: 50, y: 48.8}, {x: 50, y: 84}],
-        [{x: 50, y: 117.6}, {x: 50, y: 152.8}],
+        [
+            {x: 50, y: 48.8},
+            {x: 50, y: 84},
+        ],
+        [
+            {x: 50, y: 117.6},
+            {x: 50, y: 152.8},
+        ],
     ])
     expect(front).toHaveLength(3)
     // along the edge of the devices (a terminal): in front
-    expect(splitBehind([{x: 30, y: 84}, {x: 60, y: 84}], bands).behind).toEqual([])
+    expect(
+        splitBehind(
+            [
+                {x: 30, y: 84},
+                {x: 60, y: 84},
+            ],
+            bands,
+        ).behind,
+    ).toEqual([])
     // a bend inside a band continues the dotted run
-    expect(splitBehind([{x: 10, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 140, y: 70}], bands).behind).toEqual([
-        [{x: 25.6, y: 60}, {x: 50, y: 60}, {x: 50, y: 70}, {x: 129.6, y: 70}],
+    expect(
+        splitBehind(
+            [
+                {x: 10, y: 60},
+                {x: 50, y: 60},
+                {x: 50, y: 70},
+                {x: 140, y: 70},
+            ],
+            bands,
+        ).behind,
+    ).toEqual([
+        [
+            {x: 25.6, y: 60},
+            {x: 50, y: 60},
+            {x: 50, y: 70},
+            {x: 129.6, y: 70},
+        ],
     ])
 })
 
@@ -260,4 +297,26 @@ test('a bar runs from its first to its last tooth or wire; without teeth along t
     const empty = barSpans(board, rail, [])
     expect(empty[0].x0).toBeCloseTo(29.6 + 0.96)
     expect(empty[0].x1).toBeCloseTo(29.6 + 48 - 0.96)
+})
+
+test('a wire through a row: from a terminal on top to one at the bottom of a device of the same row', () => {
+    const items = [board, din('a', 0), din('c', 2), {...din('r', 2), row: 1}, newRail('k', board, 0, 0, 4)]
+    expect(crossesRow(items, {item: 'a', pin: 0}, {item: 'c', pin: 2})).toBe(true)
+    expect(crossesRow(items, {item: 'a', pin: 2}, {item: 'a', pin: 1})).toBe(true)
+    expect(crossesRow(items, {item: 'a', pin: 0}, {item: 'c', pin: 1})).toBe(false)
+    expect(crossesRow(items, {item: 'a', pin: 0}, {item: 'r', pin: 2})).toBe(false)
+    expect(crossesRow(items, {item: 'a', pin: 0}, {item: 'k', pin: 0, at: 1})).toBe(false)
+    expect(crossesRow(items, {item: 'a', pin: 0}, {x: 1, y: 2})).toBe(false)
+})
+
+test('a wire on a terminal of a conductor takes its colour; other terminals do not', () => {
+    const items = [board, din('a', 0), din('s', 2, 'smart'), din('t', 4, 'mcb', {poles: '3P'})]
+    expect(terminalWireStyle(items, {item: 'a', pin: 0})).toEqual({color: 'brown'})
+    expect(terminalWireStyle(items, {item: 'a', pin: 3})).toEqual({color: 'blue'})
+    expect(terminalWireStyle(items, {item: 't', pin: 1})).toEqual({color: 'black'})
+    expect(terminalWireStyle(items, {item: 't', pin: 2})).toEqual({color: 'gray'})
+    // SW and O of a smart module: the pen's colour
+    expect(terminalWireStyle(items, {item: 's', pin: 2})).toBeNull()
+    expect(terminalWireStyle(items, {item: 's', pin: 3})).toBeNull()
+    expect(terminalWireStyle(items, {x: 1, y: 1})).toBeNull()
 })

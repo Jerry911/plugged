@@ -428,6 +428,37 @@ export const barSpans = (board, rail, devices, ends = []) => {
     })
 }
 
+/**
+ * The colour of a wire on a terminal of a device that carries a conductor (L, L1, L2, L3, N): {color}, as on a rail; null for any other
+ * end (a coil A1, an output O, ...).
+ */
+export const terminalWireStyle = (items, end) => {
+    if (end?.item == null || end.at != null) return null
+    const device = items.find((item) => item.id === end.item && item.kind === 'din'),
+        board = device && items.find((item) => item.id === device.board),
+        terminal = board && deviceTerminals(board, device)[end.pin],
+        color = terminal && CONDUCTOR_WIRE_COLOURS[terminal.label]
+    return color ? {color} : null
+}
+
+/**
+ * Does a wire from end `a` to end `b` go through a row of devices: from a terminal on top of a device to one at the bottom of a device of
+ * the same row (e.g. from the output of one differential to the input of the next)? Such a wire runs behind the DIN rail: it is drawn
+ * straight, not at right angles over the other terminals (and dotted, see behindBands).
+ */
+export const crossesRow = (items, a, b) => {
+    const sideOf = (end) => {
+        if (end?.item == null || end.at != null) return null
+        const device = items.find((item) => item.id === end.item && item.kind === 'din'),
+            board = device && items.find((item) => item.id === device.board)
+        const terminal = board && deviceTerminals(board, device)[end.pin]
+        return terminal ? {board: board.id, row: device.row, side: terminal.side} : null
+    }
+    const from = sideOf(a),
+        to = sideOf(b)
+    return !!from && !!to && from.board === to.board && from.row === to.row && from.side !== to.side
+}
+
 /** The thickness of the bars of a rail (mm) on a board with modules mw wide. */
 const barWidthOf = (mw) => round2(Math.min(WIRE_WIDTHS[WIRE_WIDTHS.length - 1], 0.2 * mw))
 

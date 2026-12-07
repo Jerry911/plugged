@@ -67,9 +67,11 @@ import {
     deviceAt,
     DIN_TYPES,
     boardEndPoint,
+    crossesRow,
     feedAt,
     railBarAt,
     railWireStyle,
+    terminalWireStyle,
     isBoardKind,
     isFree,
     nearestFree,
@@ -737,7 +739,11 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         const previous = wireDraft && (wireDraft.points.length ? wireDraft.points[wireDraft.points.length - 1] : resolve(wireDraft.a)),
             onBar = railBarAt(items, raw, [previous])
         if (onBar) return onBar
-        const grid = {x: snap(raw.x), y: snap(raw.y)}
+        // on the grid; but in line with the previous point of the wire when that is closer than a grid step (a terminal is not on the
+        // grid: a wire drawn straight up from it stays straight)
+        const step = freeDrawing ? 0 : gridSize,
+            inLine = (value, along) => (previous && step && Math.abs(raw[along] - previous[along]) < step / 2 ? previous[along] : value),
+            grid = {x: inLine(snap(raw.x), 'x'), y: inLine(snap(raw.y), 'y')}
         for (const wire of wires) {
             if (wire.id === ignoreWire) continue
             const points = wirePoints(wire, resolve)
@@ -766,8 +772,11 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         setWireDraft(null)
         if (!start || !end || (samePoint(start, end) && !points.length)) return
         // a wire from (or to) a rail takes the colour and thickness of its bar: it continues it
-        const fromRail = railWireStyle(items, a) || railWireStyle(items, b) || {}
-        updatePage({wires: [...wires, {id: newId(), a, b, points, style: pen.style, color: pen.color, w: pen.w, ortho: pen.ortho, ...fromRail}]})
+        // the colour (and on a rail the thickness) of the conductor it is on: from a rail first, else from a terminal L, N, ...
+        const fromRail = railWireStyle(items, a) || railWireStyle(items, b) || terminalWireStyle(items, a) || terminalWireStyle(items, b) || {},
+            // from the top of a device to the bottom of one in the same row: straight, behind the DIN rail
+            ortho = pen.ortho && !(!points.length && crossesRow(items, a, b))
+        updatePage({wires: [...wires, {id: newId(), a, b, points, style: pen.style, color: pen.color, w: pen.w, ortho, ...fromRail}]})
     }
     // ends the wire being drawn at its last bend (right click, Enter); a wire without bends is dropped
     const endWireAtLastPoint = () => {
@@ -1295,11 +1304,19 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             wireDraft && cursor
                 ? {
                       ...pen,
-                      ...(railWireStyle(items, wireDraft.a) || railWireStyle(items, hoverEnd) || {}),
-                      points: wirePoints({a: wireDraft.a, b: hoverEnd || cursor, points: wireDraft.points, ortho: pen.ortho}, resolve),
+                      ...(railWireStyle(items, wireDraft.a) || railWireStyle(items, hoverEnd) || terminalWireStyle(items, wireDraft.a) || terminalWireStyle(items, hoverEnd) || {}),
+                      points: wirePoints(
+                          {
+                              a: wireDraft.a,
+                              b: hoverEnd || cursor,
+                              points: wireDraft.points,
+                              ortho: pen.ortho && !(!wireDraft.points.length && crossesRow(items, wireDraft.a, hoverEnd)),
+                          },
+                          resolve,
+                      ),
                   }
                 : wireDraft
-                  ? {...pen, ...(railWireStyle(items, wireDraft.a) || {}), points: [resolve(wireDraft.a), ...wireDraft.points]}
+                  ? {...pen, ...(railWireStyle(items, wireDraft.a) || terminalWireStyle(items, wireDraft.a) || {}), points: [resolve(wireDraft.a), ...wireDraft.points]}
                   : null,
         boxPreview: tool === 'box' && pending && cursor ? {from: pending, to: cursor} : null,
         boardPreview,

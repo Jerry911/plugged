@@ -18,6 +18,9 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Verdeelkast: a wire attaches anywhere along a bar of a kamrail, straight above or below a terminal (or the previous point of the wire) when one is close by; each bar runs from its first to its last tooth or wire, so no stubs stick out. The connection points of a rail only show when it is selected.
 - Verdeelkast: a wire drawn from (or to) a kamrail takes the colour of that conductor (brown, black, grey, blue) and the thickness of the bar.
 - Bedradingsschema: where a wire runs through the devices of a distribution board, it is drawn dotted: it runs behind the DIN rail.
+- Verdeelkast: a wire from a terminal on top of a device to one at the bottom of a device of the same row (from one differential to the next) is drawn straight, dotted behind the DIN rail, instead of at right angles over the other terminals.
+- Verdeelkast: a wire on a terminal L, L1, L2, L3 or N takes the colour of that conductor (brown, black, grey, blue), as a wire on a kamrail.
+- Bedradingsschema: a loose wire end stays in line with the previous point of the wire when that is closer than half a grid step, so a wire drawn straight up from a terminal (not on the grid) stays straight.
 
 ### Fixed
 

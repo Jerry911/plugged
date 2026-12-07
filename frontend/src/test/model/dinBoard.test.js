@@ -311,10 +311,12 @@ test('a wire through a row: from a terminal on top to one at the bottom of a dev
 
 test('a wire on a terminal of a conductor takes its colour; other terminals do not', () => {
     const items = [board, din('a', 0), din('s', 2, 'smart'), din('t', 4, 'mcb', {poles: '3P'})]
-    expect(terminalWireStyle(items, {item: 'a', pin: 0})).toEqual({color: 'brown'})
-    expect(terminalWireStyle(items, {item: 'a', pin: 3})).toEqual({color: 'blue'})
-    expect(terminalWireStyle(items, {item: 't', pin: 1})).toEqual({color: 'black'})
-    expect(terminalWireStyle(items, {item: 't', pin: 2})).toEqual({color: 'gray'})
+    expect(terminalWireStyle(items, {item: 'a', pin: 0})).toEqual({color: 'brown', w: 1, style: 'solid'})
+    expect(terminalWireStyle(items, {item: 'a', pin: 3})).toMatchObject({color: 'blue'})
+    expect(terminalWireStyle(items, {item: 't', pin: 1})).toMatchObject({color: 'black'})
+    expect(terminalWireStyle(items, {item: 't', pin: 2})).toMatchObject({color: 'gray'})
+    // on a small board a thinner wire, as its rails
+    expect(terminalWireStyle([{...board, mw: 3}, ...items.slice(1)], {item: 'a', pin: 0})).toMatchObject({w: 0.5})
     // SW and O of a smart module: the pen's colour
     expect(terminalWireStyle(items, {item: 's', pin: 2})).toBeNull()
     expect(terminalWireStyle(items, {item: 's', pin: 3})).toBeNull()

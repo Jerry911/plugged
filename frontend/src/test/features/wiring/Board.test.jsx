@@ -400,7 +400,7 @@ test('a wire from the top of one device to the bottom of another in the same row
     click(container, 33.6, 48.8)
     click(container, 49.6, 84)
     // L to L: brown, as the L of a rail
-    expect(page(spy).wires[0]).toMatchObject({a: {item: 'd1', pin: 0}, b: {item: 'd2', pin: 2}, ortho: false, color: 'brown'})
+    expect(page(spy).wires[0]).toMatchObject({a: {item: 'd1', pin: 0}, b: {item: 'd2', pin: 2}, ortho: false, color: 'brown', w: 1})
     expect(container.querySelector('.wire .wire-behind').getAttribute('d')).toBe('M33.6 48.8 L49.6 84')
     // top to top in a row stays at right angles
     click(container, 41.6, 48.8)

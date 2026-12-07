@@ -429,8 +429,8 @@ export const barSpans = (board, rail, devices, ends = []) => {
 }
 
 /**
- * The colour of a wire on a terminal of a device that carries a conductor (L, L1, L2, L3, N): {color}, as on a rail; null for any other
- * end (a coil A1, an output O, ...).
+ * A wire on a terminal of a device that carries a conductor (L, L1, L2, L3, N): {color, w, style}, as on a rail; null for any other end (a
+ * coil A1, an output O, ...).
  */
 export const terminalWireStyle = (items, end) => {
     if (end?.item == null || end.at != null) return null
@@ -438,7 +438,8 @@ export const terminalWireStyle = (items, end) => {
         board = device && items.find((item) => item.id === device.board),
         terminal = board && deviceTerminals(board, device)[end.pin],
         color = terminal && CONDUCTOR_WIRE_COLOURS[terminal.label]
-    return color ? {color} : null
+    // as thick as the bars of a rail on that board: a thin wire (and its dots behind the DIN rail) would hardly show
+    return color ? {color, w: wireWidthOn(board), style: 'solid'} : null
 }
 
 /**
@@ -480,9 +481,13 @@ export const railWireStyle = (items, end) => {
     if (!board) return null
     const conductor = (RAIL_TYPES[rail.cond] || RAIL_TYPES.LN)[end.pin]
     if (!conductor) return null
-    const width = barWidthOf(boardGeometry(board).mw),
-        w = WIRE_WIDTHS.reduce((best, candidate) => (Math.abs(candidate - width) < Math.abs(best - width) ? candidate : best))
-    return {color: CONDUCTOR_WIRE_COLOURS[conductor] || 'black', w, style: 'solid'}
+    return {color: CONDUCTOR_WIRE_COLOURS[conductor] || 'black', w: wireWidthOn(board), style: 'solid'}
+}
+
+/** The wire width (one of WIRE_WIDTHS) nearest to the thickness of the bars of a rail on a board. */
+const wireWidthOn = (board) => {
+    const width = barWidthOf(boardGeometry(board).mw)
+    return WIRE_WIDTHS.reduce((best, candidate) => (Math.abs(candidate - width) < Math.abs(best - width) ? candidate : best))
 }
 
 /**

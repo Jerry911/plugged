@@ -57,6 +57,14 @@ const ICONS = {
         </>
     ),
     box: <path d="M4 5h16v14H4z" strokeDasharray="4 2.5" />,
+    // Verbinden: two symbols joined by a curved dotted line
+    link: (
+        <>
+            <circle cx="5" cy="18" r="2.2" />
+            <circle cx="19" cy="6" r="2.2" />
+            <path d="M6.8 16.4Q8 7.5 17 6.6" strokeDasharray="2.2 2" />
+        </>
+    ),
     template: (
         <>
             <path d="M3 11l9-7 9 7" />

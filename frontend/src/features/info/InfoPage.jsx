@@ -13,9 +13,9 @@ import {PLUGGED_VERSION} from '../../app/version.js'
 
 /** Where the source code is (AGPL: whoever uses Plugged can get it). */
 // the tools with a key, in the order of the rail; Draad and Kader are only on the bedradingsschema
-const TOOL_SHORTCUTS = ['select', 'erase', 'wall', 'room', 'door', 'window', 'sym', 'text', 'measure', 'wire', 'box']
+const TOOL_SHORTCUTS = ['select', 'erase', 'wall', 'room', 'door', 'window', 'sym', 'link', 'text', 'measure', 'wire', 'box']
 const WIRING_ONLY_TOOLS = new Set(['wire', 'box']),
-    PLAN_ONLY_TOOLS = new Set(['measure'])
+    PLAN_ONLY_TOOLS = new Set(['measure', 'link'])
 
 export const SOURCE_URL = 'https://github.com/Jerry911/plugged'
 

@@ -526,7 +526,7 @@ test.describe('the tool rail', () => {
 })
 
 
-test('a sheet is renamed in its tab; the arrows move a switch after ticking its indicator', async ({page, app, backend}) => {
+test('a sheet is renamed in its tab', async ({page, app, backend}) => {
     await goto(page, app, backend, withItems([placed('S', 100, 100)]))
     await page.locator('#sit-page-1').dblclick()
     await page.locator('#sit-page-name').fill('Gelijkvloers')
@@ -536,6 +536,11 @@ test('a sheet is renamed in its tab; the arrows move a switch after ticking its 
     await page.locator('#sit-page-name').fill('Weg')
     await page.locator('#sit-page-name').press('Escape')
     await expect(page.locator('#sit-page-1')).toHaveText('Gelijkvloers')
+})
+
+// A test of its own: opening a second project after the rename made the editor save the renamed one as the page went away, which made that
+// one the newest on the real backend, and the editor opened it instead of the second one.
+test('the arrows move a switch after ticking its indicator', async ({page, app, backend}) => {
     const loose = {id: 'iW', kind: 'sym', type: 'wissel', x: 150, y: 100, r: 0, s: 7}
     await goto(page, app, backend, withItems([loose]))
     await app.clickSheet(150, 100)

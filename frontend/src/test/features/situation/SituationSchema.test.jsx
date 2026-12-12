@@ -101,6 +101,26 @@ test('arrow keys: a raster step, a fifth with Shift, 1 mm without raster; also a
     fireEvent.keyDown(document.body, {key: 'ArrowLeft'})
     expect(sit(spy).items[0].x).toBe(105)
 })
+test('the arrows move the selection, not the grid size, when the grid list has the focus', () => {
+    const init = P()
+    init.sit[0].items = [{id: 'i1', kind: 'sym', node: 'n1', x: 100, y: 100, r: 0, s: 7}]
+    const {container, spy} = mount(SituationSchema, init, {pageIndex: 0})
+    fireEvent.pointerMove(sv(container), {clientX: 5, clientY: 5})
+    fireEvent.pointerDown(container.querySelector('svg.sheet g[style*="move"]'), {clientX: 100, clientY: 100})
+    fireEvent.pointerUp(sv(container))
+    const grid = getById('sit-grid'),
+        size = grid.value
+    // choosing a grid size gives the focus back to the drawing
+    grid.focus()
+    fireEvent.change(grid, {target: {value: size}})
+    expect(document.activeElement).not.toBe(grid)
+    // and if the list still has the focus, the arrows move the symbol and leave the grid alone
+    grid.focus()
+    const before = sit(spy).items[0].x
+    fireEvent.keyDown(grid, {key: 'ArrowRight'})
+    expect(sit(spy).items[0].x).toBeGreaterThan(before)
+    expect(grid.value).toBe(size)
+})
 test('a door turned the other way on its wall stays turned when moved along it', () => {
     const init = P()
     init.sit[0].walls = [wall('w1', 20, 100, 200, 100)]

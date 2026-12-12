@@ -67,8 +67,11 @@ function centerInView(element) {
         visibleTop = popup ? Math.max(0, popup.getBoundingClientRect().bottom) : 0,
         elementBox = element.getBoundingClientRect(),
         visibleMiddle = visibleTop + (innerHeight - visibleTop) / 2
-    scrollBy({top: elementBox.top + elementBox.height / 2 - visibleMiddle, behavior: 'smooth'})
+    pageScroller(element).scrollBy({top: elementBox.top + elementBox.height / 2 - visibleMiddle, behavior: 'smooth'})
 }
+
+/** What scrolls the page an element is on: the window, or its half of the screen when the schemas are side by side (App: .duo-pane). */
+const pageScroller = (element) => element?.closest?.('.duo-pane') || window
 
 // room (px) kept above a zoomed sheet that is scrolled to the top of the screen
 const ZOOM_TOP_MARGIN = 10
@@ -100,20 +103,21 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
         content = pane?.firstElementChild
     if (!content || !anchor) return
     if (zoom > 1) {
-        scrollBy({top: sheetElement.getBoundingClientRect().top - ZOOM_TOP_MARGIN, behavior: 'instant'})
+        pageScroller(sheetElement).scrollBy({top: sheetElement.getBoundingClientRect().top - ZOOM_TOP_MARGIN, behavior: 'instant'})
         pane.scrollLeft = anchor.fx * content.scrollWidth - pane.clientWidth / 2
         pane.scrollTop = anchor.fy * content.scrollHeight - pane.clientHeight / 2
         return
     }
     const box = content.getBoundingClientRect()
-    scrollBy({top: box.top + anchor.fy * box.height - anchor.y, behavior: 'instant'})
+    pageScroller(sheetElement).scrollBy({top: box.top + anchor.fy * box.height - anchor.y, behavior: 'instant'})
 }
 
 /**
  * pageIndex = the eendraadschema page that is shown. focus = {id} of an element to select and scroll to (e.g. from a check message),
  * onFocused() is called once it is handled. onFooter(field) opens the Kaderinfo.
  */
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter}) {
+// keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, keyboard = true}) {
     const {t} = useTranslation()
     const page = project.een[pageIndex],
         tree = page.tree,
@@ -182,10 +186,17 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     }
     useEffect(() => {
         const onKeyDown = (event) => {
-            if (/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || !selected) return
+            if (!keyboard || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || !selected) return
             if (event.key === 'Delete' || event.key === 'Backspace') {
                 event.preventDefault()
                 removeSelected()
+            }
+            // the arrows move the selected element a place earlier or later among its neighbours, as its Eerder and Later buttons: the
+            // circuits of a board run to the right, the elements of a circuit upwards (1 at the bottom), so ← and ↓ go earlier, → and ↑ later
+            const offset = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1}[event.key]
+            if (offset && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault()
+                setTree(moveNode(tree, selected.id, offset))
             }
         }
         addEventListener('keydown', onKeyDown)

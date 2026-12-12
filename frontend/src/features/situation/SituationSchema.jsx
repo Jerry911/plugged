@@ -10,6 +10,7 @@ import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
 import {circuitMarks, hiddenNodes, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
 import {newId} from '../../model/tree.js'
+import {connect, linksOf, linksWithout, markGroup} from '../../model/symbolLinks.js'
 import {pageNumbering} from '../../model/boardLayout.js'
 import {
     directionTo,
@@ -97,7 +98,7 @@ import {
 } from '../wiring/BoardPanels.jsx'
 
 // the tools in the order of the rail on the drawing; null = a separator between groups
-const TOOLS = ['select', 'erase', null, 'wall', 'room', 'door', 'window', null, 'sym', 'text']
+const TOOLS = ['select', 'erase', null, 'wall', 'room', 'door', 'window', null, 'sym', 'link', 'text']
 // tools that are chosen from a menu of the rail (Meten) but have a key of their own too
 const MENU_TOOLS = ['measure']
 const WIRING_TOOLS = ['select', 'erase', null, 'wire', 'box', null, 'wall', 'room', 'door', 'window', null, 'sym', 'text']
@@ -196,7 +197,18 @@ export const clearClipboard = () => {
     clipboard = null
 }
 
-export default function SituationSchema({project, setProject, pageIndex, onFooter, neutral, onPageIndex = () => {}, onStatus = () => {}, listKey = 'sit'}) {
+// keyboard: false while the eendraadschema next to it (App: side by side) has the keyboard; its keys then do nothing here
+export default function SituationSchema({
+    project,
+    setProject,
+    pageIndex,
+    onFooter,
+    neutral,
+    onPageIndex = () => {},
+    onStatus = () => {},
+    listKey = 'sit',
+    keyboard = true,
+}) {
     const {t} = useTranslation()
     const wiring = listKey === 'wire',
         P = wiring ? 'wire' : 'sit',
@@ -205,11 +217,15 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         {walls, items} = page,
         wires = page.wires || [],
         boxes = page.boxes || [],
+        links = wiring ? [] : linksOf(page),
         [tool, setTool] = useState('select'),
         // the line style of the next wire or rectangle
         [pen, setPen] = useState({...DEFAULT_PEN, ortho: true}),
         // the wire being drawn: {a: its start (an end, see model/wiring.js), points: its bends so far}
         [wireDraft, setWireDraft] = useState(null),
+        // Verbinden (situatieschema): the connection being drawn from a symbol: {from: its id, to: the pointer, held: let go on the symbol
+        // itself, so the next click on another symbol finishes it}
+        [linkDraft, setLinkDraft] = useState(null),
         [copyPlanOpen, setCopyPlanOpen] = useState(false),
         // distribution boards: the point a new board goes (its dialog is open), the first module of a rail being placed, the mouse over a
         // board while a DIN component is chosen, the conductors and side of the next rail
@@ -268,7 +284,9 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             allTypes(project).filter((symbolType) => (wiring ? inWiring(symbolType) : symbolType.place) && matchesSearch(symbolType, search)),
             wiring,
         ),
-        looseSymbolsOnPage = page.items.filter((item) => item.kind === 'sym' && !item.node).length
+        looseSymbolsOnPage = page.items.filter((item) => item.kind === 'sym' && !item.node).length,
+        // the marking a symbol shows: typed in, else that of its element of the eendraadschema ('' = none)
+        labelOf = (item) => item.mark ?? (item.node ? marks.get(item.node) || '' : '')
     // the mouse position in sheet millimetres
     const sheetPointOf = (event) => {
         const svg = svgRef.current,
@@ -281,6 +299,18 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     const snappedPointOf = (event) => {
         const point = sheetPointOf(event)
         return {x: snap(point.x), y: snap(point.y)}
+    }
+    // the symbol under a point (the nearest when they overlap): the same reach as a click on it
+    const symbolAt = (point) =>
+        shownItems(page)
+            .filter((item) => item.kind === 'sym')
+            .map((item) => ({item, distance: Math.hypot(item.x - point.x, item.y - point.y)}))
+            .filter(({item, distance}) => distance <= Math.max((item.s || DEFAULT_ITEM_SIZE.sym) / 2 + 1.5, 4.5))
+            .sort((first, second) => first.distance - second.distance)[0]?.item
+    // Verbinden: a connection from symbol a to symbol b; a marking goes over to the side without one (model/symbolLinks.js)
+    const addLink = (a, b) => {
+        const changed = connect({items, links}, a, b, labelOf, newId())
+        if (changed) updatePage(changed)
     }
     // the nearest point on a wall (on its arc when it is curved), with the direction and the curvature of the wall there
     const nearestWallPoint = (point) =>
@@ -328,7 +358,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         }
     }
     const selectedIds = new Set(selection.map((entry) => entry.id))
-    const listOf = (kind) => ({wall: walls, item: items, wire: wires, box: boxes})[kind]
+    const listOf = (kind) => ({wall: walls, item: items, wire: wires, box: boxes, link: links})[kind]
     // the page without the elements with these ids: wires on deleted symbols keep their end where it was
     const withoutIds = (given) => {
         // a board goes with its devices and rails
@@ -346,7 +376,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                       ),
                       boxes: boxes.filter((box) => !ids.has(box.id)),
                   }
-                : {}),
+                : {links: linksWithout(links, ids)}),
         }
     }
     const deleteOne = (kind, id) => updatePage(withoutIds(new Set([id])))
@@ -424,6 +454,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             items: copiedItems,
             wires: wires.filter((wire) => selectedIds.has(wire.id)).map((wire) => ({...wire, a: freeEnd(wire.a), b: freeEnd(wire.b)})),
             boxes: boxes.filter((box) => selectedIds.has(box.id)),
+            // the connections between the copied symbols go along
+            links: links.filter((link) => itemIds.has(link.a) && itemIds.has(link.b)),
         }
     }
     // copies of `elements` on this page, `offset` mm right and down, which become the selection; a copied wire stays on the copies of its
@@ -479,11 +511,14 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                           points: (wire.points || []).map(shift),
                       }))
                 : [],
-            newBoxes = wiring ? elements.boxes.map((box) => ({...movedWall(box, offset, offset), id: newId()})) : []
+            newBoxes = wiring ? elements.boxes.map((box) => ({...movedWall(box, offset, offset), id: newId()})) : [],
+            newLinks = (elements.links || [])
+                .filter((link) => itemIds.has(link.a) && itemIds.has(link.b))
+                .map((link) => ({id: newId(), a: itemIds.get(link.a), b: itemIds.get(link.b)}))
         updatePage({
             walls: [...walls, ...newWalls],
             items: [...items, ...newItems],
-            ...(wiring ? {wires: [...wires, ...newWires], boxes: [...boxes, ...newBoxes]} : {}),
+            ...(wiring ? {wires: [...wires, ...newWires], boxes: [...boxes, ...newBoxes]} : newLinks.length ? {links: [...links, ...newLinks]} : {}),
         })
         setSelection([
             ...newWalls.map((wall) => ({k: 'wall', id: wall.id})),
@@ -720,7 +755,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 deleteOne(kind, id)
             }
         },
-        style: {cursor: tool === 'select' ? 'move' : tool === 'erase' ? 'not-allowed' : undefined},
+        style: {cursor: tool === 'select' ? 'move' : tool === 'erase' ? 'not-allowed' : tool === 'link' && kind === 'item' ? 'crosshair' : undefined},
     })
     // Bedradingsschema: where a click (or a dragged wire end) lands: on a connection point of a symbol close by (the wire attaches to it), on a
     // wire close by (a branch), else on the grid. {end, point, onWire}
@@ -963,6 +998,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         }
         if (selectionBox) return setSelectionBox({...selectionBox, to: sheetPointOf(event)})
         if (drag) return dragTo(drag, sheetPointOf(event))
+        if (linkDraft) return setLinkDraft({...linkDraft, to: sheetPointOf(event)})
         if (tool === 'sym' && isDinKey(componentType)) setHoverPoint(sheetPointOf(event))
         if (tool !== 'select' && tool !== 'erase') {
             const point = tool === 'wire' ? wireTargetAt(sheetPointOf(event)).point : snappedPointOf(event)
@@ -970,9 +1006,30 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
             if (!cursor || cursor.x !== point.x || cursor.y !== point.y) setCursor(point)
         }
     }
+    // Verbinden: press on a symbol and drag to another one; or click one symbol, then the other
+    const startLink = (point) => {
+        const symbol = symbolAt(point)
+        if (linkDraft?.held) {
+            if (symbol && symbol.id !== linkDraft.from) addLink(linkDraft.from, symbol.id)
+            return setLinkDraft(symbol && symbol.id === linkDraft.from ? {...linkDraft, held: false, to: point} : null)
+        }
+        setLinkDraft(symbol ? {from: symbol.id, to: point, held: false} : null)
+    }
+    const finishLink = () => {
+        if (!linkDraft || linkDraft.held) return
+        const symbol = symbolAt(linkDraft.to)
+        if (symbol && symbol.id === linkDraft.from) return setLinkDraft({...linkDraft, held: true})
+        if (symbol) addLink(linkDraft.from, symbol.id)
+        setLinkDraft(null)
+    }
     const startSelectionBox = (event) => {
         justBoxSelected.current = false
         if (underlayMode?.kind === 'move') return setUnderlayMode({kind: 'move', from: sheetPointOf(event), original: page.underlay})
+        if (tool === 'link' && event.button !== 2) {
+            // no text selection (the markings) while dragging a connection: it would turn the next drag into dragging that text
+            event.preventDefault()
+            return startLink(sheetPointOf(event))
+        }
         if (tool !== 'select' || event.button === 2) return
         const point = sheetPointOf(event)
         if (point.y <= DRAWING_BOTTOM) setSelectionBox({from: point, to: point, add: event.shiftKey})
@@ -1000,6 +1057,7 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         setHoverPoint(null)
         setPending(null)
         setWireDraft(null)
+        setLinkDraft(null)
         setCursor(null)
         setSelectionBox(null)
         setTypedDimension('')
@@ -1133,7 +1191,11 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     }
     useEffect(() => {
         const onKeyDown = (event) => {
-            if (typesHere(event.target)) return
+            if (!keyboard) return
+            // a control of the sheet (the grid) that still has the focus does not take the arrows while something is selected: they
+            // move the selection (and the grid stays as it is)
+            const sheetControl = !!event.target.closest?.('[data-sheet-control]') && !!ARROW_DIRECTIONS[event.key] && selection.length > 0
+            if (typesHere(event.target) && !sheetControl) return
             if (event.key === 'Enter' && endWireAtLastPoint()) return event.preventDefault()
             if (event.key === 'Enter' && measure && !measure.done) return setMeasure({...measure, done: true})
             // copy, cut, paste and duplicate; text selected somewhere on the page is copied as text, as usual
@@ -1183,11 +1245,14 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
     // Escape cancels the current tool/placement, same as a right click
     useEffect(() => {
         const onKeyDown = (event) => {
+            if (!keyboard) return
             // working on the plan behind the page stops first, whatever tool is on
             if (event.key === 'Escape' && underlayMode) return setUnderlayMode(null)
             if (event.key !== 'Escape' || tool === 'select') return
             // the wire being drawn goes first, the wire tool stays on
             if (wireDraft) return setWireDraft(null)
+            // so does a connection being drawn
+            if (linkDraft) return setLinkDraft(null)
             // so does the first click of a rail
             if (railStart) return setRailStart(null)
             // so does a measurement: Esc clears it, the next Esc leaves the tool
@@ -1327,7 +1392,12 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
         gridSize,
         tool,
         selectionBox,
-        cursor: tool === 'select' || tool === 'erase' ? null : cursor,
+        cursor: tool === 'select' || tool === 'erase' || tool === 'link' ? null : cursor,
+        // the connection being drawn: from its symbol to the pointer
+        linkPreview: (() => {
+            const from = linkDraft && items.find((item) => item.id === linkDraft.from)
+            return from ? {from, to: linkDraft.to} : null
+        })(),
         measure: tool === 'measure' && measure ? {points: measure.points, cursor: measure.done ? null : cursor} : null,
         underlayMode,
         deleteButton:
@@ -1347,8 +1417,11 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                 if (underlayMode?.kind === 'move' && underlayMode.from) setUnderlayMode({kind: 'move'})
                 setDrag(null)
                 finishSelectionBox()
+                finishLink()
             },
             onPointerLeave: () => {
+                // a connection dragged off the sheet is dropped; one waiting for its second click stays
+                if (linkDraft && !linkDraft.held) setLinkDraft(null)
                 setDrag(null)
                 setCursor(null)
                 setHoverPoint(null)
@@ -1610,7 +1683,8 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                                         id="sym-text"
                                         value={selectedItem.mark ?? (selectedItem.node ? marks.get(selectedItem.node) || '' : '')}
                                         placeholder={t('situation.markPlaceholder')}
-                                        onChange={(event) => updateSelectedItem({mark: event.target.value})}
+                                        // the symbols connected with it (Verbinden) get the same marking
+                                        onChange={(event) => updatePage({items: markGroup({items, links}, selectedItem.id, event.target.value)})}
                                     />
                                     {selectedItem.node && selectedItem.mark !== undefined && (
                                         <button type="button" id="sym-text-reset" title={t('situation.resetMark')} aria-label={t('situation.resetMark')} onClick={() => updateSelectedItem({mark: undefined})}>
@@ -2116,11 +2190,14 @@ export default function SituationSchema({project, setProject, pageIndex, onFoote
                             {/* the size of the grid the drawing snaps to, or none: free drawing */}
                             <select
                                 id={P + '-grid'}
+                                data-sheet-control
                                 value={freeDrawing ? 'free' : gridSize}
                                 onChange={(event) => {
                                     const free = event.target.value === 'free'
                                     setFreeDrawing(free)
                                     if (!free) setGridSize(+event.target.value)
+                                    // chosen: the keys go back to the drawing (the arrows move the selection, they do not change the grid)
+                                    event.target.blur()
                                 }}
                             >
                                 {GRID_SIZES.map((size) => (

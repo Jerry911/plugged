@@ -26,7 +26,7 @@ import {signTokenFromSearch} from '../api/businessApi.js'
 import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
-import {useNarrowScreen} from '../hooks/useFillHeight.js'
+import {useFillHeight, useNarrowScreen} from '../hooks/useFillHeight.js'
 import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable, verify} from '../model/rules.js'
 import {keepOrphanSymbols, unplacedNodes} from '../model/project.js'
 import {embedSymbols, OWN_CATEGORY, setLibrary, symbolName} from '../symbols/symbolLibrary.js'
@@ -64,6 +64,27 @@ const ONE_WIRE_TAB = 0,
     INFO_TAB = 4,
     ACCOUNT_TAB = 5,
     TEACHER_TAB = 6
+
+// Side by side: the eendraadschema and a plan on one screen. Whether it is on is kept in this browser; the divider (percent of the width for
+// the eendraadschema) starts half and half every time.
+const DUO_KEY = 'plugged.duo',
+    DUO_LIMITS = [20, 80],
+    DUO_HALF = 50
+const clampSplit = (value) => Math.min(DUO_LIMITS[1], Math.max(DUO_LIMITS[0], Math.round(value * 10) / 10))
+const readSetting = (key, fallback) => {
+    try {
+        return localStorage.getItem(key) ?? fallback
+    } catch {
+        return fallback
+    }
+}
+const writeSetting = (key, value) => {
+    try {
+        localStorage.setItem(key, String(value))
+    } catch {
+        // private mode or storage full: it is only not remembered
+    }
+}
 // /?project=<number>: the project the link points at, when the user may open it (else null)
 const linkedProject = (summaries) => {
     const id = Number(new URLSearchParams(window.location.search).get('project'))
@@ -169,6 +190,12 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [footerDialog, setFooterDialog] = useState(null),
         // a link to the Info page (/#info, public) opens it also for somebody who is signed in
         [tab, setTab] = useState(() => (window.location.hash === '#info' ? INFO_TAB : ONE_WIRE_TAB)),
+        // side by side: on or off, the divider (percent for the eendraadschema), the plan shown next to it and the half with the keyboard
+        [duo, setDuo] = useState(() => readSetting(DUO_KEY, '0') === '1'),
+        [duoSplit, setDuoSplit] = useState(DUO_HALF),
+        [duoPlanTab, setDuoPlanTab] = useState(SITUATION_TAB),
+        [duoActive, setDuoActive] = useState('een'),
+        duoRef = useRef(null),
         [toast, setStatusMessage] = useToast(),
         [materialsOpen, setMaterialsOpen] = useState(false),
         [quoteOpen, setQuoteOpen] = useState(false),
@@ -660,6 +687,130 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         shownOneWirePage = Math.min(oneWirePage, project.een.length - 1),
         shownSituationPage = Math.min(situationPage, project.sit.length - 1),
         shownWiringPage = Math.min(wiringPage, project.wire.length - 1)
+    // side by side: only on the tabs of the schemas and on a wide screen (a phone has no room for two)
+    const duoShown = duo && !narrowScreen && [ONE_WIRE_TAB, SITUATION_TAB, WIRING_TAB].includes(tab)
+    useEffect(() => writeSetting(DUO_KEY, duo ? '1' : '0'), [duo])
+    // every time the schemas come side by side they start half and half; dragged, the divider stays where it is until they part again
+    useEffect(() => {
+        if (duoShown) setDuoSplit(DUO_HALF)
+    }, [duoShown])
+    // the tab clicked gives its half the keyboard; a plan tab chooses the plan next to the eendraadschema
+    useEffect(() => {
+        if (tab === SITUATION_TAB || tab === WIRING_TAB) setDuoPlanTab(tab)
+        if (tab === ONE_WIRE_TAB) setDuoActive('een')
+        else if (tab === SITUATION_TAB || tab === WIRING_TAB) setDuoActive('plan')
+    }, [tab])
+    // the two halves reach to the bottom of the window and scroll on their own
+    useFillHeight(duoRef, 0)
+    const startDuoDrag = (event) => {
+        const box = duoRef.current?.getBoundingClientRect()
+        if (!box?.width) return
+        event.preventDefault()
+        const divider = event.currentTarget
+        divider.setPointerCapture?.(event.pointerId)
+        const move = (moveEvent) => setDuoSplit(clampSplit(((moveEvent.clientX - box.left) / box.width) * 100))
+        const stop = () => {
+            divider.removeEventListener('pointermove', move)
+            divider.removeEventListener('pointerup', stop)
+            divider.removeEventListener('pointercancel', stop)
+        }
+        divider.addEventListener('pointermove', move)
+        divider.addEventListener('pointerup', stop)
+        divider.addEventListener('pointercancel', stop)
+    }
+    // The button at the right end of the sheet bar of each schema: shows the other schema next to it (the eendraadschema shows the
+    // situatieschema, a plan the eendraadschema), and side by side hides it again. Not on a phone: no room for two.
+    const duoButton = (side) => {
+        if (narrowScreen) return null
+        const shown = duoShown,
+            planName = (shown ? duoPlanTab : tab) === WIRING_TAB ? 'Wiring' : 'Situation',
+            key = side === 'een' ? (shown ? 'app.hide' + planName : 'app.showSituation') : shown ? 'app.hideOneWire' : 'app.showOneWire'
+        return (
+            <button
+                id={side === 'een' ? 'btn-duo-plan' : 'btn-duo-een'}
+                className={'duo-toggle' + (side === 'plan' ? ' duo-toggle-plan' : '') + (shown ? ' on' : '')}
+                aria-pressed={shown}
+                title={t('app.duoTitle')}
+                onClick={() => {
+                    if (!shown) {
+                        // the eendraadschema shows the situatieschema; a plan the eendraadschema next to itself
+                        if (side === 'een') setDuoPlanTab(SITUATION_TAB)
+                        setDuo(true)
+                        return
+                    }
+                    // hidden again: this half takes the whole screen
+                    setDuo(false)
+                    setTab(side === 'een' ? ONE_WIRE_TAB : duoPlanTab)
+                }}
+            >
+                <Icon name="split" size={16} /> {t(key)}
+            </button>
+        )
+    }
+    // The views of the schemas; keyboard = whether its keys act (side by side only the half last clicked has the keyboard)
+    const oneWireView = (keyboard = true) => (
+        <>
+            <PageBar
+                project={project}
+                setProject={setProject}
+                listKey="een"
+                pageIndex={shownOneWirePage}
+                setPageIndex={setOneWirePage}
+                verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
+                extra={duoButton('een')}
+            />
+            <OneWireDiagram
+                key={project.een[shownOneWirePage].id}
+                project={project}
+                setProject={setProject}
+                pageIndex={shownOneWirePage}
+                focus={focus}
+                onFocused={() => setFocus(null)}
+                onFooter={openFooter}
+                keyboard={keyboard}
+            />
+        </>
+    )
+    const situationView = (keyboard = true) => (
+        <>
+            <PageBar
+                project={project}
+                setProject={setProject}
+                listKey="sit"
+                pageIndex={shownSituationPage}
+                setPageIndex={setSituationPage}
+                extra={duoButton('plan')}
+            />
+            <SituationSchema
+                key={project.sit[shownSituationPage].id}
+                project={project}
+                setProject={setProject}
+                pageIndex={shownSituationPage}
+                onFooter={openFooter}
+                neutral={restricted || unplacedRuleOff}
+                onPageIndex={setSituationPage}
+                onStatus={setStatusMessage}
+                keyboard={keyboard}
+            />
+        </>
+    )
+    const wiringView = (keyboard = true) => (
+        <>
+            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} extra={duoButton('plan')} />
+            <SituationSchema
+                key={'wire:' + project.wire[shownWiringPage].id}
+                listKey="wire"
+                project={project}
+                setProject={setProject}
+                pageIndex={shownWiringPage}
+                onFooter={openFooter}
+                onPageIndex={setWiringPage}
+                onStatus={setStatusMessage}
+                keyboard={keyboard}
+            />
+        </>
+    )
+
     return (
         <>
             <div className="bar ui" id="top-bar">
@@ -693,7 +844,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     <button
                         key={entry.id}
                         id={'tab-' + entry.id}
-                        className={'tab' + (tab === index ? ' on' : '')}
+                        // side by side both schemas shown are lit
+                        className={'tab' + (tab === index || (duoShown && (index === ONE_WIRE_TAB || index === duoPlanTab)) ? ' on' : '')}
                         title={narrowScreen && entry.short ? t(entry.label) : undefined}
                         onClick={() => setTab(index)}
                     >
@@ -848,55 +1000,49 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 />
             )}
             <div className="ui">
-                {tab === ONE_WIRE_TAB && (
+                {duoShown ? (
+                    // side by side: the eendraadschema left, the plan (situatieschema or bedradingsschema) right, each scrolling on its own;
+                    // the divider between them is dragged (or moved with the arrow keys) to give one more room
+                    <div id="duo" className="duo" ref={duoRef} style={{'--duo-split': duoSplit + '%'}}>
+                        {/* the schema of the tab is edited with its panels; the one opened next to it shows only its drawing (and its sheets) */}
+                        <div
+                            id="duo-een"
+                            className={'duo-pane' + (duoActive === 'een' ? ' active' : '') + (tab === ONE_WIRE_TAB ? '' : ' drawing-only')}
+                            onPointerDownCapture={() => setDuoActive('een')}
+                        >
+                            {oneWireView(duoActive === 'een')}
+                        </div>
+                        <div
+                            id="duo-divider"
+                            className="duo-divider"
+                            role="separator"
+                            tabIndex={0}
+                            aria-orientation="vertical"
+                            aria-valuemin={DUO_LIMITS[0]}
+                            aria-valuemax={DUO_LIMITS[1]}
+                            aria-valuenow={Math.round(duoSplit)}
+                            aria-label={t('app.duoDivider')}
+                            title={t('app.duoDivider')}
+                            onPointerDown={startDuoDrag}
+                            onDoubleClick={() => setDuoSplit(DUO_HALF)}
+                            onKeyDown={(event) => {
+                                const step = {ArrowLeft: -5, ArrowRight: 5}[event.key]
+                                if (step) (event.preventDefault(), setDuoSplit((split) => clampSplit(split + step)))
+                            }}
+                        />
+                        <div
+                            id="duo-plan"
+                            className={'duo-pane' + (duoActive === 'plan' ? ' active' : '') + (tab === ONE_WIRE_TAB ? ' drawing-only' : '')}
+                            onPointerDownCapture={() => setDuoActive('plan')}
+                        >
+                            {duoPlanTab === WIRING_TAB ? wiringView(duoActive === 'plan') : situationView(duoActive === 'plan')}
+                        </div>
+                    </div>
+                ) : (
                     <>
-                        <PageBar
-                            project={project}
-                            setProject={setProject}
-                            listKey="een"
-                            pageIndex={shownOneWirePage}
-                            setPageIndex={setOneWirePage}
-                            verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
-                        />
-                        <OneWireDiagram
-                            key={project.een[shownOneWirePage].id}
-                            project={project}
-                            setProject={setProject}
-                            pageIndex={shownOneWirePage}
-                            focus={focus}
-                            onFocused={() => setFocus(null)}
-                            onFooter={openFooter}
-                        />
-                    </>
-                )}
-                {tab === SITUATION_TAB && (
-                    <>
-                        <PageBar project={project} setProject={setProject} listKey="sit" pageIndex={shownSituationPage} setPageIndex={setSituationPage} />
-                        <SituationSchema
-                            key={project.sit[shownSituationPage].id}
-                            project={project}
-                            setProject={setProject}
-                            pageIndex={shownSituationPage}
-                            onFooter={openFooter}
-                            neutral={restricted || unplacedRuleOff}
-                            onPageIndex={setSituationPage}
-                            onStatus={setStatusMessage}
-                        />
-                    </>
-                )}
-                {tab === WIRING_TAB && (
-                    <>
-                        <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} />
-                        <SituationSchema
-                            key={'wire:' + project.wire[shownWiringPage].id}
-                            listKey="wire"
-                            project={project}
-                            setProject={setProject}
-                            pageIndex={shownWiringPage}
-                            onFooter={openFooter}
-                            onPageIndex={setWiringPage}
-                            onStatus={setStatusMessage}
-                        />
+                        {tab === ONE_WIRE_TAB && oneWireView()}
+                        {tab === SITUATION_TAB && situationView()}
+                        {tab === WIRING_TAB && wiringView()}
                     </>
                 )}
                 {tab === INFO_TAB && <InfoPage onTour={startTour} />}

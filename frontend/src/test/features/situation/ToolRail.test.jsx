@@ -34,6 +34,7 @@ test('the rail is on the drawing; each tool has an icon, its name and its key in
         'sit-tool-door',
         'sit-tool-window',
         'sit-tool-sym',
+        'sit-tool-link',
         'sit-tool-text',
         'sit-rail-measure',
         'sit-rail-underlay',

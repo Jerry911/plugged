@@ -14,7 +14,8 @@ import Icon, {CountBadge} from '../components/Icon.jsx'
  * listKey = 'een' (eendraadschema pages), 'sit' (situatieschema pages) or 'wire' (bedradingsschema pages); pageIndex = the page that is shown.
  * verify = {errorCount, warningCount, onToggle} shows the Controleer button.
  */
-export default function PageBar({project, setProject, listKey, pageIndex, setPageIndex, verify}) {
+// extra: shown at the right end of the bar (App: the button that shows the other schema next to this one)
+export default function PageBar({project, setProject, listKey, pageIndex, setPageIndex, verify, extra = null}) {
     const {t} = useTranslation()
     // the name being typed for the page shown (null: not renaming)
     const [renaming, setRenaming] = useState(null)
@@ -157,6 +158,7 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
                     <Icon name="delete" />
                 </button>
             </span>
+            {extra}
         </div>
     )
 }

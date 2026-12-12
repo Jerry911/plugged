@@ -9,8 +9,12 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
 ### Added
 
+- Situatieschema: *Verbinden* in the tool rail connects symbols (a switch and its light points) with a slightly curved dotted line: drag from one to the other, or click both. A symbol without a marking takes over the marking of the other; connected symbols stay bound, so a marking typed on one goes to all of them. *Wis* removes a connection; the lines are printed.
+- Side by side (*Toon situatieschema* on the eendraadschema, *Toon eendraadschema* on the situatieschema and bedradingsschema, wide screens): the eendraadschema and the situatieschema (or the bedradingsschema) on one screen, each scrolling on its own, with a divider that starts half and half and can be dragged; the schema of the tab keeps its panels, the one opened next to it shows only its drawing (the other tab swaps them); the keyboard acts in the half last clicked.
 - The version of Plugged shows next to its name on the sign-in and register pages and at the bottom of the Info page.
 - An exported project file (.json) says which Plugged made it and when (`plugged: {version, exported}`); opening a file of a newer version shows a warning to check that everything came across.
 - `docker-build.sh` recreates the running Docker Compose services of `plugged:latest` on the new image after the build (`RESTART=0` to only build).
@@ -25,6 +29,8 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 ### Fixed
 
 - Verdeelkast: a circuit breaker of phase and neutral (1P+N) takes two modules, one per pole, like every other device.
+- Eendraadschema: the arrow keys move the selected element a place earlier (← ↓) or later (→ ↑) among its neighbours, as the buttons in Eigenschappen do; the shortcut list on the Info page names the arrow keys.
+- Situatieschema and bedradingsschema: after choosing a grid size the arrow keys moved through the list of sizes instead of moving the selection; the list now gives the focus back to the drawing, and arrows on it move a selection.
 - Verdeelkast: the numbers in the Eigenschappen (width of a device, rows and modules of a board, first and last module of a rail) change as they are typed or stepped; before, they waited for Enter, and a click on the drawing closed the panel without changing anything.
 
 ## [1.1.0] - 2026-12-07
@@ -162,7 +168,8 @@ The first release.
 - Three colour themes (Marine, Werkbank, Helder); works on laptops, tablets and phones.
 - Info page with how to use, FAQ, contact through the mail program and a donate link.
 
-[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Jerry911/plugged/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Jerry911/plugged/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Jerry911/plugged/compare/v1.0.5...v1.1.0
 [1.0.5]: https://github.com/Jerry911/plugged/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/Jerry911/plugged/compare/v1.0.3...v1.0.4

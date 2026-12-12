@@ -18,10 +18,13 @@ import {endResolver, pinPosition, symbolPins} from '../../model/wiring.js'
 import {BoxesLayer, WiresLayer} from '../wiring/WiringLayers.jsx'
 import {BoardsLayer} from '../wiring/BoardLayer.jsx'
 import {behindBands, boardEndPoint, boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
+import {linkPath, linksOf} from '../../model/symbolLinks.js'
 
 /** The default size (mm on the sheet) of each kind of item. */
 export const DEFAULT_ITEM_SIZE = {sym: 7, text: 4, door: 10, window: 10}
 export const SELECTION_COLOUR = '#0a6cff'
+// the connections between symbols (Verbinden, model/symbolLinks.js): a dotted, slightly curved line, a bit see-through
+export const LINK_STYLE = {stroke: '#c0661f', strokeWidth: 0.4, strokeDasharray: '1.4 1', opacity: 0.7}
 // line weight of the symbols on the drawing (in the 24 grid of a symbol: it scales with the size of the symbol, the default of SymbolGraphic is 1.5)
 const SYMBOL_STROKE_WIDTH = 1
 
@@ -173,6 +176,34 @@ export const LengthLabel = ({from, to, scale, colour = '#555', offset = 3}) => {
 const SelectionRing = ({size}) => (
     <circle r={Math.max(size, 8) / 1.5} fill="none" stroke={SELECTION_COLOUR} strokeWidth=".4" strokeDasharray="1 1" pointerEvents="none" />
 )
+
+// the connections of a page, under the symbols; in the editor a wide invisible line along each one takes the clicks (Wis removes it)
+const LinksLayer = ({items, links, sizeOf, editor, prefix, interaction}) => {
+    const byId = new Map(items.map((item) => [item.id, item])),
+        gap = (item) => sizeOf(item) / 2 + 0.4
+    return (
+        <g className="symbol-links">
+            {links.map((link) => {
+                const a = byId.get(link.a),
+                    b = byId.get(link.b),
+                    path = a && b && linkPath(a, b, gap(a), gap(b))
+                if (!path) return null
+                return (
+                    <g key={link.id}>
+                        <path d={path} fill="none" {...LINK_STYLE} pointerEvents="none" />
+                        {editor && <path id={`${prefix}-link-${link.id}`} d={path} fill="none" stroke="transparent" strokeWidth="2.5" {...interaction('link', link.id)} />}
+                    </g>
+                )
+            })}
+            {editor?.linkPreview &&
+                (() => {
+                    const {from, to} = editor.linkPreview,
+                        path = linkPath(from, to, gap(from), 0)
+                    return path && <path id={prefix + '-link-draft'} d={path} fill="none" {...LINK_STYLE} pointerEvents="none" />
+                })()}
+        </g>
+    )
+}
 
 const MEASURE_COLOUR = '#d9480f'
 
@@ -409,6 +440,7 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                 interaction={interaction}
                 preview={editor?.boardPreview}
             />
+            {!page.wires && <LinksLayer items={items} links={linksOf(page)} sizeOf={sizeOf} editor={editor} prefix={prefix} interaction={interaction} />}
             {items.map((item) => {
                 if (isBoardKind(item)) return null
                 const size = sizeOf(item),

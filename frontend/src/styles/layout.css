@@ -170,6 +170,11 @@
     color: var(--page-icon)
 }
 
+/* on a lit button (the button of the other schema, side by side) the icon takes the colour of its text */
+.pagebar button.on .ico {
+    color: var(--on-accent)
+}
+
 /* the tab of the page being renamed */
 .pagebar .pagename {
     border: 2px solid var(--accent-border);
@@ -558,4 +563,74 @@
     .toast {
         display: none
     }
+}
+
+/* Side by side (App: Naast elkaar): the eendraadschema left, a plan right, as high as the window (useFillHeight), each half scrolling on its
+   own; the divider between them is dragged. The half with the keyboard has a line in the accent colour on top. */
+.duo {
+    display: flex;
+    align-items: stretch;
+    overflow: hidden
+}
+
+.duo-pane {
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    position: relative;
+    border-top: 3px solid transparent
+}
+
+.duo-pane.active {
+    border-top-color: var(--accent)
+}
+
+#duo-een {
+    flex: 0 0 var(--duo-split, 50%)
+}
+
+#duo-plan {
+    flex: 1 1 0
+}
+
+.duo-divider {
+    flex: none;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+    background: var(--border);
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    background-clip: padding-box
+}
+
+.duo-divider:hover, .duo-divider:focus-visible {
+    background: var(--accent);
+    outline: none
+}
+
+/* the schema opened next to the one being edited shows only its drawing (and its sheets): no palette, structure or properties, no tool
+   rail, no Nergens geplaatst; the tab of that schema gives it its panels back */
+.duo-pane.drawing-only .side, .duo-pane.drawing-only .rightpanel, .duo-pane.drawing-only .toolrail {
+    display: none
+}
+
+/* in a half the panels follow the half, not the window */
+.duo-pane .side.sticky-side {
+    max-height: calc(100% - 20px)
+}
+
+/* the button that shows the other schema next to this one: at the right end of the sheet bar; on a plan left of the toggle of the panel
+   Nergens geplaatst, which sits in that corner (.paneltoggle) */
+.pagebar .duo-toggle {
+    margin-left: auto
+}
+
+.pagebar .duo-toggle-plan {
+    margin-right: 42px
+}
+
+/* with its panel toggle hidden, the button of a plan shown as a drawing goes to the right end */
+.duo-pane.drawing-only .pagebar .duo-toggle-plan {
+    margin-right: 0
 }

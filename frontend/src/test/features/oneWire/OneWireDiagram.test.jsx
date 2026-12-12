@@ -848,3 +848,31 @@ describe('a circuit clicked in the palette comes next in line', () => {
         expect(document.querySelector(`svg.sheet [data-nid="${added.id}"]`)).not.toBeNull()
     })
 })
+
+test('the arrows move the selected element a place earlier (← ↓) or later (→ ↑) among its neighbours; not while typing', () => {
+    const circuits = [node('A', 'kring', [node('A1', 'lichtpunt'), node('A2', 'schakelaar')]), node('B', 'kring'), node('C', 'kring')]
+    const {spy} = mount(OneWireDiagram, withTree([node('V', 'bord', circuits)]), {pageIndex: 0})
+    const order = () => spy.project.een[0].tree[0].children.map((child) => child.id)
+    fireEvent.click(row('B'))
+    // the circuits of a board run to the right
+    fireEvent.keyDown(document.body, {key: 'ArrowLeft'})
+    expect(order()).toEqual(['B', 'A', 'C'])
+    fireEvent.keyDown(document.body, {key: 'ArrowRight'})
+    fireEvent.keyDown(document.body, {key: 'ArrowRight'})
+    expect(order()).toEqual(['A', 'C', 'B'])
+    // at the end of the list nothing happens
+    fireEvent.keyDown(document.body, {key: 'ArrowRight'})
+    expect(order()).toEqual(['A', 'C', 'B'])
+    // the elements of a circuit run upwards: ↑ later, ↓ earlier
+    fireEvent.click(row('A1'))
+    fireEvent.keyDown(document.body, {key: 'ArrowUp'})
+    expect(spy.project.een[0].tree[0].children[0].children.map((child) => child.id)).toEqual(['A2', 'A1'])
+    fireEvent.keyDown(document.body, {key: 'ArrowDown'})
+    expect(spy.project.een[0].tree[0].children[0].children.map((child) => child.id)).toEqual(['A1', 'A2'])
+    // in a field of Eigenschappen the arrows are for the field
+    fireEvent.keyDown(byId('eds-label'), {key: 'ArrowUp'})
+    expect(spy.project.een[0].tree[0].children[0].children.map((child) => child.id)).toEqual(['A1', 'A2'])
+    // with Ctrl (or another modifier) they are not ours either
+    fireEvent.keyDown(document.body, {key: 'ArrowUp', ctrlKey: true})
+    expect(spy.project.een[0].tree[0].children[0].children.map((child) => child.id)).toEqual(['A1', 'A2'])
+})

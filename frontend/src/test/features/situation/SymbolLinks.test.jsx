@@ -239,3 +239,31 @@ describe('the button Verbindingen shows or hides the connections; printing and t
         expect(hidden.container.querySelector('.symbol-links')).toBeNull()
     })
 })
+
+test('a click on the active Verbinden tool opens its panel again after it was closed, and closes it with the next click', () => {
+    const {container, spy} = mount(SituationSchema, project(plan().sit[0].items, [{id: 'l1', a: 'sw', b: 'p1'}]), {pageIndex: 0})
+    fireEvent.click(getById('sit-tool-link'))
+    expect(getById('sit-panel-link')).toBeTruthy()
+    // closed with the cross: the tool stays on, a click on it brings the panel back
+    fireEvent.click(getById('sit-panel-link-close'))
+    expect(byId('sit-panel-link')).toBeNull()
+    fireEvent.click(getById('sit-tool-link'))
+    expect(getById('sit-panel-link')).toBeTruthy()
+    expect(getById('sit-tool-link')).toHaveClass('on')
+    // a second click closes it again
+    fireEvent.click(getById('sit-tool-link'))
+    expect(byId('sit-panel-link')).toBeNull()
+    // the Meten menu closes the panel; the tool brings it back and closes the menu
+    fireEvent.click(getById('sit-tool-link'))
+    fireEvent.click(getById('sit-rail-measure'))
+    expect(byId('sit-panel-link')).toBeNull()
+    expect(getById('sit-rail-measure-panel')).toBeTruthy()
+    fireEvent.click(getById('sit-tool-link'))
+    expect(getById('sit-panel-link')).toBeTruthy()
+    expect(byId('sit-rail-measure-panel')).toBeNull()
+    // the switch in the reopened panel still works, and the tool still draws
+    fireEvent.click(getById('sit-toggle-links'))
+    expect(page(spy).hideLinks).toBe(true)
+    drag(container, {x: 120, y: 120}, {x: 200, y: 120})
+    expect(page(spy).links).toHaveLength(2)
+})

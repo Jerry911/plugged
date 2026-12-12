@@ -147,7 +147,7 @@ export const toolOfKey = (event, tools, t) => {
  * {id, label, title, onClick, disabled}: the button under the tools (a starter template, a plan to copy). menus = [{id, icon, label, help, on,
  * content(close)}]: entries under the tools that open a small panel beside the rail (content gets a function that closes it); a click
  * outside the rail or Esc closes it too. panels = {[tool]: {label, content(close)}}: a small panel beside a tool while it is the active one (closed
- * with its cross, or by content's close, until the tool is chosen again). The name, key and help of a tool
+ * with its cross, by content's close or by opening a menu; a click on the active tool opens it again, or closes it). The name, key and help of a tool
  * come from situation.* unless `texts` = {name, key, help} (functions of the tool; key and help may answer null). `docked`: the rail stands
  * beside the drawing instead of on it (the component editor), without the fold button.
  */
@@ -201,7 +201,14 @@ export default function ToolRail({prefix, tools, tool, onTool, extra, menus = []
             aria-label={nameOf(name)}
             aria-keyshortcuts={keyOf(name) || undefined}
             data-tour={docked ? undefined : 'tool-' + name}
-            onClick={() => onTool(name)}
+            onClick={() => {
+                // the active tool clicked again opens its panel (closed with its cross, after a choice or by a menu), or closes it
+                if (tool === name && panels[name]) {
+                    setOpenMenu(null)
+                    return setClosedPanel(closedPanel === name ? null : name)
+                }
+                onTool(name)
+            }}
         >
             <ToolIcon name={name} />
             {!panelOpen && tip(nameOf(name), keyOf(name), helpOf(name))}

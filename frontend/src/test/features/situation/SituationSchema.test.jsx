@@ -666,6 +666,9 @@ test('wall lengths are shown from the footer scale and can be hidden with the Ma
     init.sit[0].walls = [wall('w', 10, 20, 50, 20), wall('t', 5, 5, 6, 5)]
     const {container, spy} = mount(SituationSchema, init, {pageIndex: 0}),
         btn = () => getById('sit-toggle-lengths')
+    // Maten is a switch under the ruler of the rail (Meten)
+    expect(byId('sit-toggle-lengths')).toBeNull()
+    fireEvent.click(getById('sit-rail-measure'))
     expect(texts(container)).toContain('2,00 m')
     expect(texts(container).filter((t) => t.endsWith(' m'))).toHaveLength(1)
     expect(btn()).toHaveAttribute('aria-pressed', 'true')
@@ -701,6 +704,7 @@ test('while drawing the length of the preview is shown, even when dimensions are
     const {container} = mount(SituationSchema, P(), {pageIndex: 0}),
         live = () =>
             [...container.querySelectorAll('svg.sheet text')].filter((t) => t.getAttribute('fill') === '#0a6cff').map((t) => t.textContent)
+    fireEvent.click(getById('sit-rail-measure'))
     fireEvent.click(getById('sit-toggle-lengths'))
     tool('wall')
     clk(container, 10, 20)

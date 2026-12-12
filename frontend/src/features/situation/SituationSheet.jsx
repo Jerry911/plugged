@@ -32,6 +32,8 @@ const LENGTH_FONT_SIZE = 2.4
 
 /** Are the lengths of walls (and wires) written? On a plan unless switched off, on a page of the bedradingsschema only when switched on. */
 export const showsLengths = (page) => (page.wires ? page.dims === true : page.dims !== false)
+// the connections between symbols (Verbinden) are shown unless the sheet hides them (the button Verbindingen); printing and the PDF follow it
+export const showsLinks = (page) => !page.wires && page.hideLinks !== true
 
 /**
  * The symbols of a plan are drawn bigger than their own size by the symbol size of the page (the slider "Symbolen" under the plan): they do not
@@ -440,7 +442,7 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                 interaction={interaction}
                 preview={editor?.boardPreview}
             />
-            {!page.wires && <LinksLayer items={items} links={linksOf(page)} sizeOf={sizeOf} editor={editor} prefix={prefix} interaction={interaction} />}
+            {showsLinks(page) && <LinksLayer items={items} links={linksOf(page)} sizeOf={sizeOf} editor={editor} prefix={prefix} interaction={interaction} />}
             {items.map((item) => {
                 if (isBoardKind(item)) return null
                 const size = sizeOf(item),

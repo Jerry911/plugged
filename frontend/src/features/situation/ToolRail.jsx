@@ -146,11 +146,12 @@ export const toolOfKey = (event, tools, t) => {
  * prefix = 'sit', 'wire' or 'comp' (the ids); tools = the tools in their order (null = a separator); tool / onTool = the active one; extra =
  * {id, label, title, onClick, disabled}: the button under the tools (a starter template, a plan to copy). menus = [{id, icon, label, help, on,
  * content(close)}]: entries under the tools that open a small panel beside the rail (content gets a function that closes it); a click
- * outside the rail or Esc closes it too. The name, key and help of a tool
+ * outside the rail or Esc closes it too. panels = {[tool]: {label, content(close)}}: a small panel beside a tool while it is the active one (closed
+ * with its cross, or by content's close, until the tool is chosen again). The name, key and help of a tool
  * come from situation.* unless `texts` = {name, key, help} (functions of the tool; key and help may answer null). `docked`: the rail stands
  * beside the drawing instead of on it (the component editor), without the fold button.
  */
-export default function ToolRail({prefix, tools, tool, onTool, extra, menus = [], texts, docked = false}) {
+export default function ToolRail({prefix, tools, tool, onTool, extra, menus = [], panels = {}, texts, docked = false}) {
     const {t} = useTranslation()
     const nameOf = texts?.name ?? ((name) => t('situation.tools.' + name)),
         keyOf = texts?.key ?? ((name) => toolKey(t, name)),
@@ -159,7 +160,10 @@ export default function ToolRail({prefix, tools, tool, onTool, extra, menus = []
         folded = !docked && storedFolded,
         // the id of the menu whose panel is open
         [openMenu, setOpenMenu] = useState(null),
+        // the tool whose panel was closed (it opens again when the tool is chosen anew)
+        [closedPanel, setClosedPanel] = useState(null),
         railRef = useRef(null)
+    useEffect(() => setClosedPanel(null), [tool])
     useEffect(() => {
         if (!openMenu) return
         const outside = (event) => !railRef.current?.contains(event.target) && setOpenMenu(null),
@@ -186,6 +190,22 @@ export default function ToolRail({prefix, tools, tool, onTool, extra, menus = []
             </span>
             {help && <span className="railtip-help">{help}</span>}
         </span>
+    )
+    // panelOpen: the panel of the tool is shown beside it, so no tip over it
+    const toolButton = (name, panelOpen = false) => (
+        <button
+            key={name}
+            id={prefix + '-tool-' + name}
+            className={'railbtn' + (tool === name ? ' on' : '')}
+            aria-pressed={tool === name}
+            aria-label={nameOf(name)}
+            aria-keyshortcuts={keyOf(name) || undefined}
+            data-tour={docked ? undefined : 'tool-' + name}
+            onClick={() => onTool(name)}
+        >
+            <ToolIcon name={name} />
+            {!panelOpen && tip(nameOf(name), keyOf(name), helpOf(name))}
+        </button>
     )
     return (
         <div
@@ -217,20 +237,28 @@ export default function ToolRail({prefix, tools, tool, onTool, extra, menus = []
             )}
             {!folded &&
                 tools.map((name, index) =>
-                    name ? (
-                        <button
-                            key={name}
-                            id={prefix + '-tool-' + name}
-                            className={'railbtn' + (tool === name ? ' on' : '')}
-                            aria-pressed={tool === name}
-                            aria-label={nameOf(name)}
-                            aria-keyshortcuts={keyOf(name) || undefined}
-                            data-tour={docked ? undefined : 'tool-' + name}
-                            onClick={() => onTool(name)}
-                        >
-                            <ToolIcon name={name} />
-                            {tip(nameOf(name), keyOf(name), helpOf(name))}
-                        </button>
+                    name && panels[name] ? (
+                        <div key={name} className="railmenuwrap">
+                            {toolButton(name, tool === name && closedPanel !== name)}
+                            {tool === name && closedPanel !== name && (
+                                <div id={prefix + '-panel-' + name} className="railmenu railpanel" role="group" aria-label={panels[name].label}>
+                                    <div className="railmenu-title">
+                                        {panels[name].label}
+                                        <button
+                                            id={prefix + '-panel-' + name + '-close'}
+                                            className="railpanel-close"
+                                            aria-label={t('common.close')}
+                                            onClick={() => setClosedPanel(name)}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    {panels[name].content(() => setClosedPanel(name))}
+                                </div>
+                            )}
+                        </div>
+                    ) : name ? (
+                        toolButton(name)
                     ) : (
                         <span key={'sep' + index} className="railsep" />
                     ),
@@ -246,7 +274,11 @@ export default function ToolRail({prefix, tools, tool, onTool, extra, menus = []
                             aria-expanded={openMenu === menu.id}
                             aria-label={menu.label}
                             data-tour={'tool-' + menu.id}
-                            onClick={() => setOpenMenu(openMenu === menu.id ? null : menu.id)}
+                            onClick={() => {
+                                // one panel at a time: the panel of the active tool makes way
+                                if (openMenu !== menu.id) setClosedPanel(tool)
+                                setOpenMenu(openMenu === menu.id ? null : menu.id)
+                            }}
                         >
                             <ToolIcon name={menu.icon} />
                             {openMenu !== menu.id && tip(menu.label, null, menu.help)}

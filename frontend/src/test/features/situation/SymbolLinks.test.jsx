@@ -155,3 +155,87 @@ test('the connections are printed, without the click areas', () => {
     expect(lines).toHaveLength(1)
     expect(lines[0].getAttribute('opacity')).toBe('0.7')
 })
+
+describe('plans from before Verbinden: connecting equal numbers', () => {
+    const old = () => {
+        const doc = project([symbol('sw', 'schakelaar', 50, 50, {mark: 'E1'}), symbol('p1', 'lichtpunt', 120, 50, {mark: 'E1'}), symbol('p2', 'lichtpunt', 200, 50, {mark: 'E1'}), symbol('q', 'lichtpunt', 120, 120, {mark: 'F1'})])
+        doc.sit.push({id: 's2', name: 'Verdieping', walls: [], items: [symbol('a', 'schakelaar', 50, 50, {mark: 'G1'}), symbol('b', 'lichtpunt', 90, 90, {mark: 'G1'})]})
+        return doc
+    }
+    test('the Verbinden tool offers it when there is something to connect: on this sheet or on all sheets', () => {
+        const {spy} = mount(SituationSchema, old(), {pageIndex: 0})
+        expect(byId('sit-panel-link')).toBeNull()
+        fireEvent.click(getById('sit-tool-link'))
+        expect(getById('sit-panel-link')).toBeTruthy()
+        expect(getById('sit-link-same-here').textContent).toContain('2')
+        expect(getById('sit-link-same-all').textContent).toContain('3')
+        fireEvent.click(getById('sit-link-same-here'))
+        expect(spy.project.sit[0].links.map((link) => [link.a, link.b].sort().join('-')).sort()).toEqual(['p1-p2', 'p1-sw'])
+        expect(spy.project.sit[1].links).toBeUndefined()
+        // the panel closes; chosen again, only the other sheet has something left
+        expect(byId('sit-panel-link')).toBeNull()
+        fireEvent.click(getById('sit-tool-select'))
+        fireEvent.click(getById('sit-tool-link'))
+        expect(getById('sit-link-same-here')).toBeDisabled()
+        fireEvent.click(getById('sit-link-same-all'))
+        expect(spy.project.sit[1].links).toEqual([{id: expect.any(String), a: 'a', b: 'b'}])
+        expect(spy.project.sit[0].links).toHaveLength(2)
+        // all done: the panel only has the switch to show or hide the connections
+        fireEvent.click(getById('sit-tool-select'))
+        fireEvent.click(getById('sit-tool-link'))
+        expect(getById('sit-toggle-links')).toBeTruthy()
+        expect(byId('sit-link-same-here')).toBeNull()
+        expect(byId('sit-link-same-all')).toBeNull()
+    })
+    test('the cross closes the panel; the tool still draws connections', () => {
+        const {container, spy} = mount(SituationSchema, old(), {pageIndex: 0})
+        fireEvent.click(getById('sit-tool-link'))
+        fireEvent.click(getById('sit-panel-link-close'))
+        expect(byId('sit-panel-link')).toBeNull()
+        drag(container, {x: 120, y: 120}, {x: 120, y: 50})
+        expect(spy.project.sit[0].links).toHaveLength(1)
+    })
+})
+
+describe('the button Verbindingen shows or hides the connections; printing and the PDF follow it', () => {
+    const withLinks = () => project(plan().sit[0].items, [{id: 'l1', a: 'sw', b: 'p1'}])
+    test('the switch is in the panel of Verbinden when the sheet has connections; off hides the lines, on shows them again', () => {
+        const {unmount} = mount(SituationSchema, project(plan().sit[0].items), {pageIndex: 0})
+        fireEvent.click(getById('sit-tool-link'))
+        expect(byId('sit-toggle-links')).toBeNull()
+        unmount()
+        const {container, spy: spy2} = mount(SituationSchema, withLinks(), {pageIndex: 0})
+        // not in the bar at the top right any more: under the Verbinden tool
+        expect(byId('sit-toggle-links')).toBeNull()
+        fireEvent.click(getById('sit-tool-link'))
+        expect(getById('sit-panel-link')).toContainElement(getById('sit-toggle-links'))
+        expect(getById('sit-toggle-links')).toHaveAttribute('aria-pressed', 'true')
+        expect(container.querySelectorAll('.symbol-links path')).not.toHaveLength(0)
+        fireEvent.click(getById('sit-toggle-links'))
+        expect(page(spy2).hideLinks).toBe(true)
+        expect(getById('sit-toggle-links')).toHaveAttribute('aria-pressed', 'false')
+        expect(container.querySelector('.symbol-links')).toBeNull()
+        // the connections stay in the project
+        expect(page(spy2).links).toHaveLength(1)
+        fireEvent.click(getById('sit-toggle-links'))
+        expect(page(spy2).hideLinks).toBe(false)
+        expect(container.querySelectorAll('.symbol-links path')).not.toHaveLength(0)
+    })
+    test('a new connection shows the connections again, so it is not drawn unseen', () => {
+        const doc = withLinks()
+        doc.sit[0].hideLinks = true
+        const {container, spy} = mount(SituationSchema, doc, {pageIndex: 0})
+        fireEvent.click(getById('sit-tool-link'))
+        expect(getById('sit-toggle-links')).toHaveAttribute('aria-pressed', 'false')
+        drag(container, {x: 120, y: 120}, {x: 200, y: 120})
+        expect(page(spy).hideLinks).toBe(false)
+        expect(getById('sit-toggle-links')).toHaveAttribute('aria-pressed', 'true')
+    })
+    test('the printed sheet (print and PDF) leaves hidden connections out', () => {
+        const doc = withLinks()
+        const shown = render(<SituationSheet project={doc} page={doc.sit[0]} number={1} total={1} />)
+        expect(shown.container.querySelectorAll('.symbol-links path')).toHaveLength(1)
+        const hidden = render(<SituationSheet project={doc} page={{...doc.sit[0], hideLinks: true}} number={1} total={1} />)
+        expect(hidden.container.querySelector('.symbol-links')).toBeNull()
+    })
+})

@@ -82,3 +82,45 @@ export const markGroup = ({items, links}, id, mark) => {
 
 /** The links that are left when the elements with these ids are gone (a connection goes with either of its symbols). */
 export const linksWithout = (links, ids) => links.filter((link) => !ids.has(link.id) && !ids.has(link.a) && !ids.has(link.b))
+
+/** The key two markings are compared by: without spaces around it, capitals and small letters the same ('' = no marking). */
+export const markKey = (label) => String(label ?? '').trim().toUpperCase()
+
+/**
+ * The connections to add on a page so that its symbols with the same marking are connected (for plans drawn before Verbinden existed).
+ * Per marking the symbols are joined by the shortest lines that connect them all (each symbol to its nearest neighbour, as a person draws
+ * it: a switch to its light point, the next light point to the nearest one), without lines between symbols that are already connected,
+ * directly or through others. Symbols without a marking are left alone. makeId() gives the id of a new connection.
+ */
+export const sameMarkLinks = (items, links, labelOf, makeId) => {
+    const symbols = items.filter((item) => item.kind === 'sym'),
+        // which group of connected symbols each symbol is in (union-find), starting from the connections there are
+        parent = new Map(symbols.map((item) => [item.id, item.id])),
+        root = (id) => {
+            while (parent.get(id) !== id) id = parent.get(id)
+            return id
+        },
+        join = (a, b) => parent.set(root(a), root(b))
+    links.forEach((link) => parent.has(link.a) && parent.has(link.b) && join(link.a, link.b))
+    const byMark = new Map()
+    symbols.forEach((item) => {
+        const key = markKey(labelOf(item))
+        if (key) byMark.set(key, [...(byMark.get(key) || []), item])
+    })
+    const added = []
+    byMark.forEach((group) => {
+        if (group.length < 2) return
+        // all pairs, shortest first: a pair of two groups that are not connected yet gets a line (Kruskal)
+        const pairs = []
+        for (let i = 0; i < group.length; i++)
+            for (let j = i + 1; j < group.length; j++) pairs.push([Math.hypot(group[i].x - group[j].x, group[i].y - group[j].y), group[i], group[j]])
+        pairs
+            .sort((first, second) => first[0] - second[0])
+            .forEach(([, a, b]) => {
+                if (root(a.id) === root(b.id)) return
+                join(a.id, b.id)
+                added.push({id: makeId(), a: a.id, b: b.id})
+            })
+    })
+    return added
+}

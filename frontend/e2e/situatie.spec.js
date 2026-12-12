@@ -99,10 +99,12 @@ test.describe('walls and rooms', () => {
         expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(80, 0)
         expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(60, 0)
     })
-    test('wall lengths follow the scale of the footer and can be hidden with the Maten button', async ({page, app, backend}) => {
+    test('wall lengths follow the scale of the footer and can be hidden with the Maten switch', async ({page, app, backend}) => {
         await goto(page, app, backend, project({sit: [{id: 's1', name: 'P', walls: [wall('w', 40, 40, 140, 40)], items: []}]}))
         const sheet = page.locator('svg.sheet').first()
         await expect(sheet).toContainText('5,00 m') // 100 mm at 1:50
+        // Maten is a switch under the ruler of the rail
+        await page.locator('#sit-rail-measure').click()
         await page.locator('#sit-toggle-lengths').click()
         await expect(sheet).not.toContainText('5,00 m')
         await page.locator('#sit-toggle-lengths').click()

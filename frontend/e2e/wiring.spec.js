@@ -166,6 +166,7 @@ test.describe('wires', () => {
     test('the length of the wires shows next to them when Maten is switched on', async ({page, app, backend}) => {
         await goto(page, app, backend, withWiring({wires: [{id: 'w', a: {x: 40, y: 60}, b: {x: 140, y: 60}, points: [], style: 'solid', color: 'black', w: 0.35}]}))
         await expect(page.locator('#wire-sheet .wire .length-label')).toHaveCount(0)
+        await page.locator('#wire-rail-lengths').click()
         await page.locator('#wire-toggle-lengths').click()
         await expect(page.locator('#wire-sheet .wire .length-label')).toHaveText('5,00 m')
         expect((await wiringPage(app, backend)).dims).toBe(true)

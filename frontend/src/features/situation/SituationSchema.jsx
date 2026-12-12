@@ -10,7 +10,7 @@ import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
 import {circuitMarks, hiddenNodes, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
 import {newId} from '../../model/tree.js'
-import {connect, linksOf, linksWithout, markGroup} from '../../model/symbolLinks.js'
+import {connect, linksOf, linksWithout, markGroup, sameMarkLinks} from '../../model/symbolLinks.js'
 import {pageNumbering} from '../../model/boardLayout.js'
 import {
     directionTo,
@@ -39,7 +39,7 @@ import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
 import {ComponentPalette, matchesSearch, UnplacedPanel} from './SituationPanels.jsx'
-import {itemTypeOf, pagePins, shownItems, showsLengths, symbolScaleOf} from './SituationSheet.jsx'
+import {itemTypeOf, pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
 import ToolRail, {ToolIcon, toolKey, toolOfKey} from './ToolRail.jsx'
 import {
     boxBox,
@@ -310,7 +310,8 @@ export default function SituationSchema({
     // Verbinden: a connection from symbol a to symbol b; a marking goes over to the side without one (model/symbolLinks.js)
     const addLink = (a, b) => {
         const changed = connect({items, links}, a, b, labelOf, newId())
-        if (changed) updatePage(changed)
+        // a new connection is shown: the sheet shows its connections again if they were hidden
+        if (changed) updatePage({...changed, hideLinks: false})
     }
     // the nearest point on a wall (on its arc when it is curved), with the direction and the curvature of the wall there
     const nearestWallPoint = (point) =>
@@ -573,6 +574,84 @@ export default function SituationSchema({
     }
     // the menus under the tools of the rail (plan only): Meten (a distance, the scale of the plan behind the sheet) and the plan behind it
     const chooseUnderlayFile = () => document.getElementById(P + '-underlay-file').click()
+    // Verbinden for plans drawn before it existed: symbols with the same marking get connected, on this sheet or on all of them
+    const sameMarkLinksOf = (sheet) => (wiring ? [] : sameMarkLinks(sheet.items, linksOf(sheet), labelOf, newId)),
+        sameHere = tool === 'link' ? sameMarkLinksOf(page).length : 0,
+        sameAll = tool === 'link' ? project.sit.reduce((total, sheet) => total + sameMarkLinksOf(sheet).length, 0) : 0
+    const connectSameMarks = (everywhere) => {
+        const sheets = project.sit.map((sheet, index) => {
+            if (!everywhere && index !== pageIndex) return sheet
+            const added = sameMarkLinksOf(sheet)
+            return added.length ? {...sheet, links: [...linksOf(sheet), ...added], hideLinks: false} : sheet
+        })
+        setProject({...project, sit: sheets})
+        onStatus(t('situation.linkSame.done', {count: everywhere ? sameAll : sameHere}))
+    }
+    // a switch in a panel of the rail (Maten, Verbindingen): stays open after a click, so the new state shows; printing follows it
+    const switchItem = (id, icon, label, on, onClick) => (
+        <button id={id} role="menuitemcheckbox" aria-checked={on} aria-pressed={on} className={'railmenu-item railswitch' + (on ? ' on' : '')} onClick={onClick}>
+            <ToolIcon name={icon} size={18} />
+            <span>
+                {label}
+                <small>{on ? t('situation.shownPrinted') : t('situation.hiddenPrinted')}</small>
+            </span>
+            <span className="railswitch-knob" aria-hidden="true" />
+        </button>
+    )
+    const lengthsSwitch = () => switchItem(P + '-toggle-lengths', 'measure', t('situation.lengths'), showLengths, () => updatePage({dims: !showLengths}))
+    const linksSwitch = () =>
+        switchItem(P + '-toggle-links', 'link', t('situation.links'), showsLinks(page), () => updatePage({hideLinks: showsLinks(page)}))
+    const railPanels =
+        !wiring && (links.length > 0 || sameAll > 0)
+            ? {
+                  link: {
+                      label: t('situation.tools.link'),
+                      content: (close) => (
+                          <>
+                              {links.length > 0 && linksSwitch()}
+                              {sameAll > 0 && (
+                                  <>
+                                      {links.length > 0 && <span className="railmenu-sep" />}
+                                      <div className="railmenu-subtitle">{t('situation.linkSame.title')}</div>
+                                      <p className="railpanel-text">{t('situation.linkSame.text')}</p>
+                                      <button
+                                          id={P + '-link-same-here'}
+                                          className="railmenu-item"
+                                          disabled={!sameHere}
+                                          onClick={() => {
+                                              connectSameMarks(false)
+                                              close()
+                                          }}
+                                      >
+                                          <ToolIcon name="link" size={18} />
+                                          <span>
+                                              {t('situation.linkSame.here')}
+                                              <small>{t('situation.linkSame.count', {count: sameHere})}</small>
+                                          </span>
+                                      </button>
+                                      {project.sit.length > 1 && (
+                                          <button
+                                              id={P + '-link-same-all'}
+                                              className="railmenu-item"
+                                              onClick={() => {
+                                                  connectSameMarks(true)
+                                                  close()
+                                              }}
+                                          >
+                                              <ToolIcon name="link" size={18} />
+                                              <span>
+                                                  {t('situation.linkSame.all')}
+                                                  <small>{t('situation.linkSame.count', {count: sameAll})}</small>
+                                              </span>
+                                          </button>
+                                      )}
+                                  </>
+                              )}
+                          </>
+                      ),
+                  },
+              }
+            : {}
     const railMenus = [
         {
             id: P + '-rail-measure',
@@ -616,6 +695,8 @@ export default function SituationSchema({
                             <small>{page.underlay ? t('underlay.scaleShort') : t('underlay.scaleNeedsPlan')}</small>
                         </span>
                     </button>
+                    <span className="railmenu-sep" />
+                    {lengthsSwitch()}
                 </>
             ),
         },
@@ -2088,7 +2169,12 @@ export default function SituationSchema({
                         tools={railTools}
                         tool={tool}
                         onTool={chooseTool}
-                        menus={wiring ? [] : railMenus}
+                        menus={
+                            wiring
+                                ? [{id: P + '-rail-lengths', icon: 'measure', label: t('situation.lengths'), help: t('situation.toggleLengths'), on: showLengths, content: () => lengthsSwitch()}]
+                                : railMenus
+                        }
+                        panels={railPanels}
                         extra={
                             wiring
                                 ? {
@@ -2102,15 +2188,6 @@ export default function SituationSchema({
                         }
                     />
                     <ZoomControls zoom={zoom} setZoom={setZoom} idPrefix={P + '-zoom'}>
-                        <button
-                            id={P + '-toggle-lengths'}
-                            className={showLengths ? 'on' : ''}
-                            aria-pressed={showLengths}
-                            title={t('situation.toggleLengths')}
-                            onClick={() => updatePage({dims: !showLengths})}
-                        >
-                            <Icon name="ruler" /> {t('situation.lengths')}
-                        </button>
                         <button
                             id={P + '-turn-drawing'}
                             title={t('situation.turnDrawingTitle')}

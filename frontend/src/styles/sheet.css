@@ -834,3 +834,83 @@
     box-sizing: border-box;
     margin-top: 2px
 }
+
+/* a panel beside the active tool (Verbinden: connect equal numbers), with a cross to close it */
+.toolrail .railpanel {
+    /* beside its tool, downwards (the tool sits in the middle of the rail) */
+    top: -4px;
+    bottom: auto
+}
+.toolrail .railpanel .railmenu-title {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+.toolrail .railpanel-close {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px
+}
+.toolrail .railpanel-text {
+    margin: 0 0 6px;
+    max-width: 240px;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal
+}
+
+/* a switch in a panel of the rail (Maten, Verbindingen): a small knob at the right, not the colour of an active tool */
+.toolrail .railmenu-item.railswitch {
+    align-items: center
+}
+.toolrail .railmenu-item.railswitch.on {
+    background: transparent;
+    color: inherit
+}
+.toolrail .railmenu-item.railswitch:hover {
+    background: var(--hover, rgba(0, 0, 0, .06))
+}
+.toolrail .railmenu-item > .railswitch-knob {
+    display: block;
+    position: relative;
+    flex: 0 0 30px;
+    max-width: 30px;
+    margin-left: auto;
+    width: 30px;
+    height: 17px;
+    border-radius: 9px;
+    background: var(--border-strong);
+    transition: background .15s
+}
+.toolrail .railswitch-knob::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left .15s
+}
+.toolrail .railswitch.on .railswitch-knob {
+    background: var(--accent)
+}
+.toolrail .railswitch.on .railswitch-knob::after {
+    left: 15px
+}
+.toolrail .railmenu-sep {
+    display: block;
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--border)
+}
+.toolrail .railmenu-subtitle {
+    padding: 2px 6px 0;
+    font-weight: 600
+}

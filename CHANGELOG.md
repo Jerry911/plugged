@@ -14,6 +14,8 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 ### Added
 
 - Situatieschema: *Verbinden* in the tool rail connects symbols (a switch and its light points) with a slightly curved dotted line: drag from one to the other, or click both. A symbol without a marking takes over the marking of the other; connected symbols stay bound, so a marking typed on one goes to all of them. *Wis* removes a connection; the lines are printed.
+- Situatieschema: existing plans get their connections in one go: with *Verbinden* chosen, *Gelijke nummers verbinden* connects the symbols that have the same number (a switch and its light points), on this sheet or on all sheets, each to the nearest one.
+- Situatieschema: a switch *Verbindingen* under the Verbinden tool shows or hides the connections of a sheet; printing and the PDF follow it.
 - Side by side (*Toon situatieschema* on the eendraadschema, *Toon eendraadschema* on the situatieschema and bedradingsschema, wide screens): the eendraadschema and the situatieschema (or the bedradingsschema) on one screen, each scrolling on its own, with a divider that starts half and half and can be dragged; the schema of the tab keeps its panels, the one opened next to it shows only its drawing (the other tab swaps them); the keyboard acts in the half last clicked.
 - The version of Plugged shows next to its name on the sign-in and register pages and at the bottom of the Info page.
 - An exported project file (.json) says which Plugged made it and when (`plugged: {version, exported}`); opening a file of a newer version shows a warning to check that everything came across.
@@ -25,6 +27,10 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Verdeelkast: a wire from a terminal on top of a device to one at the bottom of a device of the same row (from one differential to the next) is drawn straight, dotted behind the DIN rail, instead of at right angles over the other terminals.
 - Verdeelkast: a wire on a terminal L, L1, L2, L3 or N takes the colour of that conductor (brown, black, grey, blue) and the thickness of a kamrail bar, as a wire on a kamrail (so its dots behind the DIN rail show).
 - Bedradingsschema: a loose wire end stays in line with the previous point of the wire when that is closer than half a grid step, so a wire drawn straight up from a terminal (not on the grid) stays straight.
+
+### Changed
+
+- Situatieschema and bedradingsschema: *Maten* moved from the top right of the drawing to the tool rail, as a switch under the ruler (*Meten*).
 
 ### Fixed
 

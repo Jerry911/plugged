@@ -9,6 +9,10 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+### Fixed
+
+- *Eendraadschema maken* links the board symbol on the plan to the board of the eendraadschema. It stayed a loose symbol, so *Controleer* and the list *Nergens geplaatst* said the board was not on the situatieschema (also on a plan an AI assistant drew).
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

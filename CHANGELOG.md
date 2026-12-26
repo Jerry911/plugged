@@ -9,6 +9,10 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+### Fixed
+
+- Eendraadschema: a *Differentieel* that groups circuits is drawn on the sheet, with its specs (Δ30mA, 4P - 40A, Type A) and its circuits on a rail of its own. It was only in *Opbouw*, so the printed schema missed a protection the AREI asks for (3.1.2.2 a). Existing projects with such a differentieel look different and may take more sheets. A circuit dropped on the rail joins the group.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

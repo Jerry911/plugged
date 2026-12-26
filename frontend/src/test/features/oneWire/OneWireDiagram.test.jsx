@@ -741,6 +741,36 @@ describe('dropping a circuit onto a sub board', () => {
         expect(onBoard[2].id).toBe('K')
     })
 })
+describe('a differentieel that groups circuits', () => {
+    const group = () =>
+        withTree([
+            node('A', 'aansluiting', [
+                node('B', 'bord', [node('D', 'diff', [node('K1', 'kring', [node('S1', 'stopcontact')], {label: 'A'})], {p: {polen: 2, amp: 40, delta: 30, diffType: 'A'}}), node('K2', 'kring', [], {label: 'B'})]),
+            ]),
+        ])
+    const childrenOf = (spy, id) => find(spy.project.een[0].tree, id).children.map((c) => c.type)
+    test('a click on its rail selects it', () => {
+        const {container} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        fireEvent.click(container.querySelector('rect[data-nid="D"]'))
+        expect(container.querySelector('rect[data-nid="D"]').getAttribute('stroke')).toBe('#0a6cff')
+    })
+    test.each(['kring', 'diff'])('a %s dropped on its rail or stem becomes its last circuit', (key) => {
+        const {container, spy} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        for (const selector of ['rect[data-nid="D"]', '[data-stem="D"]']) {
+            fireEvent.dragStart(pal(key))
+            fireEvent.drop(container.querySelector(selector), {clientX: 10})
+        }
+        expect(childrenOf(spy, 'D')).toEqual(['kring', 'kring', 'kring'])
+        expect(childrenOf(spy, 'B')).toEqual(['diff', 'kring'])
+    })
+    test('a symbol dropped in the empty space above the bus goes to the nearest circuit, not on the rail', () => {
+        const {container, spy} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        fireEvent.dragStart(pal('stopcontact'))
+        fireEvent.drop(container.querySelector('svg.sheet'), {clientX: 10})
+        expect(childrenOf(spy, 'D')).toEqual(['kring'])
+        expect(childrenOf(spy, 'K1')).toEqual(['stopcontact', 'stopcontact'])
+    })
+})
 test('anywhere on the sheet works: above the bus the nearest circuit counts, below it the bus', () => {
     const {container, spy} = mount(OneWireDiagram, circ(), {pageIndex: 0}),
         sheet = () => container.querySelector('svg.sheet'),

@@ -45,6 +45,8 @@ const priceList = async (page, app) => {
 
 /** Draws a signature on a canvas. */
 const draw = async (page, selector) => {
+    // the mouse only reaches what is on the screen: on the page of the link the pad can be below the fold
+    await page.locator(selector).scrollIntoViewIfNeeded()
     const box = await page.locator(selector).boundingBox()
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6)
     await page.mouse.down()

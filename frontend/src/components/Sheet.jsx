@@ -12,8 +12,9 @@ const joinFilled = (parts, separator = ' ') => parts.filter((part) => part && St
  * An A4 landscape sheet of 297 x 210 mm with the footer block (title block) fixed at the bottom (y 185-205).
  * With onFooter the footer cells are clickable to edit them (onFooter(fieldKey)); with a sheetId they get the ids `<sheetId>-footer-<field>`
  * (a page can show several sheets, so the ids are scoped to the sheet).
+ * title: the name of the page (pageTitle, '' = nothing), on the height titleY where the drawing leaves room.
  */
-export default function Sheet({project, number, total = 2, children, svgRef, onFooter, sheetId, scaleText, ...svgProps}) {
+export default function Sheet({project, number, total = 2, children, svgRef, onFooter, sheetId, scaleText, title, titleY = 10.3, ...svgProps}) {
     const {t} = useTranslation()
     const footer = project.footer || {}
     // [x, width, field that opens when clicked, label, value]
@@ -29,6 +30,11 @@ export default function Sheet({project, number, total = 2, children, svgRef, onF
         <svg ref={svgRef} id={sheetId} {...svgProps} className="sheet" viewBox="0 0 297 210">
             <rect x="5" y="5" width="287" height="200" fill="none" stroke="#000" strokeWidth=".6" />
             {children}
+            {title && (
+                <text className="sheet-title" x="8" y={titleY} fontSize="3.8" fontWeight="700">
+                    {title}
+                </text>
+            )}
             <g stroke="#000" strokeWidth=".3" fill="#000">
                 <rect x="5" y="185" width="287" height="20" fill="#fff" />
                 {cells.map(([x, width, field, label, value]) => (

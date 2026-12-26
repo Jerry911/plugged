@@ -41,7 +41,10 @@ export default {
         confirmUnsaved: 'Ce projet contient des modifications non enregistrées. Continuer quand même ?',
         saved: 'Enregistré ✓',
         saveFailed: 'Erreur lors de l’enregistrement',
-        saveConflict: 'Non enregistré : quelqu’un d’autre a enregistré ce projet entre-temps. Rechargez-le (vos modifications seront perdues) ou gardez votre travail avec Enregistrer sous.',
+        saveConflict: 'Non enregistré : une version plus récente a été enregistrée entre-temps, par quelqu’un d’autre ou par vous ailleurs. Chargez-la (vos modifications seront perdues) ou gardez votre travail avec Enregistrer sous.',
+        saveTooLarge: 'Non enregistré : le projet est trop grand pour le serveur. Retirez le plan derrière une des feuilles.',
+        saving: 'Enregistrement en cours…',
+        startedDrawing: 'Vous dessiniez déjà, votre dernier projet n’a donc pas été ouvert. Vous le trouvez sous Projet → Charger.',
         autoSaved: 'Enregistré automatiquement à {time} ✓',
         autoSaveFailed: 'Échec de l’enregistrement automatique, nouvel essai plus tard',
         saveAsPrompt: 'Nom du nouveau projet',
@@ -390,6 +393,7 @@ export default {
         fileTooLarge: 'Ce fichier fait {size} Mo : un plan peut faire au plus {max} Mo.',
         imageTooLarge: 'Ce plan reste trop lourd, même réduit. Essayez une page plus simple ou une image plus petite.',
         projectTooLarge: 'Les plans de ce projet dépasseraient ensemble {max} Mo. Retirez d’abord le plan d’une autre feuille.',
+        notCopied: 'La copie n’a pas de plan en arrière-plan : ensemble, les plans dépasseraient {max} Mo.',
         unreadable: 'Ce fichier ne peut pas être lu comme plan (seulement PDF, PNG, JPEG ou WebP).',
         added: 'Plan placé derrière cette feuille. Réglez l’échelle avec deux points dont vous connaissez la distance.',
         scaled: 'Le plan a maintenant l’échelle du projet.',
@@ -1988,6 +1992,7 @@ export default {
         followedAnonymous: 'Mis à jour avec une version plus récente',
         newer: '{name} a enregistré une version plus récente.',
         newerAnonymous: 'Une version plus récente a été enregistrée.',
+        newerMine: 'Vous avez enregistré une version plus récente ailleurs.',
         load: 'Charger',
         loadTitle: 'Charger la version plus récente (vos modifications non enregistrées seront perdues)',
     },
@@ -2351,6 +2356,9 @@ export default {
     desktop: {
         title: 'Plugged n’est pas connecté',
         text: 'Plugged tourne comme programme sur cet ordinateur. Cliquez dans la fenêtre de Plugged sur « Ouvrir dans le navigateur », ou relancez Plugged : le navigateur se connecte alors tout seul.',
+    },
+    drafts: {
+        restored: 'Votre travail non enregistré du {time} est rétabli.',
     },
     offline: {
         offline: 'Hors ligne',

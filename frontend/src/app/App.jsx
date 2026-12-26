@@ -17,8 +17,24 @@ import {AllSheets, makePdf} from '../features/project/pdfExport.jsx'
 import Tour, {markTourSeen, tourSeen} from '../features/tour/Tour.jsx'
 import {tourSteps} from '../features/tour/tourSteps.jsx'
 import {useSymbolLibrary} from '../api/useSymbolLibrary.js'
-import {copyProject, createProject, deleteProject, fetchProject, fetchProjectSummaries, knownVersion, restoreVersion, saveProject} from '../api/projectApi.js'
+import {
+    acceptVersion,
+    copyProject,
+    createProject,
+    deleteProject,
+    fetchProject,
+    fetchProjectSummaries,
+    fetchStored,
+    inTurn,
+    KEEPALIVE_LIMIT,
+    knownVersion,
+    restoreVersion,
+    saveProject,
+} from '../api/projectApi.js'
 import {useOffline} from '../hooks/useOffline.js'
+import {useDraft} from '../hooks/useDraft.js'
+import {dropDraftKey, leftDrafts} from '../offline/drafts.js'
+import {newProjectTurn} from '../offline/sync.js'
 import {clearOfflineCopies, isOffline, newLocalId, pendingSaves} from '../offline/offlineStore.js'
 import {usePresence} from '../hooks/usePresence.js'
 import {schemaRequestFromSearch} from '../features/project/schemaLink.js'
@@ -180,7 +196,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         const id = setTimeout(start, 1000)
         return () => clearTimeout(id)
     }, [])
-    const {project, setProject: setHistoryProject, reset, undo, redo, canUndo, canRedo} = useHistory(initialProject),
+    const {project, latest: latestProject, setProject: setHistoryProject, reset, undo, redo, canUndo, canRedo} = useHistory(initialProject),
         // every change: the symbols on the plans whose element it removed from the eendraadschema stay on the plan as loose symbols
         setProject = useCallback(
             (next) => setHistoryProject((current) => keepOrphanSymbols(current, typeof next === 'function' ? next(current) : next)),
@@ -274,9 +290,25 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const markSaved = (savedProject) => (savedSnapshot.current = JSON.stringify(savedProject))
     // Without a connection a save is kept on this device and sent later (useOffline, offline/sync.js). localId names a project that was
     // never on the server; current: the open project for the reports of the sync, which come in later.
+    // localId changes whenever another project is opened, so an answer of the server that comes in later can tell whether the project it is
+    // about is still the open one (isOpen). numbers: the numbers the server gave to projects that had none, by their localId.
     const localId = useRef(newLocalId()),
+        numbers = useRef(new Map()),
+        loading = useRef(null),
         current = useRef({})
     current.current = {projectId, ownProject}
+    const isOpen = (opened) => localId.current === opened
+    // the open project has this number from now on (null: none) and is of this user or not; what was said about a newer version was about before
+    const openAs = (id, own = current.current.ownProject) => {
+        current.current = {projectId: id, ownProject: own}
+        setProjectId(id)
+        setOwnProject(own)
+        setNewerVersion(null)
+    }
+    // with the project as it is now, also after waiting for the server
+    const hasUnsavedChanges = () => JSON.stringify(latestProject.current) !== savedSnapshot.current
+    // true when the user did not change anything since `before`, or agrees to lose it
+    const mayReplace = (before) => latestProject.current === before || !hasUnsavedChanges() || window.confirm(t('app.confirmUnsaved'))
     const offline = useOffline({
         userId: user.id,
         onReport: ({entry, outcome, id, name}) => {
@@ -285,32 +317,53 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             if (outcome === 'copied') {
                 setStatusMessage(t('offline.copied', {name, number: id}))
                 if (open) {
-                    setProjectId(id)
-                    setOwnProject(true)
+                    // the user goes on in the copy: another project than the one a save may still be on its way for
+                    localId.current = newLocalId()
+                    openAs(id, true)
+                    draft.refresh()
                 }
             } else {
-                if (open && outcome === 'created') setProjectId(id)
+                if (outcome === 'created') numbers.current.set(entry.localId, id)
+                // the server has what waited here: what was newer there was our own work
+                if (open) openAs(id)
                 setStatusMessage(t('offline.synced'))
             }
             setProjectListKey((key) => key + 1)
         },
     })
-    const keepOffline = (id, document) =>
+    // {id, localId, own}: the project the document is of, which may not be the open one any more
+    const keepOffline = ({id, localId: opened, own}, document) =>
         offline
-            .keep({id, localId: localId.current, version: id != null ? knownVersion(id) : undefined, own: id == null || ownProject, name: document.name, document: embedSymbols(document)})
+            .keep({id, localId: opened, version: id != null ? knownVersion(id) : undefined, own: id == null || own, name: document.name, document: embedSymbols(document)})
             .then(() => {
-                markSaved(document)
+                if (isOpen(opened)) wasSaved(document)
                 setStatusMessage(t('offline.savedLocally'))
                 return true
             })
+    // the unsaved work, kept on this device until it is saved (hooks/useDraft.js)
+    const draft = useDraft({
+        changed: project,
+        isDirty: hasUnsavedChanges,
+        describe: () => {
+            const {projectId: id, ownProject: own} = current.current,
+                document = latestProject.current
+            return {userId: user.id, id, localId: localId.current, version: id != null ? knownVersion(id) : undefined, own, name: document.name, document: embedSymbols(document)}
+        },
+    })
+    // the open project was stored as `document`: its draft goes, or goes on from there when the user changed something meanwhile
+    const wasSaved = (document) => {
+        markSaved(document)
+        draft.refresh()
+    }
     // a loaded or new project replaces the open one: the undo history and the page selection start over
     // keepTab: the first project at the start (a link to the Info page stays there)
     const openProject = (loaded, id, own = true, {keepTab = false} = {}) => {
+        // the user had no unsaved changes, or agreed to lose them
+        draft.drop()
         localId.current = newLocalId()
         reset(loaded)
         markSaved(loaded)
-        setProjectId(id)
-        setOwnProject(own)
+        openAs(id, own)
         setOneWirePage(0)
         setSituationPage(0)
         setWiringPage(0)
@@ -318,37 +371,98 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         if (loaded.pending?.generateOneWire) setTab(SITUATION_TAB)
         else if (!keepTab) setTab(ONE_WIRE_TAB)
     }
+    // opens unsaved work that was left behind on this device (offline/drafts.js), as unsaved changes of its project. `stored`: the project as the
+    // server has it (null: not known, or it has none)
+    const openLeftWork = (left, id, stored, options) => {
+        openProject(normalizeProject(left.document), id, id == null || left.own !== false, options)
+        if (id == null && left.localId) localId.current = left.localId
+        savedSnapshot.current = stored ? JSON.stringify(normalizeProject(stored.document)) : ''
+        if (id != null) {
+            // a save is based on the version this work was drawn on: when there is a newer one, nothing is overwritten
+            if (stored?.etag || !knownVersion(id)) acceptVersion(id, left.version)
+            if (stored?.etag && left.version && stored.etag !== left.version) setNewerVersion({})
+        }
+        draft.refresh().then(() => dropDraftKey(left.key))
+        setStatusMessage(t('drafts.restored', {time: new Date(left.savedAt).toLocaleString(language, {dateStyle: 'short', timeStyle: 'short'})}))
+    }
+    // opens a project of the server ({document, etag}), with the unsaved work of it that was left behind on this device, if any
+    const openStored = (stored, id, own, left, options) => {
+        const loaded = normalizeProject(stored.document),
+            same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+            // the last save on closing the page may have arrived after all
+            arrived = left && (same(left.document, stored.document) || same(normalizeProject(left.document), loaded))
+        if (left && !arrived) return openLeftWork(left, id, stored, options)
+        if (left) dropDraftKey(left.key)
+        openProject(loaded, id, own, options)
+        acceptVersion(id, stored.etag)
+    }
     useEffect(() => {
         ;(async () => {
+            const start = latestProject.current,
+                // the user did not wait: his drawing stays, the other project is in the list
+                startedDrawing = () => {
+                    if (latestProject.current === start || !hasUnsavedChanges()) return false
+                    setStatusMessage(t('app.startedDrawing'))
+                    return true
+                }
+            let left = []
             try {
-                // work kept on this device that did not reach the server yet: that one is the newest
+                // work kept on this device that did not reach the server yet: that one is the newest (read first: it is being sent already)
                 const waiting = (await pendingSaves(user.id)).at(-1)
+                left = await leftDrafts(user.id)
                 if (waiting) {
-                    const loaded = normalizeProject(waiting.document)
-                    reset(loaded)
-                    markSaved(loaded)
-                    setProjectId(waiting.id)
+                    if (startedDrawing()) return
+                    const newer = left.find((work) => work.savedAt > waiting.savedAt && (waiting.id != null ? work.id === waiting.id : work.localId === waiting.localId)),
+                        // it may have reached the server while this was read
+                        id = waiting.id ?? numbers.current.get(waiting.localId) ?? null
+                    if (newer) openLeftWork(newer, id, {document: waiting.document})
+                    else {
+                        openProject(normalizeProject(waiting.document), id, waiting.own !== false)
+                        setStatusMessage(t('offline.restored'))
+                    }
                     localId.current = waiting.localId
-                    setOwnProject(waiting.own !== false)
-                    setStatusMessage(t('offline.restored'))
                     return
                 }
-                // a link to a project (/?project=12, as an AI assistant gives it) opens that one; else the newest own project
+                // a link to a project (/?project=12, as an AI assistant gives it) opens that one; else the work that was left behind on this device;
+                // else the newest own project
                 const summaries = await fetchProjectSummaries(),
                     requested = linkedProject(summaries),
-                    latest = requested || latestOwnProject(summaries)
-                const document = latest && (await fetchProject(latest.id))
+                    work = requested ? left.find((other) => other.id === requested.id) : left[0]
+                if (work?.id == null && work) {
+                    if (!startedDrawing()) openLeftWork(work, null, null, {keepTab: true})
+                    return
+                }
+                const latest = requested || (work && (summaries.find((summary) => summary.id === work.id) || {id: work.id, mine: true})) || latestOwnProject(summaries)
+                const stored = latest && (await fetchStored(latest.id))
                 if (requested) history.replaceState(null, '', window.location.pathname + window.location.hash)
-                if (document) {
-                    const loaded = normalizeProject(document)
-                    openProject(loaded, latest.id, latest.mine, {keepTab: true})
+                if (startedDrawing()) return
+                if (stored) {
+                    openStored(stored, latest.id, latest.mine, work, {keepTab: true})
                     // somebody who finds real work on the server is not a beginner: the tour does not draw in it by itself
-                    setTourAllowed(isProjectEmpty(loaded))
-                } else setTourAllowed(true)
+                    setTourAllowed(isProjectEmpty(latestProject.current))
+                    // its project is gone from the server: the work goes on as a new project
+                } else if (work) openLeftWork(work, null, null, {keepTab: true})
+                else setTourAllowed(true)
             } catch {
-                setTourAllowed(true)
+                // the server cannot be reached
+                if (left[0] && !startedDrawing()) openLeftWork(left[0], left[0].id, null, {keepTab: true})
+                else setTourAllowed(true)
             }
         })()
+    }, [])
+    // closing the page with work that cannot be sent on the way out (too large for that, never saved, or a project of somebody else): the browser asks
+    // first. The work is kept on this device too, but on another one it would be missing.
+    const losesWork = useRef(null)
+    losesWork.current = () =>
+        hasUnsavedChanges() && !(projectId != null && ownProject && !newerVersion && JSON.stringify(embedSymbols(latestProject.current)).length < KEEPALIVE_LIMIT)
+    useEffect(() => {
+        const onBeforeUnload = (event) => {
+            if (!losesWork.current()) return
+            event.preventDefault()
+            event.returnValue = true
+        }
+        addEventListener('beforeunload', onBeforeUnload)
+        return () => removeEventListener('beforeunload', onBeforeUnload)
     }, [])
     // first visit: this user has not seen the tour in this browser yet (see Tour.jsx) and the project is fetched, so the tour does not jump around
     useEffect(() => {
@@ -405,121 +519,165 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setSituationPage((page) => Math.min(page, Math.max(0, (loaded.sit?.length || 1) - 1)))
         setWiringPage((page) => Math.min(page, Math.max(0, (loaded.wire?.length || 1) - 1)))
         setNewerVersion(null)
+        draft.refresh()
     }
-    const hasUnsavedChanges = () => JSON.stringify(project) !== savedSnapshot.current
     const confirmDiscard = () => !hasUnsavedChanges() || window.confirm(t('app.confirmUnsaved'))
     // the copies of the answers of the server go (somebody else may use this browser next); work that did not reach the server yet stays on
     // this device, for this user only, and is sent after he signs in again
     const signOut = () => {
         if (!confirmDiscard() || (offline.pending > 0 && !window.confirm(t('offline.logoutPending', {count: offline.pending})))) return
         clearOfflineCopies()
+        draft.drop()
+        // nothing to ask or to keep any more
+        markSaved(latestProject.current)
         onLogout()
     }
     const countWaiting = useCallback((users) => setWaitingUsers(users.filter((account) => !account.approved).length), [])
     useEffect(() => {
         if (user.admin) fetchUsers().then(countWaiting, () => {})
     }, [user.admin, countWaiting])
-    // somebody else saved the open project in the meantime: the server refused to overwrite that work
-    const onConflict = () => setStatusMessage(t('app.saveConflict'))
+    // the project was saved somewhere else in the meantime: the server refused to overwrite that work. Loading that version is offered. When an
+    // older save still waits on this device, that newer version may be ours (its answer got lost): sending it again finds out.
+    const onConflict = (opened) => () => {
+        setStatusMessage(t('app.saveConflict'))
+        if (isOpen(opened)) setNewerVersion((known) => known || {})
+        if (offline.pending > 0) offline.sync()
+    }
+    const onRefused = (status) => status === 413 && setStatusMessage(t('app.saveTooLarge'))
+    // a message that says why it was not saved stays; else the general one
+    const saySaveFailed = (message) => setStatusMessage((shown) => ([t('app.saveConflict'), t('app.saveTooLarge')].includes(shown) ? shown : message))
     // stores the document under `id`, or as a new project when `id` is null (the server gives the number); resolves to the number or null.
+    // `opened`: the localId of the project it is of. While the server answers the user may have opened another project: then nothing of the open
+    // one changes.
     // The stored document carries a copy of the own symbols it uses (embedSymbols), so it draws for everybody it is shared with.
     // A student in educational mode cannot create a project with content (that would be an import): his new project is created empty first,
     // then his work is saved in it.
-    const store = async (id, document) => {
+    const store = async (id, document, opened) => {
         let storedId = id
         if (storedId == null) {
-            storedId = await createProject(embedSymbols(restricted ? {...newProject(), name: document.name, footer: document.footer} : document), {offlineError: true})
+            storedId = await createProject(embedSymbols(restricted ? {...newProject(), name: document.name, footer: document.footer} : document), {offlineError: true, onRefused})
             if (storedId == null) return null
-            if (restricted) setProjectId(storedId)
+            numbers.current.set(opened, storedId)
+            await offline.settle({id: null, localId: opened})
+            if (isOpen(opened)) openAs(storedId)
         }
         if (id != null || restricted) {
-            if (!(await saveProject(storedId, embedSymbols(document), {onConflict}))) return null
+            const onStored = () => offline.settle({id: storedId, localId: opened})
+            if (!(await saveProject(storedId, embedSymbols(document), {onConflict: onConflict(opened), onRefused, onStored}))) return null
         }
-        markSaved(document)
+        if (isOpen(opened)) wasSaved(document)
         setProjectListKey((key) => key + 1)
         return storedId
     }
-    const save = async () => {
-        let id
-        try {
-            id = await store(projectId, project)
-        } catch (error) {
-            if (isOffline(error)) await keepOffline(projectId, project)
-            else setStatusMessage(t('app.saveFailed'))
-            return
-        }
-        if (id != null) setProjectId(id)
-        setStatusMessage((current) => (id != null ? t('app.saved') : current === t('app.saveConflict') ? current : t('app.saveFailed')))
+    const save = () => {
+        const opened = localId.current,
+            document = project,
+            number = projectId,
+            own = ownProject
+        // one at a time: saved twice in a row, a new project is not created twice
+        return inTurn(newProjectTurn(opened), async () => {
+            const id = number ?? numbers.current.get(opened) ?? null,
+                // a slow connection: say that it is not saved yet
+                slow = setTimeout(() => isOpen(opened) && setStatusMessage(t('app.saving')), 1000)
+            try {
+                const stored = await store(id, document, opened)
+                if (stored != null) setStatusMessage(t('app.saved'))
+                else saySaveFailed(t('app.saveFailed'))
+            } catch (error) {
+                if (isOffline(error)) await keepOffline({id: numbers.current.get(opened) ?? id, localId: opened, own}, document)
+                else setStatusMessage(t('app.saveFailed'))
+            } finally {
+                clearTimeout(slow)
+            }
+        })
     }
     const saveAs = async () => {
         const name = window.prompt(t('app.saveAsPrompt'), (project.name || project.footer?.titel || '').trim())
         if (name === null) return
-        const document = {...project, name: name.trim()}
-        let id
+        const document = {...project, name: name.trim()},
+            opened = localId.current,
+            // the new project, which is the open one once it is stored
+            copy = newLocalId()
+        // what was drawn while it was stored stays, as unsaved changes of the new project
+        const goOnInCopy = (id) => {
+            if (!isOpen(opened)) return
+            setProject((now) => ({...now, name: document.name}))
+            localId.current = copy
+            openAs(id, true)
+            wasSaved(document)
+        }
         try {
-            id = await store(null, document)
+            const id = await store(null, document, copy)
+            if (id == null) return saySaveFailed(t('app.saveFailed'))
+            goOnInCopy(id)
+            setStatusMessage(t('app.savedAs', {number: id}))
         } catch (error) {
             if (!isOffline(error)) return setStatusMessage(t('app.saveFailed'))
             // a new project on this device: it gets its number when it reaches the server
-            localId.current = newLocalId()
-            setProject(document)
-            setProjectId(null)
-            setOwnProject(true)
-            await keepOffline(null, document)
-            return
+            await keepOffline({id: numbers.current.get(copy) ?? null, localId: copy, own: true}, document)
+            goOnInCopy(numbers.current.get(copy) ?? null)
         }
-        if (id != null) {
-            setProject(document)
-            setProjectId(id)
-            setOwnProject(true)
-            setStatusMessage(t('app.savedAs', {number: id}))
-            markSaved(document)
-        } else setStatusMessage(t('app.saveFailed'))
     }
     // automatic save: only of an own project that is already on the server (a new one gets its number from a save by hand), and only
     // what changed (see useAutoSave for how seldom); a project of somebody else is only saved by hand, so two people with the same project
-    // open do not overwrite each other's work without noticing
+    // open do not overwrite each other's work without noticing. Not while there is a newer version to load: the server would refuse it.
     const autoSave = async ({keepalive} = {}) => {
-        const document = project
+        const document = project,
+            opened = localId.current,
+            onStored = () => offline.settle({id: projectId, localId: opened})
         let stored
         try {
-            stored = await saveProject(projectId, embedSymbols(document), {keepalive, onConflict})
+            stored = await saveProject(projectId, embedSymbols(document), {keepalive, onConflict: onConflict(opened), onRefused, onStored})
         } catch (error) {
-            if (isOffline(error)) return keepOffline(projectId, document)
+            if (isOffline(error)) return keepOffline({id: projectId, localId: opened, own: ownProject}, document)
             throw error
         }
         if (stored) {
-            markSaved(document)
+            if (isOpen(opened)) wasSaved(document)
             setStatusMessage(t('app.autoSaved', {time: new Date().toLocaleTimeString(language, {hour: '2-digit', minute: '2-digit'})}))
-        } else setStatusMessage((current) => (current === t('app.saveConflict') ? current : t('app.autoSaveFailed')))
+        } else saySaveFailed(t('app.autoSaveFailed'))
         return stored
     }
-    useAutoSave({enabled: projectId != null && ownProject, changed: project, isDirty: hasUnsavedChanges, save: autoSave})
+    useAutoSave({enabled: projectId != null && ownProject && !newerVersion, changed: project, isDirty: hasUnsavedChanges, save: autoSave})
     const startNewProject = async () => {
         if (!confirmDiscard()) return
-        localId.current = newLocalId()
+        // a project that is still being loaded does not come after this one
+        loading.current = null
         openProject(newProject(), null)
         setStatusMessage(t('app.newProject'))
     }
     const loadProject = async (id, summary) => {
         if (!confirmDiscard()) return
+        const before = latestProject.current,
+            request = {}
+        loading.current = request
         try {
-            const document = await fetchProject(id)
-            if (!document) return setStatusMessage(t('app.projectNotFound', {number: id}))
-            openProject(normalizeProject(document), id, summary?.mine ?? true)
+            const stored = await fetchStored(id),
+                left = stored && (await leftDrafts(user.id)).find((work) => work.id === id)
+            // another project was opened, or asked for, in the meantime
+            if (loading.current !== request) return
+            if (!stored) return setStatusMessage(t('app.projectNotFound', {number: id}))
+            if (!mayReplace(before)) return
             setStatusMessage(t('app.projectLoaded', {number: id}))
+            openStored(stored, id, summary?.mine ?? true, left)
         } catch {
             setStatusMessage(t('app.loadFailed'))
         }
     }
     // working together: who else has the open project, and their saves. Nothing unsaved here: their version is loaded right away (you
     // follow their work); with unsaved changes it is offered (newerVersion), as loading it would throw those changes away
-    const loadNewerVersion = async (answer) => {
-        const id = projectId
+    // asked: the user chose to load it and agreed to lose his changes
+    const loadNewerVersion = async (answer, asked = false) => {
+        const id = projectId,
+            opened = localId.current,
+            before = latestProject.current
         try {
-            const document = await fetchProject(id)
-            if (!document || id !== projectId) return
-            followProject(normalizeProject(document))
+            const stored = await fetchStored(id)
+            if (!stored || !isOpen(opened)) return
+            // drawn while it was loading: that stays, and the newer version is offered
+            if (asked ? !mayReplace(before) : hasUnsavedChanges()) return setNewerVersion(answer)
+            acceptVersion(id, stored.etag)
+            followProject(normalizeProject(stored.document))
             setStatusMessage(answer?.savedBy ? t('presence.followed', {name: answer.savedBy}) : t('presence.followedAnonymous'))
         } catch {
             setStatusMessage(t('app.loadFailed'))
@@ -530,12 +688,15 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         isDirty: hasUnsavedChanges,
         onNewerVersion: (answer) => (hasUnsavedChanges() ? setNewerVersion(answer) : loadNewerVersion(answer)),
     })
-    useEffect(() => setNewerVersion(null), [projectId])
     const removeProject = async (summary) => {
         if (!window.confirm(t('app.confirmTrash', {name: summary.name || t('projects.defaultName', {number: summary.id})}))) return
         const deleted = await deleteProject(summary.id)
         // the open project was deleted: saving it again makes a new project
-        if (deleted && summary.id === projectId) setProjectId(null)
+        if (deleted && summary.id === current.current.projectId) {
+            localId.current = newLocalId()
+            openAs(null)
+            draft.refresh()
+        }
         setStatusMessage(deleted ? t('app.projectTrashed', {number: summary.id}) : t('app.deleteFailed'))
         setProjectListKey((key) => key + 1)
     }
@@ -756,6 +917,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 listKey="een"
                 pageIndex={shownOneWirePage}
                 setPageIndex={setOneWirePage}
+                onStatus={setStatusMessage}
                 verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
                 extra={duoButton('een')}
             />
@@ -779,6 +941,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 listKey="sit"
                 pageIndex={shownSituationPage}
                 setPageIndex={setSituationPage}
+                onStatus={setStatusMessage}
                 extra={duoButton('plan')}
             />
             <SituationSchema
@@ -796,7 +959,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     )
     const wiringView = (keyboard = true) => (
         <>
-            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} extra={duoButton('plan')} />
+            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} onStatus={setStatusMessage} extra={duoButton('plan')} />
             <SituationSchema
                 key={'wire:' + project.wire[shownWiringPage].id}
                 listKey="wire"
@@ -895,8 +1058,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 )}
                 {newerVersion && (
                     <span id="newer-version" className="presence editing">
-                        {newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}{' '}
-                        <button id="newer-version-load" title={t('presence.loadTitle')} onClick={() => confirmDiscard() && loadNewerVersion(newerVersion)}>
+                        {newerVersion.savedByMe ? t('presence.newerMine') : newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}{' '}
+                        <button id="newer-version-load" title={t('presence.loadTitle')} onClick={() => confirmDiscard() && loadNewerVersion(newerVersion, true)}>
                             {t('presence.load')}
                         </button>
                     </span>

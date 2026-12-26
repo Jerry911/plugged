@@ -262,12 +262,15 @@ export default function SituationSchema({
         [search, setSearch] = useState(''),
         [showHidden, setShowHidden] = useState(false),
         svgRef = useRef(),
+        // the project as it is now, for what takes a while (reading a plan)
+        latestProject = useRef(project),
         dimensionInput = useRef(),
         justBoxSelected = useRef(false),
         // last cursor position while drawing: survives the mouse leaving the sheet, gives the direction of a typed length
         aim = useRef(null),
         leftPanel = useRef(null),
         rightPanel = useRef(null)
+    latestProject.current = project
     // the scale of this page: its own, or that of the project (Kaderinfo)
     const scale = pageScaleOf(project, page),
         // the lengths show on a plan unless switched off; on the bedradingsschema (mostly schemas of boards) only when switched on
@@ -545,10 +548,12 @@ export default function SituationSchema({
                 },
             })
             if (!image) return
-            const others = projectImageBytes(project, page.id)
+            const others = projectImageBytes(latestProject.current, page.id)
             if (others + imageBytes(image.src) > MAX_PROJECT_IMAGE_BYTES)
                 return onStatus(t('underlay.projectTooLarge', {max: MAX_PROJECT_IMAGE_BYTES / 1024 / 1024}))
-            updatePage({underlay: {...fittedUnderlay(image.src, image.width, image.height, file.name), ...(page.underlay ? {opacity: page.underlay.opacity} : {})}})
+            // on the project as it is now: the user may have gone on drawing while the plan was read
+            const underlay = {...fittedUnderlay(image.src, image.width, image.height, file.name), ...(page.underlay ? {opacity: page.underlay.opacity} : {})}
+            setProject((current) => ({...current, [listKey]: current[listKey].map((existing) => (existing.id === page.id ? {...existing, underlay} : existing))}))
             onStatus(t('underlay.added'))
         } catch (error) {
             onStatus(error instanceof UnderlayError ? error.message : t('underlay.unreadable'))

@@ -9,6 +9,10 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+### Fixed
+
+- PDF of the schema (also through the QR code): *Δ30mA*, *Ω* and the arrows of *vervolg op blad 2 →* came out as other characters, and letters such as *ğ* or *ł* in a name too. The PDF now has a font of its own (Arimo), in the title block as well, and centred texts stand where they stand on the screen.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

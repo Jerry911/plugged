@@ -20,6 +20,10 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: *Kring* above the components gives every symbol you place the next number of that circuit. A socket or an appliance of a circuit of the eendraadschema is added to it at once; a switch and its lamps can keep one number and wait for *Eendraadschema maken*. After the last element of a circuit the drawing offers a new point of it, or one more of the same lamp (counted in *Aantal*).
 - Situatieschema: a long list *Nergens geplaatst* shows the circuits as headings and has a search field (circuit, name, or sheet of the eendraadschema); what it finds can be placed or hidden in one go.
 
+### Changed
+
+- Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
+
 ### Fixed
 
 - Development: `DEV_PORT` and `BACKEND_PORT` (environment or `frontend/.env.local`) work again for `npm run dev`, as the README says.
@@ -27,6 +31,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - PDF of the schema (also through the QR code): *Δ30mA*, *Ω* and the arrows of *vervolg op blad 2 →* came out as other characters, and letters such as *ğ* or *ł* in a name too. The PDF now has a font of its own (Arimo), in the title block as well, and centred texts stand where they stand on the screen.
 - Controleer: a relay or contactor, impulse switch, dimmer or other module in the board, and a transformer, time switch or domotics unit with something behind it, no longer count as an appliance. A switchable socket counted twice towards the 8 sockets per circuit, and an oven behind a relay was said to need a circuit of its own.
 - Situatieschema: the symbols used last stand next to each other as small tiles above the components again, instead of each on a line without a name.
+- Side by side on a normal screen (up to 1800 px wide) the plan you edit keeps a usable size: it was some 170 px wide between its panels. The panels now open one at a time, with two buttons above the plan.
 
 ## [1.2.0] - 2026-12-11
 

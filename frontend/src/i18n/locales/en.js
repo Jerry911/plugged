@@ -520,6 +520,7 @@ export default {
         unplacedOpenCount: 'Open "Not placed anywhere" ({count})',
         collapse: 'Collapse',
         unplacedTitle: 'Not placed anywhere ({count}):',
+        unplacedShort: 'Not placed anywhere ({count})',
         clickToPlace: 'Click to place it on the sheet',
         hideTitle: 'Not needed on the site plan (hide)',
         hide: 'Hide {name}',

@@ -482,12 +482,13 @@ test.describe('starter templates', () => {
 })
 
 test.describe('the tool rail', () => {
-    test('is on the drawing; pointing at a tool shows its name and key; a letter chooses the tool', async ({page, app, backend}) => {
+    test('stands beside the drawing; pointing at a tool shows its name and key; a letter chooses the tool', async ({page, app, backend}) => {
         await goto(page, app, backend, project())
         const rail = await page.locator('#sit-tools').boundingBox(),
             sheet = await page.locator('#sit-sheet').boundingBox()
-        expect(rail.x).toBeGreaterThan(sheet.x)
-        expect(rail.y).toBeGreaterThan(sheet.y)
+        // it hides nothing of the plan
+        expect(rail.x + rail.width).toBeLessThanOrEqual(sheet.x)
+        expect(rail.y).toBeLessThan(sheet.y + 20)
         const tip = page.locator('#sit-tool-room .railtip')
         await expect(tip).toBeHidden()
         await page.locator('#sit-tool-room').hover()
@@ -510,6 +511,8 @@ test.describe('the tool rail', () => {
         await expect(page.locator('#sit-tool-wall')).toHaveCount(0)
         const folded = await page.locator('#sit-tools').boundingBox()
         expect(folded.height).toBeLessThan(60)
+        // the drawing has the room of the rail
+        expect((await page.locator('#sit-sheet').boundingBox()).x).toBeLessThan(folded.x)
         await page.keyboard.press('k')
         await page.reload()
         await app.tab('sit')

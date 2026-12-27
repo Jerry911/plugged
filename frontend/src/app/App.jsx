@@ -69,6 +69,8 @@ const ONE_WIRE_TAB = 0,
 // the eendraadschema) starts half and half every time.
 const DUO_KEY = 'plugged.duo',
     DUO_LIMITS = [20, 80],
+    // up to this width (px) of the window a plan opens its panels one at a time (SituationSchema: compact)
+    DUO_WITH_PANELS = 1800,
     DUO_HALF = 50
 const clampSplit = (value) => Math.min(DUO_LIMITS[1], Math.max(DUO_LIMITS[0], Math.round(value * 10) / 10))
 const readSetting = (key, fallback) => {
@@ -167,7 +169,9 @@ function LibraryGate({user, desktop, onLogout, onAccountDeleted}) {
 
 function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const {t, language} = useTranslation()
-    const narrowScreen = useNarrowScreen()
+    const narrowScreen = useNarrowScreen(),
+        // side by side on a screen up to this width, half of it has no room for the panels of a plan on both sides
+        smallForTwo = useNarrowScreen(DUO_WITH_PANELS)
     const [initialProject] = useState(newProject)
     // the parts that are not on the first screen, in the background once the editor is shown (lazyComponent), and the other languages (a
     // switch of language is then immediate)
@@ -791,6 +795,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
+                compact={duoShown && smallForTwo}
             />
         </>
     )
@@ -807,6 +812,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setWiringPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
+                compact={duoShown && smallForTwo}
             />
         </>
     )

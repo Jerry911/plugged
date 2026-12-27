@@ -200,6 +200,8 @@ export const clearClipboard = () => {
 }
 
 // keyboard: false while the eendraadschema next to it (App: side by side) has the keyboard; its keys then do nothing here
+// compact: no room for the panels on both sides (side by side on a normal screen): the drawing takes the width, one panel at a time is opened
+// with a button above it
 export default function SituationSchema({
     project,
     setProject,
@@ -210,6 +212,7 @@ export default function SituationSchema({
     onStatus = () => {},
     listKey = 'sit',
     keyboard = true,
+    compact = false,
 }) {
     const {t} = useTranslation()
     const wiring = listKey === 'wire',
@@ -268,6 +271,8 @@ export default function SituationSchema({
         [templateOpen, setTemplateOpen] = useState(false),
         [, forceRender] = useState(0),
         [panelOpen, setPanelOpen] = useState(true),
+        // compact: the panel that is open, 'left' (components and Eigenschappen), 'right' (nergens geplaatst) or null
+        [compactPanel, setCompactPanel] = useState(null),
         [search, setSearch] = useState(''),
         [showHidden, setShowHidden] = useState(false),
         svgRef = useRef(),
@@ -1630,8 +1635,10 @@ export default function SituationSchema({
     // the length input of a selected wall starts over when the wall changes
     // the panels reach to the bottom of the window (their lists scroll inside); the sheet takes all the width between them, so collapsing the
     // right panel makes it bigger
-    useFillHeight(leftPanel)
-    useFillHeight(rightPanel)
+    const leftShown = !compact || compactPanel === 'left',
+        rightShown = !wiring && (!compact || compactPanel === 'right')
+    useFillHeight(leftPanel, 10, leftShown)
+    useFillHeight(rightPanel, 10, rightShown)
     const wallInputKey = (wall) => `${wall.id}:${wall.x1},${wall.y1},${wall.x2},${wall.y2}:${wall.b || 0}`
     // a starter template (TemplateDialog): its first floor on this sheet when it is empty, the other floors (or all of them, when this
     // sheet has a drawing) on new sheets right after it; a template that needs a larger scale sets the scale of the project
@@ -1709,9 +1716,20 @@ export default function SituationSchema({
         }
     }
     const wireLength = selectedWire ? lengthOf(wirePoints(selectedWire, resolve)) : 0
+    const panelButton = (side, label, id) => (
+        <button id={P + id} type="button" className={compactPanel === side ? 'on' : ''} aria-expanded={compactPanel === side} onClick={() => setCompactPanel(compactPanel === side ? null : side)}>
+            {label}
+        </button>
+    )
     return (
-        <div className="row">
-            <div className="side ui sticky-side fill" ref={leftPanel}>
+        <div className={'row' + (compact ? ' compact' : '')}>
+            {compact && (
+                <div id={P + '-panels'} className="tb ui panelbuttons">
+                    {panelButton('left', selection.length ? t('situation.properties') : t('tabs.components'), '-panel-left')}
+                    {!wiring && panelButton('right', neutral ? t('situation.elementsTitle') : t('situation.unplacedShort', {count: unplaced.length}), '-panel-right')}
+                </div>
+            )}
+            <div className="side ui sticky-side fill" ref={leftPanel} hidden={!leftShown}>
                 {wiring && (tool === 'wire' || tool === 'box') && !selection.length && (
                     <PropertiesBox
                         id="wire-pen"
@@ -2250,7 +2268,7 @@ export default function SituationSchema({
                     </div>
                 )}
                 {templateOpen && <TemplateDialog project={project} pageIndex={pageIndex} onChoose={insertTemplate} onClose={() => setTemplateOpen(false)} />}
-                <div style={{position: 'relative'}}>
+                <div className="drawingbox">
                     <ZoomPane zoom={zoom} rightPan onZoom={setZoom}>
                         <div style={{width: `${zoom * 100}%`}}>
                             <SituationSheet project={project} page={page} {...pageNumbering(project, page)} editor={editor} onFooter={onFooter} />
@@ -2400,7 +2418,7 @@ export default function SituationSchema({
                     </div>
                 </div>
             </div>
-            {!wiring && (
+            {rightShown && (
                 <UnplacedPanel
                     ref={rightPanel}
                     project={project}
@@ -2413,7 +2431,7 @@ export default function SituationSchema({
                     placingId={placing?.again ? null : placing?.id}
                     hidden={hidden}
                     marks={marks}
-                    open={panelOpen}
+                    open={compact || panelOpen}
                     onToggleOpen={() => setPanelOpen((open) => !open)}
                     showHidden={showHidden}
                     onToggleShowHidden={() => setShowHidden((shown) => !shown)}

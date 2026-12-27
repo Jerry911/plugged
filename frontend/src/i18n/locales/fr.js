@@ -521,6 +521,7 @@ export default {
         unplacedOpenCount: 'Ouvrir « Placé nulle part » ({count})',
         collapse: 'Replier',
         unplacedTitle: 'Placé nulle part ({count}) :',
+        unplacedShort: 'Placé nulle part ({count})',
         clickToPlace: 'Cliquez pour placer sur la feuille',
         hideTitle: 'Inutile sur le plan de position (masquer)',
         hide: 'Masquer {name}',

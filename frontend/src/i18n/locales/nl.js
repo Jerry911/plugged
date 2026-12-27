@@ -522,6 +522,7 @@ export default {
         unplacedOpenCount: 'Nergens geplaatst openen ({count})',
         collapse: 'Inklappen',
         unplacedTitle: 'Nergens geplaatst ({count}):',
+        unplacedShort: 'Nergens geplaatst ({count})',
         clickToPlace: 'Klik om op het blad te plaatsen',
         hideTitle: 'Niet nodig op het situatieschema (verbergen)',
         hide: 'Verberg {name}',

@@ -8,7 +8,7 @@ import {allTypes, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator} from '../../symbols/symbolShapes.js'
 import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
-import {circuitMarks, hiddenNodes, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
+import {circuitMarks, hiddenNodes, nodeName, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
 import {newId} from '../../model/tree.js'
 import {connect, linksOf, linksWithout, markGroup, sameMarkLinks} from '../../model/symbolLinks.js'
 import {pageNumbering} from '../../model/boardLayout.js'
@@ -60,7 +60,9 @@ import {
 import {CopyPlanDialog, copyPlan, LineStyleFields} from '../wiring/WiringPanels.jsx'
 import Icon from '../../components/Icon.jsx'
 import GenerateOneWireDialog, {counted, planSummary} from './GenerateOneWireDialog.jsx'
-import {generateOneWire, planOneWire} from '../../model/generateOneWire.js'
+import {CONTROL_TYPES, LIGHT_TYPES, generateOneWire, isCircuitElement, planOneWire} from '../../model/generateOneWire.js'
+import {addPoint, canRepeat, countedOnPlans, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {CircuitField, PlacingBar} from './PlaceByCircuit.jsx'
 import {hasDrawing as hasTurnableDrawing, rotatedDrawing} from '../../model/rotateDrawing.js'
 import {
     boardsById,
@@ -235,6 +237,13 @@ export default function SituationSchema({
         [railPen, setRailPen] = useState({cond: 'LN', side: 'bottom'}),
         [generateOpen, setGenerateOpen] = useState(false),
         [componentType, setComponentType] = useState(null),
+        // the circuit the symbols of the palette get their next number from (PlaceByCircuit.jsx), with the number given last; null = none
+        [circuit, setCircuit] = useState(null),
+        // an element of the list 'nergens geplaatst' that the next click puts on the plan: {id, again: one more symbol of the same point}
+        [placing, setPlacing] = useState(null),
+        // the element placed last from the list: the bar offers what usually comes after it
+        [placedLast, setPlacedLast] = useState(null),
+        [unplacedSearch, setUnplacedSearch] = useState(''),
         // the symbols chosen last on this tab, newest first, kept in this browser
         [recentSymbols, setRecentSymbols] = useState(() => readRecent(wiring)),
         // the first point of the wall or room being drawn
@@ -280,6 +289,14 @@ export default function SituationSchema({
         unplaced = unplacedNodes(project),
         hidden = hiddenNodes(project),
         marks = circuitMarks(project),
+        places = nodePlaces(project),
+        // the unplaced elements that match what was typed above the list (name, type, number, circuit or page)
+        shownUnplaced = unplacedSearch.trim()
+            ? unplaced.filter((node) => {
+                  const place = places.get(node.id)
+                  return matchesUnplaced([nodeName(project, node), symbolName(typeOf(project, node.type)), marks.get(node.id), place?.circuit?.letter, place?.circuit?.name, place?.page], unplacedSearch)
+              })
+            : unplaced,
         paletteTypes = wiringOrder(
             allTypes(project).filter((symbolType) => (wiring ? inWiring(symbolType) : symbolType.place) && matchesSearch(symbolType, search)),
             wiring,
@@ -985,6 +1002,7 @@ export default function SituationSchema({
         if (underlayMode?.kind === 'move') return
         const point = snappedPointOf(event)
         if (point.y > 180) return
+        if (placing) return placeArmed(point)
         if (tool === 'select') setSelection([])
         else if (tool === 'wire') onWireClick(sheetPointOf(event))
         else if (tool === 'measure')
@@ -1017,6 +1035,7 @@ export default function SituationSchema({
         } else if (tool === 'door' || tool === 'window') {
             updatePage({items: [...items, snapOpeningToWall({id: newId(), kind: tool, r: 0, w: 10}, point)]})
         } else if (tool === 'sym' && isDinKey(componentType)) placeOnBoard(dinKeyType(componentType), sheetPointOf(event), point)
+        else if (tool === 'sym' && componentType && nextMark) placeNumbered(point)
         else if (tool === 'sym' && componentType)
             updatePage({
                 items: [
@@ -1134,6 +1153,8 @@ export default function SituationSchema({
         setSelection(selectionBox.add ? [...selection, ...hits.filter((hit) => !selectedIds.has(hit.id))] : hits)
     }
     const cancelDrawing = () => {
+        setPlacing(null)
+        setPlacedLast(null)
         setRailStart(null)
         setHoverPoint(null)
         setPending(null)
@@ -1349,12 +1370,13 @@ export default function SituationSchema({
         const others = (project.hidden || []).filter((id) => id !== nodeId)
         setProject({...project, hidden: hide ? [...others, nodeId] : others})
     }
-    // all unplaced elements in rows along the bottom of the sheet
+    const hideShown = () => setProject({...project, hidden: [...(project.hidden || []), ...shownUnplaced.map((node) => node.id)]})
+    // all unplaced elements (that match the search) in rows along the bottom of the sheet
     const placeAllUnplaced = () =>
         updatePage({
             items: [
                 ...items,
-                ...unplaced.map((node, index) => ({
+                ...shownUnplaced.map((node, index) => ({
                     id: newId(),
                     kind: 'sym',
                     node: node.id,
@@ -1384,6 +1406,58 @@ export default function SituationSchema({
         setTool('select')
         cancelDrawing()
     }
+    // a click in the list: the next click on the drawing puts that element there; a second click on the same element puts it in the middle
+    const armNode = (nodeId) => {
+        if (placing?.id === nodeId && !placing.again) return placeNode(nodeId)
+        cancelDrawing()
+        setSelection([])
+        setComponentType(null)
+        setPlacing({id: nodeId})
+        setTool('sym')
+        // on a phone the list stands under the drawing: bring the drawing back on the screen to click on
+        const sheet = svgRef.current?.getBoundingClientRect()
+        if (sheet && Math.min(sheet.bottom, innerHeight) - Math.max(sheet.top, 0) < sheet.height / 2) svgRef.current.scrollIntoView?.({block: 'center'})
+    }
+    // the unplaced element after `nodeId` in the same circuit (the first one of the circuit after the last)
+    const nextInCircuit = (nodeId) => {
+        const circuitId = places.get(nodeId)?.circuit?.id
+        if (!circuitId) return undefined
+        const same = unplaced.filter((node) => node.id === nodeId || places.get(node.id)?.circuit?.id === circuitId),
+            index = same.findIndex((node) => node.id === nodeId)
+        return [...same.slice(index + 1), ...same.slice(0, Math.max(0, index))][0]
+    }
+    const withItem = (current, item) => ({...current, sit: current.sit.map((sitPage, index) => (index === pageIndex ? {...sitPage, items: [...sitPage.items, item]} : sitPage))})
+    const placeArmed = (point) => {
+        const item = {id: newId(), kind: 'sym', node: placing.id, x: point.x, y: point.y, r: 0, s: DEFAULT_ITEM_SIZE.sym},
+            grown = withItem(project, item)
+        if (placing.again) return setProject(countedOnPlans(grown, placing.id))
+        setProject(grown)
+        const next = nextInCircuit(placing.id)
+        setPlacedLast(placing.id)
+        if (next) return setPlacing({id: next.id})
+        setPlacing(null)
+        setTool('select')
+        setSelection([{k: 'item', id: item.id}])
+    }
+    // a symbol of the palette with the next number of the circuit: a point of its own goes into the eendraadschema at once; a lamp, a switch or
+    // a circuit that is not there yet waits on the plan with its text, for Eendraadschema maken
+    const placeNumbered = (point) => {
+        const item = {id: newId(), kind: 'sym', x: point.x, y: point.y, r: 0, s: DEFAULT_ITEM_SIZE.sym}
+        if (nextMark.direct) {
+            const {project: grown, id} = addPoint(project, circuit.id, componentType)
+            setProject(withItem(grown, {...item, node: id}))
+        } else updatePage({items: [...items, {...item, type: componentType, mark: nextMark.text}]})
+        setCircuit({...circuit, last: nextMark.number})
+    }
+    // another point of the circuit of an element: the same symbol, with the next number of that circuit
+    const continueCircuit = (node) => {
+        cancelDrawing()
+        setSelection([])
+        const {id, letter} = places.get(node.id).circuit
+        setCircuit({id, letter})
+        setComponentType(node.type)
+        setTool('sym')
+    }
     const chooseTool = (name) => {
         setTool(name)
         cancelDrawing()
@@ -1391,6 +1465,40 @@ export default function SituationSchema({
     // the size slider: the font size of a text, the size of a symbol, the width of a door or window
     const sizeKey = selectedItem && (selectedItem.kind === 'sym' || selectedItem.kind === 'text' ? 's' : 'w'),
         [sizeMin, sizeMax] = selectedItem?.kind === 'text' ? [2, 12] : selectedItem?.kind === 'sym' ? (wiring ? WIRING_SYMBOL_SIZES : [4, 20]) : [6, 20]
+    // the text the next symbol of the palette gets, when a circuit is chosen: {text, number, direct: also into the eendraadschema}
+    const chosenType = !wiring && componentType && !isDinKey(componentType) ? typeOf(project, componentType) : null,
+        chosenIsLighting = !!chosenType && (LIGHT_TYPES.has(componentType) || CONTROL_TYPES.has(componentType)),
+        nextMark = (() => {
+            if (!circuit || !chosenType || !isCircuitElement(chosenType)) return null
+            const exists = circuit.id && places.has(circuit.id),
+                number = circuit.keep && chosenIsLighting && circuit.last ? circuit.last : nextPointNumber(project, circuit.letter)
+            return {text: circuit.letter + number, number, direct: !!exists && isPointOfItsOwn(chosenType)}
+        })()
+    const placingBar = (() => {
+        if (wiring) return null
+        const stop = () => chooseTool('select'),
+            named = (node) => [marks.get(node.id), nodeName(project, node)].filter(Boolean).join(' '),
+            last = placedLast && nodes.find((node) => node.id === placedLast),
+            again = last && canRepeat(last.type) && {id: 'sit-placing-again', label: t('placing.again', {name: marks.get(last.id) || nodeName(project, last)}), onClick: () => (setPlacing({id: last.id, again: true}), setSelection([]), setTool('sym'))}
+        if (placing) {
+            const node = nodes.find((candidate) => candidate.id === placing.id)
+            if (!node) return null
+            if (placing.again) return {text: t('placing.clickAgain', {name: named(node)}), note: t('placing.againNote', {count: Number(node.p?.aantal) || 1}), onStop: stop}
+            const next = nextInCircuit(node.id)
+            return {
+                text: t('placing.click', {name: named(node)}),
+                note: places.get(node.id)?.circuit?.name,
+                actions: [again, next && {id: 'sit-placing-skip', label: t('placing.skip'), onClick: () => setPlacing({id: next.id})}].filter(Boolean),
+                onStop: stop,
+            }
+        }
+        if (tool === 'sym' && nextMark) return {text: t('placing.click', {name: nextMark.text + ' ' + symbolName(chosenType)}), note: t(nextMark.direct ? 'placing.direct' : 'placing.later'), onStop: stop}
+        // the last one of its circuit was just placed
+        if (!last || tool !== 'select' || selection.length !== 1 || !items.some((item) => item.id === selection[0].id && item.node === last.id)) return null
+        const own = places.get(last.id)?.circuit,
+            more = own && isPointOfItsOwn(typeOf(project, last.type)) && {id: 'sit-placing-more', label: t('placing.more', {mark: own.letter + nextPointNumber(project, own.letter)}), onClick: () => continueCircuit(last)}
+        return again || more ? {text: t('placing.placed', {name: marks.get(last.id) || nodeName(project, last)}), actions: [again, more].filter(Boolean), onStop: stop} : null
+    })()
     const selectionBounds = unionBox([
         ...walls.filter((wall) => selectedIds.has(wall.id)).map(wallBox),
         ...shownItems(page)
@@ -2107,6 +2215,9 @@ export default function SituationSchema({
                             />
                         ) : null
                     }
+                    circuitField={
+                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? circuit.letter + nextPointNumber(project, circuit.letter) : '')} lighting={chosenIsLighting} />
+                    }
                     symbolScale={wiring ? null : symbolScaleOf(page)}
                     onSymbolScale={(value) => updatePage({symScale: value})}
                 />
@@ -2159,6 +2270,7 @@ export default function SituationSchema({
                                     : t('dinBoard.hints.din', {name: dinName(t, dinType)})}
                         </div>
                     )}
+                    {placingBar && <PlacingBar {...placingBar} />}
                     {underlayMode && (
                         <div id={P + '-underlay-hint'} className="ui modehint" role="status">
                             {underlayMode.kind === 'scale' ? t('underlay.scaleHint', {point: (underlayMode.points || []).length + 1}) : t('underlay.moveHint')}
@@ -2293,13 +2405,19 @@ export default function SituationSchema({
                     ref={rightPanel}
                     project={project}
                     unplaced={unplaced}
+                    shown={shownUnplaced}
+                    places={places}
+                    search={unplacedSearch}
+                    onSearch={setUnplacedSearch}
+                    onHideShown={hideShown}
+                    placingId={placing?.again ? null : placing?.id}
                     hidden={hidden}
                     marks={marks}
                     open={panelOpen}
                     onToggleOpen={() => setPanelOpen((open) => !open)}
                     showHidden={showHidden}
                     onToggleShowHidden={() => setShowHidden((shown) => !shown)}
-                    onPlace={placeNode}
+                    onPlace={armNode}
                     onPlaceAll={placeAllUnplaced}
                     onSetHidden={setHidden}
                     neutral={neutral}

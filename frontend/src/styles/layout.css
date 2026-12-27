@@ -467,6 +467,11 @@
         max-height: 30vh
     }
 
+    /* the circuit above the components takes a line: the list gives it, so the drawing starts where it did */
+    .side.fill #sit-palette .pallist:not(.fill-col) {
+        max-height: 26vh
+    }
+
     /* the list of what is not placed yet comes under the drawing; collapsed it is just its toggle */
     .rightpanel {
         order: 2

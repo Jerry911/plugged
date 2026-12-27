@@ -59,6 +59,8 @@ for (const [name, width, height] of [
             // portrait: the Eigenschappen lie along the bottom, and the page scrolls far enough that the list of what is not placed comes above them
             const unplaced = page.locator('#sit-unplaced .compbtn')
             const count = await unplaced.count()
+            // (a second tap puts it in the middle of the sheet)
+            await unplaced.first().tap()
             await unplaced.first().tap()
             await expect(unplaced).toHaveCount(count - 1)
             // a swipe that starts on the tool rail does not go back in the history nor scroll the page

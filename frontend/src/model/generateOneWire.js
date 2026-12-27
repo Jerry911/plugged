@@ -69,7 +69,7 @@ export const parseMark = (text) => {
 }
 
 /** Is a symbol of this type a part of an electrical circuit (not furniture, not a part of the board, not a symbol of a control diagram)? */
-const isCircuitElement = (symbolType) => (symbolType.parents || []).length > 0 && symbolType.cat !== 'Verdeling'
+export const isCircuitElement = (symbolType) => (symbolType.parents || []).length > 0 && symbolType.cat !== 'Verdeling'
 
 const isLighting = (type) => LIGHT_TYPES.has(type) || CONTROL_TYPES.has(type)
 

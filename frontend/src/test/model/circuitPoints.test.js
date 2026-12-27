@@ -1,0 +1,64 @@
+// Copyright 2026 Pleysier Jeroen
+// SPDX-License-Identifier: AGPL-3.0-only
+import {addPoint, circuitsWithLetter, countedOnPlans, freeCircuitLetter, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {circuitMarks} from '../../model/project.js'
+import {findNode} from '../../model/tree.js'
+import {typeOf} from '../../symbols/symbolLibrary.js'
+import {baseProject, node} from '../utils.jsx'
+
+const project = () => ({
+    ...baseProject(),
+    een: [
+        {id: 'e1', name: 'Kast 1', tree: [node('b1', 'bord', [node('kA', 'kring', [node('a1', 'stopcontact_pekid'), node('a2', 'stopcontact_pekid')], {label: 'A', p: {tekst: 'Living'}})])]},
+        {id: 'e2', name: 'Kast 2', tree: [node('b2', 'bord', [node('kC', 'kring', [node('r1', 'relais', [node('l1', 'lichtpunt')])], {label: 'C'}), node('kx', 'kring', [], {label: ''})])]},
+    ],
+    sit: [{id: 's1', name: 'Plan', walls: [], items: [{id: 'i1', kind: 'sym', type: 'lichtpunt', mark: 'B4', x: 10, y: 10}]}],
+})
+
+test('the circuits with a letter of every page, and the first letter that is used nowhere', () => {
+    expect(circuitsWithLetter(project())).toEqual([
+        {id: 'kA', letter: 'A', name: 'Living', page: 'Kast 1', pageIndex: 0},
+        {id: 'kC', letter: 'C', name: '', page: 'Kast 2', pageIndex: 1},
+    ])
+    // A and C are circuits, B is a text on the plan
+    expect(freeCircuitLetter(project())).toBe('D')
+})
+test('the next number counts the eendraadschema and the texts on the plans', () => {
+    const p = project()
+    expect([nextPointNumber(p, 'A'), nextPointNumber(p, 'B'), nextPointNumber(p, 'c'), nextPointNumber(p, 'D')]).toEqual([3, 5, 2, 1])
+    p.sit[0].items.push({id: 'i2', kind: 'sym', type: 'stopcontact', mark: 'A7', x: 20, y: 10})
+    expect(nextPointNumber(p, 'A')).toBe(8)
+})
+test('a new point goes to the end of its circuit; a number that is not its place is written on it', () => {
+    const before = project(),
+        {project: after, id} = addPoint(before, 'kA', 'stopcontact_pekid')
+    expect(findNode(after.een[0].tree, 'kA').children.map((child) => child.id)).toEqual(['a1', 'a2', id])
+    expect(findNode(after.een[0].tree, id)).toEqual({id, type: 'stopcontact_pekid', label: '', info: '', children: []})
+    expect(circuitMarks(after).get(id)).toBe('A3')
+    expect(findNode(before.een[0].tree, 'kA').children).toHaveLength(2)
+    before.sit[0].items.push({id: 'i2', kind: 'sym', type: 'stopcontact', mark: 'A7', x: 20, y: 10})
+    const later = addPoint(before, 'kA', 'stopcontact_pekid')
+    expect(circuitMarks(later.project).get(later.id)).toBe('A8')
+})
+test('a socket is a point of its own; a lamp, a switch or a table is not', () => {
+    const own = (key) => isPointOfItsOwn(typeOf(project(), key))
+    expect(['stopcontact_pekid', 'wasmachine', 'lichtpunt', 'schakelaar', 'lavabo'].map(own)).toEqual([true, true, false, false, false])
+})
+test('the count of an element grows with its symbols on the plans and is never lowered', () => {
+    const p = project(),
+        item = (id) => ({id, kind: 'sym', node: 'l1', x: 5, y: 5})
+    p.sit[0].items.push(item('x1'))
+    expect(findNode(countedOnPlans(p, 'l1').een[1].tree, 'l1').p?.aantal).toBeUndefined()
+    p.sit[0].items.push(item('x2'), item('x3'))
+    expect(findNode(countedOnPlans(p, 'l1').een[1].tree, 'l1').p.aantal).toBe(3)
+    findNode(p.een[1].tree, 'l1').p = {aantal: '6'}
+    expect(findNode(countedOnPlans(p, 'l1').een[1].tree, 'l1').p.aantal).toBe('6')
+})
+test('where an element is, and the search over it', () => {
+    const places = nodePlaces(project())
+    expect(places.get('l1')).toEqual({circuit: {id: 'kC', letter: 'C', name: ''}, page: 'Kast 2'})
+    expect(places.get('b1')).toEqual({circuit: null, page: 'Kast 1'})
+    expect(matchesUnplaced(['Stopcontact', 'A1', 'Living', undefined], 'a1 liv')).toBe(true)
+    expect(matchesUnplaced(['Stopcontact', 'A1'], 'b')).toBe(false)
+    expect(matchesUnplaced(['x'], '  ')).toBe(true)
+})

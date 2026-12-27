@@ -16,6 +16,8 @@ const sv = (c) => c.querySelector('svg.sheet'),
     tool = (name) => fireEvent.click(getById('sit-tool-' + name)),
     toolButton = (name) => getById('sit-tool-' + name)
 const sit = (spy) => spy.project.sit[0]
+// a second click on an element of the list puts it in the middle of the sheet (the first one waits for a click on the drawing)
+const placeInMiddle = (button) => (fireEvent.click(button), fireEvent.click(button))
 const wall = (id, x1, y1, x2, y2) => ({id, x1, y1, x2, y2})
 test('walls: chain, stop on same point, ignore footer area, right click', () => {
     const {container, spy} = mount(SituationSchema, P(), {pageIndex: 0})
@@ -70,7 +72,7 @@ test('symbols and warnings, auto place, text tool', () => {
     expect(sit(spy).items[0].node).toBeUndefined()
     expect(getById('sit-unplaced-title')).toHaveTextContent(t('situation.unplacedTitle', {count: 1}))
     // right list = the eendraadschema's own components: linked through `node`
-    fireEvent.click(container.querySelector('#unplaced-n1'))
+    placeInMiddle(container.querySelector('#unplaced-n1'))
     expect(sit(spy).items[1]).toMatchObject({kind: 'sym', node: 'n1'})
     getById('sit-all-placed')
     vi.spyOn(window, 'prompt').mockReturnValueOnce('Lokaal').mockReturnValueOnce(null)
@@ -934,7 +936,7 @@ test('markings: a point and everything under it share circuit letter + point num
     q.een[0].tree[0].children[0].p = {nr: '12'}
     expect(marksOf(q).get('p1')).toBe('A12')
 })
-test('unplaced list: buttons with the marking right-aligned, clicking places the symbol and removes it from the list', () => {
+test('unplaced list: buttons with the marking right-aligned, clicking twice places the symbol and removes it from the list', () => {
     const {container, spy} = mount(SituationSchema, circ(), {pageIndex: 0})
     const btn = () => rightPanel(container).querySelector('#unplaced-p7')
     expect(btn().tagName).toBe('BUTTON')
@@ -943,7 +945,7 @@ test('unplaced list: buttons with the marking right-aligned, clicking places the
     expect(btn().lastElementChild).toHaveClass('mark')
     expect(rightPanel(container).querySelector('#unplaced-l7 .mark').textContent).toBe('A7')
     expect(rightPanel(container).textContent).toContain('Nergens geplaatst (8)')
-    fireEvent.click(btn())
+    placeInMiddle(btn())
     expect(sit(spy).items).toHaveLength(1)
     expect(sit(spy).items[0]).toMatchObject({kind: 'sym', node: 'p7', r: 0})
     expect(rightPanel(container).querySelector('#unplaced-p7')).toBeNull()
@@ -953,8 +955,8 @@ test('unplaced list: buttons with the marking right-aligned, clicking places the
 })
 test('unplaced list: successive clicks do not stack symbols on one spot', () => {
     const {container, spy} = mount(SituationSchema, circ(), {pageIndex: 0})
-    fireEvent.click(container.querySelector('#unplaced-p1'))
-    fireEvent.click(container.querySelector('#unplaced-p2'))
+    placeInMiddle(container.querySelector('#unplaced-p1'))
+    placeInMiddle(container.querySelector('#unplaced-p2'))
     const [a, b] = sit(spy).items
     expect(a.x !== b.x || a.y !== b.y).toBe(true)
 })
@@ -992,7 +994,7 @@ test('a placed symbol shows only the symbol; the marking appears only for eendra
     fireEvent.click(container.querySelector('#comp-stopcontact'))
     clk(container, 50, 50)
     expect(texts()).toHaveLength(before) // no type name, no marking
-    fireEvent.click(container.querySelector('#unplaced-p7'))
+    placeInMiddle(container.querySelector('#unplaced-p7'))
     expect(texts()).toHaveLength(before + 1) // marking only, not the name 'Schakelaar'
     expect(texts()).toContain('A7')
     expect(texts()).not.toContain('Schakelaar')
@@ -1000,7 +1002,7 @@ test('a placed symbol shows only the symbol; the marking appears only for eendra
 test('the text next to a symbol can be edited, cleared and reset to the marking', () => {
     const {container, spy} = mount(SituationSchema, circ(), {pageIndex: 0})
     const texts = () => [...sv(container).querySelectorAll('text')].map((t) => t.textContent)
-    fireEvent.click(container.querySelector('#unplaced-p7')) // placed and selected
+    placeInMiddle(container.querySelector('#unplaced-p7')) // placed and selected
     const input = () => container.querySelector('#sym-text')
     expect(input().value).toBe('A7')
     fireEvent.change(input(), {target: {value: 'A7b'}})
@@ -1071,7 +1073,7 @@ test('a hidden component placed on the sheet anyway stays on the sheet', () => {
 const hs = (c) => [...sv(c).querySelectorAll('text')].filter((t) => t.textContent === 'h').length
 test('waterproof: a placed socket follows the component of the eendraadschema, and the checkbox changes that component (both ways)', () => {
     const {container, spy} = mount(SituationSchema, circ(), {pageIndex: 0})
-    fireEvent.click(container.querySelector('#unplaced-p1')) // placed and selected
+    placeInMiddle(container.querySelector('#unplaced-p1')) // placed and selected
     expect(hs(container)).toBe(0)
     const cb = () => container.querySelector('#sym-waterproof')
     expect(cb().checked).toBe(false)
@@ -1109,7 +1111,7 @@ test('waterproof: a general socket from the library has its own h; other symbols
     expect(sit(spy).items[0].h).toBe(true)
     expect(spy.project.een[0].tree[0].children[0].p?.h).toBeUndefined() // not linked to any component
     expect(hs(container)).toBe(1)
-    fireEvent.click(container.querySelector('#unplaced-p7')) // a switch
+    placeInMiddle(container.querySelector('#unplaced-p7')) // a switch
     expect(container.querySelector('#sym-waterproof')).toBeNull()
 })
 

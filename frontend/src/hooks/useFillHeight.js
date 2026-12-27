@@ -44,6 +44,17 @@ export function useNarrowScreen(width = NARROW_SCREEN) {
     return isNarrow
 }
 
+/** The width of the window (px), kept up to date. */
+export function useWindowWidth() {
+    const [width, setWidth] = useState(() => innerWidth)
+    useEffect(() => {
+        const update = () => setWidth(innerWidth)
+        addEventListener('resize', update)
+        return () => removeEventListener('resize', update)
+    }, [])
+    return width
+}
+
 /**
  * Gives the element behind `ref` the height from its top to the bottom of the window (minus `margin`), kept up to date. Set directly on the
  * element (no rendering of the component on every scroll). On a narrow screen the height is left to the style sheet. `shown` = whether the

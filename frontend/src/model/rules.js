@@ -162,9 +162,11 @@ const finalCircuits = (node, childrenOf) =>
             const deeper = finalCircuits(child, childrenOf)
             return deeper.length ? deeper : [child]
         }
-        if (child.type === 'diff' && child.children.length && !flatten(child.children).some((n) => n.type === 'kring')) return [child]
-        return finalCircuits(child, childrenOf)
+        const behind = finalCircuits(child, childrenOf)
+        return child.type === 'diff' && !behind.length && child.children.length ? [child] : behind
     })
+/** All elements under these, also on the pages their sub boards are drawn on. */
+const flattenAcross = (nodes, childrenOf) => nodes.flatMap((node) => [node, ...flattenAcross(childrenOf(node), childrenOf)])
 
 /**
  * Every rule of Controleer, grouped as on the Controleregels page (Account): {group, rules: [{id, level, article}]}. `level` is the usual
@@ -410,6 +412,7 @@ export function verify(project, {disabled} = {}) {
             if (node.type === 'bord' && !node.children.some((child) => ['kring', 'diff', 'zekering', 'bord'].includes(child.type)))
                 add('warn', 'bord.empty', message('boardEmpty', {name}), page, node)
             if (node.type === 'diff') checkDifferential(page, node, ancestors, name)
+            else if (isDifferentialProtection(node) && differentialSensitivity(node) != null && differentialSensitivity(node) <= LIMITS.maxDifferentialMilliamps) checkCircuitCount(page, node, name)
             if (differentialSensitivity(node) != null || node.type === 'diff' || isDifferentialProtection(node)) checkDifferentialDevice(page, node, name)
             if (node.type === 'aansluiting') checkBreakingCapacity(page, node, name)
             // sockets drawn without earth contact (AREI 5.3.5.2 b) and single sockets not drawn as child-safe (IPXX-D, 5.3.5.2 a); the
@@ -458,7 +461,7 @@ export function verify(project, {disabled} = {}) {
                 'main.diff',
                 message('mainDifferentialMissing', {name, max: LIMITS.mainDifferentialMilliamps, first: unprotected[0].label || unprotected[0].p?.tekst || elementName(unprotected[0])}) +
                     // perhaps this page is a board of another page that was not chosen yet
-                    (feedChoices(project, page).length ? ' ' + message('feedNotChosen') : ''),
+                    (feedChoices(project, node).length ? ' ' + message('feedNotChosen') : ''),
                 page,
                 node,
             )
@@ -515,17 +518,21 @@ export function verify(project, {disabled} = {}) {
         // a differential that feeds consumers itself (without a circuit under it) is a circuit for the 30 mA rule
         if (!node.children.some((child) => child.type === 'kring' || child.type === 'bord')) checkSensitiveNeed(page, node, ancestors, name)
         if (mA == null || mA > LIMITS.maxDifferentialMilliamps) return
-        const circuits = finalCircuits(node, childrenOf)
-        if (circuits.length > LIMITS.circuitsPerDifferential)
-            add('error', 'diff.circuits', message('differentialCircuits', {name, count: circuits.length, max: LIMITS.circuitsPerDifferential}), page, node)
+        checkCircuitCount(page, node, name)
         if (highEarth) {
-            const behind = [node, ...flatten(node.children).filter((child) => child.type === 'kring')].reduce((sum, circuit) => {
+            const behind = [node, ...flattenAcross(childrenOf(node), childrenOf).filter((child) => child.type === 'kring')].reduce((sum, circuit) => {
                     const {sockets, fixed} = pointsOf(circuit.children)
                     return sum + sockets + fixed
                 }, 0)
             if (behind > LIMITS.socketsPerDifferentialHighEarth)
                 add('error', 'diff.highEarth', message('differentialHighEarth', {name, count: behind, max: LIMITS.socketsPerDifferentialHighEarth, value: earth, limit: EARTH_LIMIT}), page, node)
         }
+    }
+    // at most 8 final circuits behind a differential of at most 30 mA (4.2.4.3 b): an element, or the protection of a circuit or the connection
+    const checkCircuitCount = (page, node, name) => {
+        const circuits = finalCircuits(node, childrenOf)
+        if (circuits.length > LIMITS.circuitsPerDifferential)
+            add('error', 'diff.circuits', message('differentialCircuits', {name, count: circuits.length, max: LIMITS.circuitsPerDifferential}), page, node)
     }
     // what the differentials above a circuit (and its own) give: is one of at most 30 mA, and the most sensitive one
     const protectionOf = (ancestors, node) => {
@@ -625,7 +632,7 @@ export function verify(project, {disabled} = {}) {
         checkCable(page, node, name, ancestors)
         if (circuitNameCount[(node.label || '').trim().toLowerCase()] > 1) add('warn', 'kring.duplicate', message('duplicateCircuitName', {name}), page, node)
     }
-    project.een.forEach((page) => walk(page, page.tree, null, elementsBefore(project, page)))
+    project.een.forEach((page) => page.tree.forEach((top) => walk(page, [top], null, elementsBefore(project, top))))
     // a few circuits without their specs: a message each; many: one message (a schema that was just started)
     if (withoutSpecs.length > SEPARATE_MESSAGES)
         add('warn', 'kring.specs', message('circuitsSpecsMissing', {count: withoutSpecs.length, names: listed(withoutSpecs.map(({name}) => name))}), withoutSpecs[0].page, withoutSpecs[0].node)
@@ -654,7 +661,7 @@ export function verify(project, {disabled} = {}) {
     if (earth == null) add('info', 'measure.earth', message('earthNotMeasured'))
     else if (earth >= EARTH_LIMIT_WITH_MEASURES) add('error', 'measure.earth', message('earthTooHigh', {value: earth, max: EARTH_LIMIT_WITH_MEASURES}))
     else if (earth > EARTH_LIMIT) {
-        const sensitive = project.een.reduce((count, page) => count + (feedOf(project, page) ? 0 : sensitiveDifferentialsAtOrigin(page.tree)), 0)
+        const sensitive = project.een.flatMap((page) => page.tree).reduce((count, top) => count + (feedOf(project, top) ? 0 : sensitiveDifferentialsAtOrigin([top])), 0)
         if (sensitive < 2) add('warn', 'measure.earth', message('earthHigh', {value: earth, limit: EARTH_LIMIT, max: EARTH_LIMIT_WITH_MEASURES, count: sensitive}))
     }
     const unplaced = unplacedNodes(project),

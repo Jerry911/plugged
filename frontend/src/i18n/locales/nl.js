@@ -266,6 +266,7 @@ export default {
         surgeProtection: 'Overspanningsbeveiliging',
         feed: 'Gevoed door',
         feedNone: 'het net (dit is het begin)',
+        feedGone: 'een koppeling die niet (meer) klopt',
         feedOption: '{board} (blad {page})',
         feedTitle: 'Is dit blad een kast die door een kast op een ander blad gevoed wordt? Kies dan het onderbord dat ze daar is. Controleer weet dan welk differentieel ervoor zit.',
         roomsFromPlan: 'Naam = ruimtes uit het situatieschema: {rooms}',
@@ -566,6 +567,9 @@ export default {
         noneFound: 'Niets gevonden',
         hideShown: 'Verberg deze {count}',
         placeShown: 'Plaats deze {count} op dit blad',
+        hideShownOne: 'Verberg dit ene element',
+        placeShownOne: 'Plaats dit ene element op dit blad',
+        next2: 'Volgende: {name}',
     },
     wiring: {
         pen: 'Lijnstijl',

@@ -41,6 +41,8 @@ export function CircuitField({project, value, onChange, next, lighting}) {
                     value={value ? (value.id ? 'c:' + value.id : 'l:' + value.letter) : ''}
                     onChange={(event) => {
                         const [kind, key] = [event.target.value.slice(0, 2), event.target.value.slice(2)]
+                        // the letters on the keyboard choose a tool again
+                        event.target.blur()
                         if (!kind) return onChange(null)
                         onChange(kind === 'c:' ? {id: key, letter: circuits.find((circuit) => circuit.id === key).letter} : {id: null, letter: key})
                     }}

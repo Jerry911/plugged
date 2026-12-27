@@ -4,7 +4,6 @@
 // eendraadschema and on the plan at once. Pure: every function returns a new project (or a value) and leaves the given one untouched.
 import {circuitLetter} from './boardLayout.js'
 import {CONTROL_TYPES, LIGHT_TYPES, parseMark} from './generateOneWire.js'
-import {circuitMarks} from './project.js'
 import {flatten, newId, updateNode} from './tree.js'
 
 const loosePlanMarks = (project) =>
@@ -17,8 +16,8 @@ const loosePlanMarks = (project) =>
 export const circuitsWithLetter = (project) =>
     project.een.flatMap((page, pageIndex) =>
         flatten(page.tree)
-            .filter((node) => node.type === 'kring' && node.label)
-            .map((node) => ({id: node.id, letter: node.label, name: node.p?.tekst || '', page: page.name, pageIndex})),
+            .filter((node) => node.type === 'kring' && node.label?.trim())
+            .map((node) => ({id: node.id, letter: node.label.trim(), name: node.p?.tekst || '', page: page.name, pageIndex})),
     )
 
 /** The first circuit letter that is used nowhere: not on any page of the eendraadschema and not in a text (B4) on the plans. */
@@ -29,18 +28,39 @@ export const freeCircuitLetter = (project) => {
     return circuitLetter(index)
 }
 
-/** The number of the next point of a circuit: one more than the highest number in use, in the eendraadschema or in a text on the plans. */
-export const nextPointNumber = (project, letter) => {
-    const wanted = letter.toUpperCase()
-    return (
-        Math.max(
-            0,
-            ...[...circuitMarks(project).values(), ...loosePlanMarks(project)]
-                .map(parseMark)
-                .filter((mark) => mark?.letter === wanted)
-                .map((mark) => mark.number),
-        ) + 1
-    )
+// the number a point of a circuit is drawn with: its own, else its place (model/project.js: circuitMarks)
+const pointNumbers = (circuit) => circuit.children.map((point, index) => Number(point.p?.nr) || index + 1)
+// the number in a text on a plan ('B4', 'b 4', 'K1-3') when it belongs to this circuit: its name, then only a number
+const numberAfter = (mark, letter) => {
+    const text = mark.trim().toUpperCase()
+    return text.startsWith(letter) ? Number(/^\s*[-.]?\s*(\d{1,3})$/.exec(text.slice(letter.length))?.[1]) || 0 : 0
+}
+
+/**
+ * The number of the next point of a circuit: one more than the highest number in use, in the eendraadschema or in a text on the plans. With
+ * `circuitId` that circuit only (its name may be anything: K1, LAADPAAL), else every circuit with this letter.
+ */
+export const nextPointNumber = (project, letter, circuitId = null) => {
+    const wanted = letter.trim().toUpperCase(),
+        circuits = project.een
+            .flatMap((page) => flatten(page.tree))
+            .filter((node) => node.type === 'kring' && (circuitId ? node.id === circuitId : node.label?.trim().toUpperCase() === wanted))
+    return Math.max(0, ...circuits.flatMap(pointNumbers), ...loosePlanMarks(project).map((mark) => numberAfter(mark, wanted))) + 1
+}
+
+/**
+ * The circuit chosen for the next symbols as it is now: with its present letter; the circuit of the eendraadschema when a letter became one;
+ * null when it is gone or has no letter any more.
+ */
+export const currentCircuit = (project, chosen) => {
+    if (!chosen) return null
+    const circuits = circuitsWithLetter(project)
+    if (chosen.id) {
+        const found = circuits.find((circuit) => circuit.id === chosen.id)
+        return found ? {...chosen, letter: found.letter} : null
+    }
+    const found = circuits.find((circuit) => circuit.letter.toUpperCase() === chosen.letter.toUpperCase())
+    return found ? {...chosen, id: found.id, letter: found.letter} : chosen
 }
 
 const isLighting = (type) => LIGHT_TYPES.has(type) || CONTROL_TYPES.has(type)
@@ -57,7 +77,7 @@ export const canRepeat = (type) => LIGHT_TYPES.has(type)
 /** A new point of this type at the end of a circuit: {project, id (of the new element)}. */
 export const addPoint = (project, circuitId, type) => {
     const circuit = project.een.flatMap((page) => flatten(page.tree)).find((node) => node.id === circuitId),
-        number = nextPointNumber(project, circuit.label),
+        number = nextPointNumber(project, circuit.label, circuit.id),
         // a number that is not the place of the point is written on it, as Eendraadschema maken does
         point = {id: newId(), type, label: '', info: '', children: [], ...(number === circuit.children.length + 1 ? {} : {p: {nr: String(number)}})}
     return {
@@ -86,7 +106,7 @@ export const nodePlaces = (project) => {
     const places = new Map(),
         walk = (nodes, page, circuit) =>
             nodes.forEach((node) => {
-                const own = node.type === 'kring' && node.label ? {id: node.id, letter: node.label, name: node.p?.tekst || ''} : circuit
+                const own = node.type === 'kring' && node.label?.trim() ? {id: node.id, letter: node.label.trim(), name: node.p?.tekst || ''} : circuit
                 places.set(node.id, {circuit: own, page})
                 walk(node.children, page, own)
             })

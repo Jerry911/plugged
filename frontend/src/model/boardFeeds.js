@@ -1,60 +1,92 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-// Boards on pages of their own: the aansluiting at the top of a page can say which sub board (onderbord) of another page it is
-// (p.voeding = the id of that element). The pages stay separate drawings; Controleer then knows what lies in front of the board.
+// Boards on pages of their own: an aansluiting (the top of a page) can say which sub board (onderbord) of another page it is (p.voeding =
+// the id of that element). The pages stay separate drawings; Controleer then knows what lies in front of the board. Everything works per
+// aansluiting: a page may have more than one, each with its own feed or none.
 import {ancestorIdsOf, findNode, flatten} from './tree.js'
 import {nodeName} from './project.js'
 
-/** The aansluiting of a page that says which board feeds it, and that board: {connection, page (of the board), board}, or null. */
-export const feedOf = (project, page) => {
-    const connection = page.tree.find((node) => node.type === 'aansluiting' && node.p?.voeding)
-    if (!connection) return null
-    for (const other of project.een) {
-        const board = other !== page && findNode(other.tree, connection.p.voeding)
-        if (board) return {connection, page: other, board}
+/** The tops of all pages: [{page, top}]. */
+const topsOf = (project) => project.een.flatMap((page) => page.tree.map((top) => ({page, top})))
+
+// what the aansluiting says, whether it makes sense or not: {page, top (of the page the board is on), board}
+const saidFeed = (project, top) => {
+    if (top.type !== 'aansluiting' || !top.p?.voeding) return null
+    for (const other of topsOf(project)) {
+        const board = other.top.id !== top.id && findNode([other.top], top.p.voeding)
+        if (board) return {...other, board}
     }
     return null
 }
 
 /**
- * The elements in front of a page, from the grid down to the sub board it is (that one included): what the ancestors of its elements would
- * be if it were drawn there. [] for a page that is not linked; a circle of pages stops where it closes.
+ * The sub board an aansluiting is: {page, top, board}, or null when it says nothing, when that board is gone, or when it would feed itself
+ * through other boards (a circle is no link: each board in it is looked at as if it stood alone).
  */
-export const elementsBefore = (project, page, seen = new Set()) => {
-    const feed = seen.has(page) ? null : feedOf(project, page)
-    if (!feed) return []
-    const inFront = elementsBefore(project, feed.page, new Set([...seen, page])),
-        path = (ancestorIdsOf(feed.page.tree, feed.board.id) || []).map((id) => findNode(feed.page.tree, id))
-    return [...inFront, ...path, feed.board]
+export const feedOf = (project, top) => {
+    const feed = saidFeed(project, top),
+        seen = new Set()
+    for (let next = feed; next && !seen.has(next.top.id); next = saidFeed(project, next.top)) {
+        if (next.top.id === top.id) return null
+        seen.add(next.top.id)
+    }
+    return feed
 }
 
-/** The pages that hang behind a page, directly or through others (the page itself included). */
-const pagesBehind = (project, page, found = new Set()) => {
-    if (found.has(page)) return found
-    found.add(page)
-    project.een.forEach((other) => feedOf(project, other)?.page === page && pagesBehind(project, other, found))
+/**
+ * The elements in front of an aansluiting, from the grid down to the sub board it is (that one included): what the ancestors of its elements
+ * would be if it were drawn there. [] for one that is not linked.
+ */
+export const elementsBefore = (project, top) => {
+    const feed = feedOf(project, top)
+    if (!feed) return []
+    const path = (ancestorIdsOf([feed.top], feed.board.id) || []).map((id) => findNode([feed.top], id))
+    return [...elementsBefore(project, feed.top), ...path, feed.board]
+}
+
+// the ids of the tops that hang behind a top, directly or through others (itself included)
+const topsBehind = (project, top, found = new Set()) => {
+    if (found.has(top.id)) return found
+    found.add(top.id)
+    topsOf(project).forEach((other) => saidFeed(project, other.top)?.top.id === top.id && topsBehind(project, other.top, found))
     return found
 }
 
 /**
- * The sub boards a page can be, to choose from: [{id, name, page}]. Those of the other pages, without the pages behind this one (a board
- * cannot feed itself) and without the ones another page already is.
+ * The sub boards an aansluiting can be, to choose from: [{id, name, page}]. Those under another aansluiting, without the ones behind this one
+ * (a board cannot feed itself) and without the ones another aansluiting already is.
  */
-export const feedChoices = (project, page) => {
-    const behind = pagesBehind(project, page),
-        taken = new Set(project.een.filter((other) => other !== page).map((other) => feedOf(project, other)?.board.id))
-    return project.een
-        .filter((other) => !behind.has(other))
+export const feedChoices = (project, top) => {
+    const behind = topsBehind(project, top),
+        taken = new Set(
+            topsOf(project)
+                .filter((other) => other.top.id !== top.id)
+                .map((other) => other.top.p?.voeding)
+                .filter((id) => id && id !== top.p?.voeding),
+        )
+    return topsOf(project)
+        .filter((other) => !behind.has(other.top.id))
         .flatMap((other) =>
-            flatten(other.tree)
+            flatten([other.top])
                 .filter((node) => node.type === 'subbord' && !taken.has(node.id))
-                .map((node) => ({id: node.id, name: nodeName(project, node), page: other.name})),
+                .map((node) => ({id: node.id, name: nodeName(project, node), page: other.page.name})),
         )
 }
 
-/** What hangs under an element, also on the page a sub board is drawn on: (node) => its children. */
+/** What hangs under an element, also on the pages a sub board is drawn on: (node) => its children. */
 export const childrenAcrossPages = (project) => {
-    const drawnOn = new Map(project.een.map((page) => [feedOf(project, page)?.board.id, page.tree]))
-    drawnOn.delete(undefined)
-    return (node) => (drawnOn.has(node.id) ? [...node.children, ...drawnOn.get(node.id)] : node.children)
+    const drawnAs = new Map()
+    topsOf(project).forEach(({top}) => {
+        const id = feedOf(project, top)?.board.id
+        if (id) drawnAs.set(id, [...(drawnAs.get(id) || []), top])
+    })
+    return (node) => (drawnAs.has(node.id) ? [...node.children, ...drawnAs.get(node.id)] : node.children)
 }
+
+/** Copied elements without the feed they had: a copy of a board is another board, which is not that sub board. */
+export const withoutFeeds = (nodes) =>
+    nodes.map((node) => {
+        if (node.type !== 'aansluiting' || !node.p?.voeding) return node
+        const {voeding: _feed, ...p} = node.p
+        return {...node, p}
+    })

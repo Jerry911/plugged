@@ -1091,6 +1091,11 @@ button.danger:hover:not(:disabled) .ico {
     margin: 6px 0 2px
 }
 
+.unpheading small {
+    font-weight: 400;
+    color: var(--muted)
+}
+
 .unpheading {
     margin: 8px 0 2px;
     font-size: 12px;

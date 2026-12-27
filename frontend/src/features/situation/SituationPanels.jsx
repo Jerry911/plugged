@@ -163,7 +163,11 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
         headingOf = (node) => {
             const place = places?.get(node.id)
             return place?.circuit ? [place.circuit.letter, place.circuit.name].filter(Boolean).join(' · ') : place?.page
-        }
+        },
+        // with several pages: which one the circuit is on
+        pageOf = (node) => project.een.length > 1 && places?.get(node.id)?.circuit && places.get(node.id).page,
+        groupOf = (node) => (places?.get(node.id)?.circuit?.id || '') + '|' + headingOf(node)
+    const oneOrMore = (key, count) => t(count === 1 ? key + 'One' : key, {count})
     return (
         <div id="sit-unplaced-panel" ref={ref} className={'rightpanel ui sticky-side fill' + (open ? '' : ' closed')} data-tour="unplaced">
             <button
@@ -212,9 +216,10 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
                             <div className="pal unplist fill-grow">
                                 {!shown.length && <i id="sit-unplaced-none">{t('placing.noneFound')}</i>}
                                 {shown.map((node, index) => [
-                                    long && (index === 0 || headingOf(shown[index - 1]) !== headingOf(node)) && (
+                                    long && (index === 0 || groupOf(shown[index - 1]) !== groupOf(node)) && (
                                         <div key={'heading-' + node.id} className="unpheading">
                                             {headingOf(node)}
+                                            {pageOf(node) && <small> {pageOf(node)}</small>}
                                         </div>
                                     ),
                                     <div key={node.id} className="unprow">
@@ -242,11 +247,11 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
                             </div>
                             {search.trim() && shown.length > 0 && onHideShown && (
                                 <button id="sit-hide-shown" onClick={onHideShown}>
-                                    {t('placing.hideShown', {count: shown.length})}
+                                    {oneOrMore('placing.hideShown', shown.length)}
                                 </button>
                             )}
                             <button id="sit-place-all" disabled={!shown.length} onClick={onPlaceAll}>
-                                {search.trim() ? t('placing.placeShown', {count: shown.length}) : neutral ? t('situation.placeAllNeutral') : t('situation.placeAll')}
+                                {search.trim() ? oneOrMore('placing.placeShown', shown.length) : neutral ? t('situation.placeAllNeutral') : t('situation.placeAll')}
                             </button>
                             <div className="unhint">{t('situation.hideHint')}</div>
                         </div>

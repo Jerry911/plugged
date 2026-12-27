@@ -40,6 +40,7 @@ import {inOneWire} from '../../model/wiring.js'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import StructureTree from './StructureTree.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
+import {withoutFeeds} from '../../model/boardFeeds.js'
 
 // id of the element that is drawn (in blue) while a symbol from the palette is dragged over the drawing
 const GHOST_ID = '~ghost~'
@@ -460,7 +461,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                         onMoveLater={moveSelected((nodes, id) => moveNode(nodes, id, 1))}
                         onOutdent={moveSelected(outdentNode)}
                         onIndent={moveSelected(indentNode)}
-                        onDuplicate={() => setTree(replaceNode(tree, selected.id, (node) => [node, ...withNewIds([node])]))}
+                        onDuplicate={() => setTree(replaceNode(tree, selected.id, (node) => [node, ...withoutFeeds(withNewIds([node]))]))}
                         onDelete={removeSelected}
                         onRotate={(degrees) => setTree(rotateNode(tree, selected.id, degrees))}
                     />

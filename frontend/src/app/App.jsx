@@ -26,7 +26,7 @@ import {signTokenFromSearch} from '../api/businessApi.js'
 import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
-import {useFillHeight, useNarrowScreen} from '../hooks/useFillHeight.js'
+import {useFillHeight, useNarrowScreen, useWindowWidth} from '../hooks/useFillHeight.js'
 import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable, verify} from '../model/rules.js'
 import {keepOrphanSymbols, unplacedNodes} from '../model/project.js'
 import {embedSymbols, OWN_CATEGORY, setLibrary, symbolName} from '../symbols/symbolLibrary.js'
@@ -69,8 +69,8 @@ const ONE_WIRE_TAB = 0,
 // the eendraadschema) starts half and half every time.
 const DUO_KEY = 'plugged.duo',
     DUO_LIMITS = [20, 80],
-    // up to this width (px) of the window a plan opens its panels one at a time (SituationSchema: compact)
-    DUO_WITH_PANELS = 1800,
+    // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema: compact)
+    HALF_WITH_PANELS = 900,
     DUO_HALF = 50
 const clampSplit = (value) => Math.min(DUO_LIMITS[1], Math.max(DUO_LIMITS[0], Math.round(value * 10) / 10))
 const readSetting = (key, fallback) => {
@@ -170,8 +170,7 @@ function LibraryGate({user, desktop, onLogout, onAccountDeleted}) {
 function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const {t, language} = useTranslation()
     const narrowScreen = useNarrowScreen(),
-        // side by side on a screen up to this width, half of it has no room for the panels of a plan on both sides
-        smallForTwo = useNarrowScreen(DUO_WITH_PANELS)
+        windowWidth = useWindowWidth()
     const [initialProject] = useState(newProject)
     // the parts that are not on the first screen, in the background once the editor is shown (lazyComponent), and the other languages (a
     // switch of language is then immediate)
@@ -213,6 +212,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [situationPage, setSituationPage] = useState(0),
         [wiringPage, setWiringPage] = useState(0),
         [projectId, setProjectId] = useState(null), // null: a new project that was never saved (the server gives it a number)
+        // counts the projects opened: the schemas start afresh for another project, also when its pages have the same ids (a new one: e1, s1)
+        [opened, setOpened] = useState(0),
         [ownProject, setOwnProject] = useState(true), // false: a project of somebody else (shared with a group, or seen by the admin)
         [projectListKey, setProjectListKey] = useState(0), // bumped after a save or delete so an open project list reloads
         [loadMenuRequest, setLoadMenuRequest] = useState(0), // bumped by Alt+L: the Project menu opens with its list of projects
@@ -312,6 +313,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const openProject = (loaded, id, own = true, {keepTab = false} = {}) => {
         localId.current = newLocalId()
         reset(loaded)
+        setOpened((count) => count + 1)
         markSaved(loaded)
         setProjectId(id)
         setOwnProject(own)
@@ -764,7 +766,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 extra={duoButton('een')}
             />
             <OneWireDiagram
-                key={project.een[shownOneWirePage].id}
+                key={opened + ':' + project.een[shownOneWirePage].id}
                 project={project}
                 setProject={setProject}
                 pageIndex={shownOneWirePage}
@@ -786,7 +788,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 extra={duoButton('plan')}
             />
             <SituationSchema
-                key={project.sit[shownSituationPage].id}
+                key={opened + ':' + project.sit[shownSituationPage].id}
                 project={project}
                 setProject={setProject}
                 pageIndex={shownSituationPage}
@@ -795,7 +797,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
-                compact={duoShown && smallForTwo}
+                compact={duoShown && (windowWidth * (100 - duoSplit)) / 100 < HALF_WITH_PANELS}
             />
         </>
     )
@@ -803,7 +805,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         <>
             <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} extra={duoButton('plan')} />
             <SituationSchema
-                key={'wire:' + project.wire[shownWiringPage].id}
+                key={'wire:' + opened + ':' + project.wire[shownWiringPage].id}
                 listKey="wire"
                 project={project}
                 setProject={setProject}
@@ -812,7 +814,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setWiringPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
-                compact={duoShown && smallForTwo}
+                compact={duoShown && (windowWidth * (100 - duoSplit)) / 100 < HALF_WITH_PANELS}
             />
         </>
     )

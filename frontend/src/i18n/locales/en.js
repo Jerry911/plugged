@@ -265,6 +265,7 @@ export default {
         surgeProtection: 'Surge protection',
         feed: 'Fed by',
         feedNone: 'the grid (this is the origin)',
+        feedGone: 'a link that is not valid (any more)',
         feedOption: '{board} (sheet {page})',
         feedTitle: 'Is this sheet a board that is fed by a board on another sheet? Then choose the sub board it is there. The check then knows which differential comes before it.',
         roomsFromPlan: 'Name = rooms on the site plan: {rooms}',
@@ -564,6 +565,9 @@ export default {
         noneFound: 'Nothing found',
         hideShown: 'Hide these {count}',
         placeShown: 'Place these {count} on this sheet',
+        hideShownOne: 'Hide this one element',
+        placeShownOne: 'Place this one element on this sheet',
+        next2: 'Next: {name}',
     },
     wiring: {
         pen: 'Line style',

@@ -925,6 +925,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
+    width: max-content;
     max-width: calc(100% - 24px);
     box-sizing: border-box;
     padding: 7px 8px 7px 14px;
@@ -943,4 +945,25 @@
 
 .placingbar button {
     flex: none
+}
+
+/* little room (a phone, half a screen): a small bar, the text on one line */
+.row.compact .placingbar {
+    padding: 4px 6px 4px 10px;
+    font-size: 13px
+}
+
+.row.compact .placingbar-text small {
+    display: none
+}
+
+@media (max-width: 900px) {
+    .placingbar {
+        padding: 4px 6px 4px 10px;
+        font-size: 13px
+    }
+
+    .placingbar-text small {
+        display: none
+    }
 }

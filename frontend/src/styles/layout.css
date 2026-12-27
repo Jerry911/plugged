@@ -670,7 +670,7 @@
     margin-right: 0
 }
 
-.duo-pane.drawing-only .panelbuttons {
+.duo-pane.drawing-only .panelbuttons, .duo-pane.drawing-only .placingbar {
     display: none
 }
 

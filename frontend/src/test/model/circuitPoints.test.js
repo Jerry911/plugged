@@ -1,6 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {addPoint, circuitsWithLetter, countedOnPlans, freeCircuitLetter, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {addPoint, circuitsWithLetter, countedOnPlans, currentCircuit, freeCircuitLetter, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
 import {circuitMarks} from '../../model/project.js'
 import {findNode} from '../../model/tree.js'
 import {typeOf} from '../../symbols/symbolLibrary.js'
@@ -61,4 +61,27 @@ test('where an element is, and the search over it', () => {
     expect(matchesUnplaced(['Stopcontact', 'A1', 'Living', undefined], 'a1 liv')).toBe(true)
     expect(matchesUnplaced(['Stopcontact', 'A1'], 'b')).toBe(false)
     expect(matchesUnplaced(['x'], '  ')).toBe(true)
+})
+test('the name of a circuit may be anything: K1, LAADPAAL, with a space behind it', () => {
+    const p = {...project(), een: [{id: 'e1', name: 'Kast', tree: [node('b', 'bord', [
+        node('k', 'kring', [node('x1', 'stopcontact'), node('x2', 'stopcontact')], {label: 'K'}),
+        node('k1', 'kring', [node('y1', 'stopcontact'), node('y2', 'stopcontact'), node('y3', 'stopcontact')], {label: 'K1 '}),
+        node('l', 'kring', [node('z1', 'stopcontact', [], {p: {nr: '4'}})], {label: 'LAADPAAL'}),
+    ])]}]}
+    expect(circuitsWithLetter(p).map((circuit) => circuit.letter)).toEqual(['K', 'K1', 'LAADPAAL'])
+    expect([['K', 'k'], ['K1', 'k1'], ['LAADPAAL', 'l']].map(([letter, id]) => nextPointNumber(p, letter, id))).toEqual([3, 4, 5])
+    const {project: after, id} = addPoint(p, 'k1', 'stopcontact')
+    expect(findNode(after.een[0].tree, id).p).toBeUndefined()
+    // two circuits with the same letter: each its own numbers
+    p.een.push({id: 'e2', name: 'Kast 2', tree: [node('b2', 'bord', [node('k2', 'kring', [], {label: 'K'})])]})
+    expect([nextPointNumber(p, 'K', 'k2'), nextPointNumber(p, 'K', 'k'), nextPointNumber(p, 'K')]).toEqual([1, 3, 3])
+})
+test('the chosen circuit follows the eendraadschema: renamed, made from the plan, gone', () => {
+    const p = project()
+    expect(currentCircuit(p, null)).toBeNull()
+    expect(currentCircuit(p, {id: 'kA', letter: 'Z', keep: true})).toEqual({id: 'kA', letter: 'A', keep: true})
+    expect(currentCircuit(p, {id: null, letter: 'c'})).toEqual({id: 'kC', letter: 'C'})
+    expect(currentCircuit(p, {id: null, letter: 'D'})).toEqual({id: null, letter: 'D'})
+    expect(currentCircuit(p, {id: 'weg', letter: 'A'})).toBeNull()
+    expect(currentCircuit(p, {id: 'kx', letter: 'A'})).toBeNull() // it has no letter any more
 })

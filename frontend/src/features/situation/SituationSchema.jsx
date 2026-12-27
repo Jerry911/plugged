@@ -61,7 +61,7 @@ import {CopyPlanDialog, copyPlan, LineStyleFields} from '../wiring/WiringPanels.
 import Icon from '../../components/Icon.jsx'
 import GenerateOneWireDialog, {counted, planSummary} from './GenerateOneWireDialog.jsx'
 import {CONTROL_TYPES, LIGHT_TYPES, generateOneWire, isCircuitElement, planOneWire} from '../../model/generateOneWire.js'
-import {addPoint, canRepeat, countedOnPlans, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {addPoint, canRepeat, countedOnPlans, currentCircuit, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
 import {CircuitField, PlacingBar} from './PlaceByCircuit.jsx'
 import {hasDrawing as hasTurnableDrawing, rotatedDrawing} from '../../model/rotateDrawing.js'
 import {
@@ -241,9 +241,9 @@ export default function SituationSchema({
         [generateOpen, setGenerateOpen] = useState(false),
         [componentType, setComponentType] = useState(null),
         // the circuit the symbols of the palette get their next number from (PlaceByCircuit.jsx), with the number given last; null = none
-        [circuit, setCircuit] = useState(null),
+        [chosenCircuit, setCircuit] = useState(null),
         // an element of the list 'nergens geplaatst' that the next click puts on the plan: {id, again: one more symbol of the same point}
-        [placing, setPlacing] = useState(null),
+        [armed, setPlacing] = useState(null),
         // the element placed last from the list: the bar offers what usually comes after it
         [placedLast, setPlacedLast] = useState(null),
         [unplacedSearch, setUnplacedSearch] = useState(''),
@@ -295,6 +295,9 @@ export default function SituationSchema({
         hidden = hiddenNodes(project),
         marks = circuitMarks(project),
         places = nodePlaces(project),
+        // the chosen circuit as it is now (renamed, removed, made from the plan), and the armed element while it can still be placed
+        circuit = wiring ? null : currentCircuit(project, chosenCircuit),
+        placing = armed && (armed.again ? nodes : unplaced).some((node) => node.id === armed.id) ? armed : null,
         // the unplaced elements that match what was typed above the list (name, type, number, circuit or page)
         shownUnplaced = unplacedSearch.trim()
             ? unplaced.filter((node) => {
@@ -1349,12 +1352,21 @@ export default function SituationSchema({
         addEventListener('keydown', onKeyDown)
         return () => removeEventListener('keydown', onKeyDown)
     })
+    // the armed element is gone (deleted, hidden, placed another way): nothing waits for a click any more
+    const armedIsGone = !!armed && !placing
+    useEffect(() => {
+        if (!armedIsGone) return
+        setPlacing(null)
+        if (!componentType) setTool('select')
+    }, [armedIsGone])
     // Escape cancels the current tool/placement, same as a right click
     useEffect(() => {
         const onKeyDown = (event) => {
             if (!keyboard) return
             // working on the plan behind the page stops first, whatever tool is on
             if (event.key === 'Escape' && underlayMode) return setUnderlayMode(null)
+            // what can follow the element placed last
+            if (event.key === 'Escape' && tool === 'select' && placedLast) return setPlacedLast(null)
             if (event.key !== 'Escape' || tool === 'select') return
             // the wire being drawn goes first, the wire tool stays on
             if (wireDraft) return setWireDraft(null)
@@ -1427,9 +1439,10 @@ export default function SituationSchema({
     const nextInCircuit = (nodeId) => {
         const circuitId = places.get(nodeId)?.circuit?.id
         if (!circuitId) return undefined
-        const same = unplaced.filter((node) => node.id === nodeId || places.get(node.id)?.circuit?.id === circuitId),
+        const waiting = new Set(unplaced.map((node) => node.id)),
+            same = nodes.filter((node) => places.get(node.id)?.circuit?.id === circuitId),
             index = same.findIndex((node) => node.id === nodeId)
-        return [...same.slice(index + 1), ...same.slice(0, Math.max(0, index))][0]
+        return [...same.slice(index + 1), ...same.slice(0, Math.max(0, index))].find((node) => waiting.has(node.id))
     }
     const withItem = (current, item) => ({...current, sit: current.sit.map((sitPage, index) => (index === pageIndex ? {...sitPage, items: [...sitPage.items, item]} : sitPage))})
     const placeArmed = (point) => {
@@ -1452,7 +1465,8 @@ export default function SituationSchema({
             const {project: grown, id} = addPoint(project, circuit.id, componentType)
             setProject(withItem(grown, {...item, node: id}))
         } else updatePage({items: [...items, {...item, type: componentType, mark: nextMark.text}]})
-        setCircuit({...circuit, last: nextMark.number})
+        // (keeping the number is for a switch and its lamps: a socket in between ends it)
+        setCircuit({...circuit, last: nextMark.number, ...(chosenIsLighting ? {} : {keep: false})})
     }
     // another point of the circuit of an element: the same symbol, with the next number of that circuit
     const continueCircuit = (node) => {
@@ -1475,9 +1489,8 @@ export default function SituationSchema({
         chosenIsLighting = !!chosenType && (LIGHT_TYPES.has(componentType) || CONTROL_TYPES.has(componentType)),
         nextMark = (() => {
             if (!circuit || !chosenType || !isCircuitElement(chosenType)) return null
-            const exists = circuit.id && places.has(circuit.id),
-                number = circuit.keep && chosenIsLighting && circuit.last ? circuit.last : nextPointNumber(project, circuit.letter)
-            return {text: circuit.letter + number, number, direct: !!exists && isPointOfItsOwn(chosenType)}
+            const number = circuit.keep && chosenIsLighting && circuit.last ? circuit.last : nextPointNumber(project, circuit.letter, circuit.id)
+            return {text: circuit.letter + number, number, direct: !!circuit.id && isPointOfItsOwn(chosenType)}
         })()
     const placingBar = (() => {
         if (wiring) return null
@@ -1488,8 +1501,15 @@ export default function SituationSchema({
         if (placing) {
             const node = nodes.find((candidate) => candidate.id === placing.id)
             if (!node) return null
-            if (placing.again) return {text: t('placing.clickAgain', {name: named(node)}), note: t('placing.againNote', {count: Number(node.p?.aantal) || 1}), onStop: stop}
             const next = nextInCircuit(node.id)
+            if (placing.again)
+                return {
+                    text: t('placing.clickAgain', {name: named(node)}),
+                    note: t('placing.againNote', {count: Number(node.p?.aantal) || 1}),
+                    // on with the rest of its circuit
+                    actions: next ? [{id: 'sit-placing-next', label: t('placing.next2', {name: named(next)}), onClick: () => setPlacing({id: next.id})}] : [],
+                    onStop: stop,
+                }
             return {
                 text: t('placing.click', {name: named(node)}),
                 note: places.get(node.id)?.circuit?.name,
@@ -1501,7 +1521,7 @@ export default function SituationSchema({
         // the last one of its circuit was just placed
         if (!last || tool !== 'select' || selection.length !== 1 || !items.some((item) => item.id === selection[0].id && item.node === last.id)) return null
         const own = places.get(last.id)?.circuit,
-            more = own && isPointOfItsOwn(typeOf(project, last.type)) && {id: 'sit-placing-more', label: t('placing.more', {mark: own.letter + nextPointNumber(project, own.letter)}), onClick: () => continueCircuit(last)}
+            more = own && isPointOfItsOwn(typeOf(project, last.type)) && {id: 'sit-placing-more', label: t('placing.more', {mark: own.letter + nextPointNumber(project, own.letter, own.id)}), onClick: () => continueCircuit(last)}
         return again || more ? {text: t('placing.placed', {name: marks.get(last.id) || nodeName(project, last)}), actions: [again, more].filter(Boolean), onStop: stop} : null
     })()
     const selectionBounds = unionBox([
@@ -1657,6 +1677,7 @@ export default function SituationSchema({
             return {...current, sit, ...(!page.schaal && templateScale !== scale ? {footer: {...current.footer, schaal: '1:' + templateScale}} : {})}
         })
         setTemplateOpen(false)
+        cancelDrawing()
         setSelection([])
         setTool('select')
         onPageIndex(onThisPage ? pageIndex : pageIndex + 1)
@@ -1703,6 +1724,7 @@ export default function SituationSchema({
     // Toon op het plan: the symbols that were left out, selected (on their page: the first one of them that has any)
     const showSkipped = (entries) => {
         setGenerateOpen(false)
+        cancelDrawing()
         const here = entries.filter((entry) => entry.pageIndex === pageIndex),
             target = here.length ? pageIndex : entries[0].pageIndex,
             ids = entries.filter((entry) => entry.pageIndex === target).map((entry) => entry.item.id)
@@ -2234,7 +2256,7 @@ export default function SituationSchema({
                         ) : null
                     }
                     circuitField={
-                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? circuit.letter + nextPointNumber(project, circuit.letter) : '')} lighting={chosenIsLighting} />
+                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? circuit.letter + nextPointNumber(project, circuit.letter, circuit.id) : '')} lighting={chosenIsLighting} />
                     }
                     symbolScale={wiring ? null : symbolScaleOf(page)}
                     onSymbolScale={(value) => updatePage({symScale: value})}

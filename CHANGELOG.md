@@ -19,6 +19,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: an element of the list *Nergens geplaatst* goes where you click on the drawing, and the next one of its circuit follows (*Overslaan* leaves one for later, Esc stops). A second click on the element puts it in the middle of the sheet, as one click did before.
 - Situatieschema: *Kring* above the components gives every symbol you place the next number of that circuit. A socket or an appliance of a circuit of the eendraadschema is added to it at once; a switch and its lamps can keep one number and wait for *Eendraadschema maken*. After the last element of a circuit the drawing offers a new point of it, or one more of the same lamp (counted in *Aantal*).
 - Situatieschema: a long list *Nergens geplaatst* shows the circuits as headings and has a search field (circuit, name, or sheet of the eendraadschema); what it finds can be placed or hidden in one go.
+- Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
 
 ### Changed
 
@@ -32,6 +33,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Controleer: a relay or contactor, impulse switch, dimmer or other module in the board, and a transformer, time switch or domotics unit with something behind it, no longer count as an appliance. A switchable socket counted twice towards the 8 sockets per circuit, and an oven behind a relay was said to need a circuit of its own.
 - Situatieschema: the symbols used last stand next to each other as small tiles above the components again, instead of each on a line without a name.
 - Side by side on a normal screen (up to 1800 px wide) the plan you edit keeps a usable size: it was some 170 px wide between its panels. The panels now open one at a time, with two buttons above the plan.
+- Controleer: when more than five circuits have no breaker or cable section filled in, that is one message with their names instead of one for every circuit. A circuit without a letter (it feeds a board) goes by its text instead of *Kring (automaat)*.
 
 ## [1.2.0] - 2026-12-11
 

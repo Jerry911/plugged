@@ -8,6 +8,7 @@ import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
 import {getLocale, t} from '../i18n/translate.js'
 import {circuitCalculation} from './calculations.js'
 import {flatten} from './tree.js'
+import {childrenAcrossPages, elementsBefore, feedChoices, feedOf} from './boardFeeds.js'
 import {circuitMarks, nodeName, unplacedNodes} from './project.js'
 import {sheetPlan} from './boardLayout.js'
 import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, measuredValue} from './measurements.js'
@@ -79,6 +80,8 @@ const polesOf = (node) => Number(node.p?.polen) || Number(/\b(\d)\s*P\b/i.exec(n
 const ratingOf = (node) => Number(node.p?.amp) || parseSpecs(node.info).amp
 const listed = (names) => (names.length > 6 ? names.slice(0, 6).join(', ') + ', …' : names.join(', '))
 const LEVEL_ORDER = {error: 0, warn: 1, info: 2}
+// up to this many circuits get a message each about their missing specs
+const SEPARATE_MESSAGES = 5
 
 /** The rating (A), cable section (mm²) and sensitivity (mA) written in a specs text such as 'B16 2,5mm² 30mA' or 'XVB 3G2,5' or '4x16'. */
 export const parseSpecs = (info = '') => {
@@ -149,15 +152,18 @@ export const circuitPoints = (nodes, isSocket) => {
 const firstProtection = (nodes) =>
     nodes.flatMap((node) => (PROTECTIVE_TYPES.has(node.type) && node.type !== 'zekering' ? [node] : firstProtection(node.children)))
 
-/** The final circuits behind a differential: the circuits (and differentials feeding consumers directly) with no circuit below them. */
-const finalCircuits = (node) =>
-    node.children.flatMap((child) => {
+/**
+ * The final circuits behind a differential: the circuits (and differentials feeding consumers directly) with no circuit below them, also on
+ * the page a sub board is drawn on (`childrenOf`, model/boardFeeds.js).
+ */
+const finalCircuits = (node, childrenOf) =>
+    childrenOf(node).flatMap((child) => {
         if (child.type === 'kring') {
-            const deeper = finalCircuits(child)
+            const deeper = finalCircuits(child, childrenOf)
             return deeper.length ? deeper : [child]
         }
         if (child.type === 'diff' && child.children.length && !flatten(child.children).some((n) => n.type === 'kring')) return [child]
-        return finalCircuits(child)
+        return finalCircuits(child, childrenOf)
     })
 
 /**
@@ -294,7 +300,8 @@ export function verify(project, {disabled} = {}) {
         period = parseInstallationDate(project.footer?.installatiedatum),
         uncertain = (since) => ' ' + t('verify.sinceUncertain', {date: formatDate(since), given: project.footer?.installatiedatum?.trim()})
     const issues = [],
-        marks = circuitMarks(project)
+        marks = circuitMarks(project),
+        childrenOf = childrenAcrossPages(project)
     // The sheet an element is DRAWN on (a page of the project is laid out over one or more printed sheets, 'Blad 2/6'), worked out
     // once and only when there is something to report. Elements of the head/bus (aansluiting, bord, earth) sit on the first sheet of their page.
     let sheets
@@ -365,7 +372,8 @@ export function verify(project, {disabled} = {}) {
             if (!firstMissing[kind]) firstMissing[kind] = {page, node}
         }
     const unearthedSockets = [],
-        notChildSafeSockets = []
+        notChildSafeSockets = [],
+        withoutSpecs = []
     const circuitNameCount = {}
     allNodes
         .filter((node) => node.type === 'kring')
@@ -378,7 +386,8 @@ export function verify(project, {disabled} = {}) {
             const symbolType = typeOf(project, node.type),
                 typeName = symbolName(symbolType),
                 descendants = flatten(node.children),
-                name = node.label || typeName
+                // a circuit without a letter (it feeds a board) goes by its text
+                name = node.label || (node.type === 'kring' && node.p?.tekst) || typeName
             if (node.type === 'leeg')
                 add('warn', 'symbol.empty', parent ? message('emptySymbolUnder', {parent: parent.label}) : message('emptySymbol'), page, node)
             else if (parent ? !symbolType.parents.includes(parent.type) : symbolType.parents.length)
@@ -396,7 +405,8 @@ export function verify(project, {disabled} = {}) {
                     node,
                 )
             if (node.type === 'aansluiting' && !node.children.length) add('error', 'connection.empty', message('connectionEmpty', {name}), page, node)
-            if (node.type === 'aansluiting' && node.children.length) checkMainDifferential(page, node, name)
+            // a board fed by a board of another page is not the origin of the installation: that page is looked at for this
+            if (node.type === 'aansluiting' && node.children.length && !ancestors.length) checkMainDifferential(page, node, name)
             if (node.type === 'bord' && !node.children.some((child) => ['kring', 'diff', 'zekering', 'bord'].includes(child.type)))
                 add('warn', 'bord.empty', message('boardEmpty', {name}), page, node)
             if (node.type === 'diff') checkDifferential(page, node, ancestors, name)
@@ -442,7 +452,16 @@ export function verify(project, {disabled} = {}) {
                 add('error', 'main.rating', message('mainDifferentialRating', {name: elementName(protection), amp: ratingOf(protection), min: LIMITS.mainDifferentialMinAmps}), page, protection),
             )
         const unprotected = first.filter((protection) => differentialSensitivity(protection) == null && protection.type !== 'diff')
-        if (unprotected.length) add('error', 'main.diff', message('mainDifferentialMissing', {name, max: LIMITS.mainDifferentialMilliamps, first: elementName(unprotected[0])}), page, node)
+        if (unprotected.length)
+            add(
+                'error',
+                'main.diff',
+                message('mainDifferentialMissing', {name, max: LIMITS.mainDifferentialMilliamps, first: unprotected[0].label || unprotected[0].p?.tekst || elementName(unprotected[0])}) +
+                    // perhaps this page is a board of another page that was not chosen yet
+                    (feedChoices(project, page).length ? ' ' + message('feedNotChosen') : ''),
+                page,
+                node,
+            )
         else {
             const tooHigh = first.find((protection) => (differentialSensitivity(protection) ?? 0) > LIMITS.mainDifferentialMilliamps)
             if (tooHigh)
@@ -496,7 +515,7 @@ export function verify(project, {disabled} = {}) {
         // a differential that feeds consumers itself (without a circuit under it) is a circuit for the 30 mA rule
         if (!node.children.some((child) => child.type === 'kring' || child.type === 'bord')) checkSensitiveNeed(page, node, ancestors, name)
         if (mA == null || mA > LIMITS.maxDifferentialMilliamps) return
-        const circuits = finalCircuits(node)
+        const circuits = finalCircuits(node, childrenOf)
         if (circuits.length > LIMITS.circuitsPerDifferential)
             add('error', 'diff.circuits', message('differentialCircuits', {name, count: circuits.length, max: LIMITS.circuitsPerDifferential}), page, node)
         if (highEarth) {
@@ -545,7 +564,7 @@ export function verify(project, {disabled} = {}) {
         const behindSocket = (nodes, socket) => nodes.some((child) => !BOUNDARY_TYPES.has(child.type) && ((child.type === EV_TYPE && socket) || behindSocket(child.children, socket || isSocket(child))))
         if (behindSocket(node.children, false)) add('error', 'ev.socket', message('chargerViaSocket', {name, element: elementName(charger)}), page, node)
         const {sensitive} = protectionOf(ancestors, node)
-        const individual = sensitive && (sensitive === node || finalCircuits(sensitive).length === 1)
+        const individual = sensitive && (sensitive === node || finalCircuits(sensitive, childrenOf).length === 1)
         if (!individual) add('error', 'ev.differential', message('chargerDifferential', {name, element: elementName(charger), max: LIMITS.maxDifferentialMilliamps}), page, node)
         else if (differentialType(sensitive) !== 'B')
             add('info', 'ev.dc', message('chargerDcFault', {name, type: differentialType(sensitive) || '?'}), page, node)
@@ -567,7 +586,7 @@ export function verify(project, {disabled} = {}) {
         if (noDifferential) add('error', 'kring.noDiff', message('circuitWithoutDifferential', {name}), page, node)
         else checkSensitiveNeed(page, node, ancestors, name)
         if (!descendants.length) add('warn', 'kring.empty', message('circuitEmpty', {name}), page, node)
-        if (!unprotected && (amp == null || mm2 == null)) add('warn', 'kring.specs', message('circuitSpecsMissing', {name}), page, node)
+        if (!unprotected && (amp == null || mm2 == null)) withoutSpecs.push({page, node, name})
         // a section taken over from the circuit above is not compared with this breaker: the breaker above protects that cable (and is checked itself)
         else if (!unprotected && ownSection != null && LIMITS.cable[mm2] && amp > LIMITS.cable[mm2])
             add('error', 'kring.cable', message('circuitCableTooSmall', {name, amp, mm2, max: LIMITS.cable[mm2]}), page, node)
@@ -606,7 +625,11 @@ export function verify(project, {disabled} = {}) {
         checkCable(page, node, name, ancestors)
         if (circuitNameCount[(node.label || '').trim().toLowerCase()] > 1) add('warn', 'kring.duplicate', message('duplicateCircuitName', {name}), page, node)
     }
-    project.een.forEach((page) => walk(page, page.tree, null))
+    project.een.forEach((page) => walk(page, page.tree, null, elementsBefore(project, page)))
+    // a few circuits without their specs: a message each; many: one message (a schema that was just started)
+    if (withoutSpecs.length > SEPARATE_MESSAGES)
+        add('warn', 'kring.specs', message('circuitsSpecsMissing', {count: withoutSpecs.length, names: listed(withoutSpecs.map(({name}) => name))}), withoutSpecs[0].page, withoutSpecs[0].node)
+    else withoutSpecs.forEach(({page, node, name}) => add('warn', 'kring.specs', message('circuitSpecsMissing', {name}), page, node))
     const missingFields = REQUIRED_FOOTER_FIELDS.filter((key) => !(project.footer?.[key] || '').trim())
     if (missingFields.length)
         add('warn', 'footer', message('footerIncomplete', {fields: missingFields.map((key) => t('verify.footerFields.' + key)).join(', ')}))
@@ -631,7 +654,7 @@ export function verify(project, {disabled} = {}) {
     if (earth == null) add('info', 'measure.earth', message('earthNotMeasured'))
     else if (earth >= EARTH_LIMIT_WITH_MEASURES) add('error', 'measure.earth', message('earthTooHigh', {value: earth, max: EARTH_LIMIT_WITH_MEASURES}))
     else if (earth > EARTH_LIMIT) {
-        const sensitive = project.een.reduce((count, page) => count + sensitiveDifferentialsAtOrigin(page.tree), 0)
+        const sensitive = project.een.reduce((count, page) => count + (feedOf(project, page) ? 0 : sensitiveDifferentialsAtOrigin(page.tree)), 0)
         if (sensitive < 2) add('warn', 'measure.earth', message('earthHigh', {value: earth, limit: EARTH_LIMIT, max: EARTH_LIMIT_WITH_MEASURES, count: sensitive}))
     }
     const unplaced = unplacedNodes(project),

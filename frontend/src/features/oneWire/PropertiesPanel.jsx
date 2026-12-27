@@ -4,6 +4,7 @@
 // duplicate, turn and delete it.
 import CircuitCalculation from './CircuitCalculation.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
+import {feedChoices} from '../../model/boardFeeds.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator, socketStackOf} from '../../symbols/symbolShapes.js'
 import {CABLE_PLACEMENTS, detailLines, hasPlacement, placementLabel} from '../../model/boardLayout.js'
@@ -51,7 +52,10 @@ export default function PropertiesPanel({
         socketStack = socketStackOf(symbolType, properties),
         swapCategories = [...new Set(swapTypes.map((candidate) => candidate.cat))],
         // the rooms its points are drawn in on the situatieschema: one click makes that the name of the circuit
-        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : ''
+        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : '',
+        // a page that is a board of another page: the sub boards it can be (Controleer then knows what lies in front of it)
+        ownPage = node.type === 'aansluiting' && project.een.find((page) => page.tree.some((top) => top.id === node.id)),
+        feeds = ownPage ? feedChoices(project, ownPage) : []
     const shortField = ({key, label, maxLength}) => (
         <label key={key} style={{display: 'flex', alignItems: 'center', gap: 8}}>
             <span style={{minWidth: '8.5em'}}>{t(label)}</span>
@@ -144,6 +148,19 @@ export default function PropertiesPanel({
                 <label>
                     <input id="eds-earthed" type="checkbox" checked={!!properties.geaard} onChange={(event) => onPropertyChange('geaard', event.target.checked)} />{' '}
                     {t('oneWire.earthed')}
+                </label>
+            )}
+            {node.type === 'aansluiting' && (feeds.length > 0 || properties.voeding) && (
+                <label title={t('oneWire.feedTitle')}>
+                    {t('oneWire.feed')}
+                    <select id="eds-feed" value={feeds.some((feed) => feed.id === properties.voeding) ? properties.voeding : ''} onChange={(event) => onPropertyChange('voeding', event.target.value || undefined)} style={fullWidth}>
+                        <option value="">{t('oneWire.feedNone')}</option>
+                        {feeds.map((feed) => (
+                            <option key={feed.id} value={feed.id}>
+                                {t('oneWire.feedOption', {board: feed.name, page: feed.page})}
+                            </option>
+                        ))}
+                    </select>
                 </label>
             )}
             {node.type === 'aansluiting' && (

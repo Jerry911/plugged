@@ -199,6 +199,9 @@ const onBoard = (item) => item.kind === 'din' || item.kind === 'rail'
 
 function MoreFields({id, label, defaultOpen = false, children}) {
     const [open, setOpen] = useState(defaultOpen)
+    useEffect(() => {
+        if (defaultOpen) setOpen(true)
+    }, [defaultOpen])
     return (
         <details id={id} className="props-more" open={open}>
             <summary

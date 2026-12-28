@@ -6,7 +6,7 @@ import CircuitCalculation from './CircuitCalculation.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
 import {feedChoices} from '../../model/boardFeeds.js'
 import {CABLES} from '../../model/generateOneWire.js'
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {differentialNote, differentialProperties, differentialText} from '../../model/differentialValues.js'
 import {differentialSpecs} from '../../model/boardLayout.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
@@ -27,6 +27,9 @@ const SECONDARY_KEYS = new Set(['kortsl', 'nr'])
 
 function MoreFields({id, label, defaultOpen = false, children}) {
     const [open, setOpen] = useState(defaultOpen)
+    useEffect(() => {
+        if (defaultOpen) setOpen(true)
+    }, [defaultOpen])
     return (
         <details id={id} className="props-more" open={open}>
             <summary

@@ -7,6 +7,7 @@ const picker = (page) => page.locator('#language-select')
 const pick = async (page, language) => {
     await openMenu(page)
     await picker(page).selectOption(language)
+    await page.keyboard.press('Escape')
 }
 
 test('the picker switches every text, the html language and the names of the standard symbols; the choice survives a reload', async ({page, app, backend}) => {

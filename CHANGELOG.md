@@ -44,6 +44,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - *Kringen* › *Kabels*: the cable, its placement and conduit of all circuits in one table, for many circuits at once. The cable that usually goes with a breaker is offered in grey and counts only when you take it over; one that is too thin says so. The sensitivity and type of every differentieel are there too.
 - Two people on the same project, or one on two devices: what both changed is put together, also when one of them worked without a connection. Only where both changed the same thing in different ways you choose which one stays.
 - Side by side the two schemas follow each other: a circuit chosen in the eendraadschema stands out on the plan, on its floor, and a symbol chosen on the plan is found in the eendraadschema.
+- *Naar keuring*: the last stretch in numbered steps: what is still open, a letter for every circuit (a proposal in the order of the boards that you look at first; letters that are there stay), Kaderinfo, the measurements, labels for the boards (CSV), and the PDF, print and QR code.
 
 ### Changed
 
@@ -57,6 +58,9 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - One bar for the places to work: *Overzicht*, *Kringen*, *Eendraadschema*, *Situatieschema* and *Naar keuring*; on a phone it is at the bottom, within reach of a thumb. *Naast elkaar* is a switch in it, and a cross on each half hides that half. *Kaderinfo*, the bedradingsschema, the components, Info, Account, the language and signing out are in the menu at the right.
 - The standard colours are light. *Werkbank* (dark) and *Helder* are still in Account.
 - The rooms of a circuit: in an open space with several names (kitchen, dining and living room without a wall between them) a symbol belongs to the nearest name instead of to the largest one.
+- The sheets of a schema stand on one line, with their actions in a menu. The Eigenschappen show what matters first; the rest is under *Meer*.
+- On a phone a schema opens to look at, as large as the screen: one finger moves it, *Bewerken* brings the tools, and the panels slide in from the bottom. A circuit asked for from *Kringen* is shown in the middle of the plan.
+- Side by side the plan keeps the width of its half on a full HD screen; its panels open one at a time.
 
 ### Fixed
 

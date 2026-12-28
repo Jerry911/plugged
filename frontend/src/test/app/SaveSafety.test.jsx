@@ -79,9 +79,10 @@ const backend = (documents) => {
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
 const mount = async (id = 1) => {
     const view = render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('top-bar'))
     if (id) await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url === `/api/projects/${id}/presence`)).toBe(true))
     await settle()
+    clickId('tab-een')
     return view
 }
 const key = (letter) => fireEvent.keyDown(window, {key: letter, altKey: true})
@@ -294,7 +295,7 @@ describe('what is drawn is kept on this device when the page is hidden', () => {
 })
 
 describe('drawing while something else loads', () => {
-    test('a newer version of somebody else: the drawing stays and the version is offered; a save does not overwrite it', async () => {
+    test('a newer version of somebody else: it is put together with what was drawn, and saved like that', async () => {
         vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true})
         const server = backend({1: project('Huis')})
         await mount()
@@ -306,14 +307,18 @@ describe('drawing while something else loads', () => {
         expect(global.fetch.mock.calls.filter(([url, options]) => url === '/api/projects/1' && !options?.method)).toHaveLength(2)
         draw()
         await answer()
-        expect(pages()).toContain('Huis')
-        expect(pages()).not.toContain('Bob')
-        expect(getById('newer-version')).toHaveTextContent(t('presence.newer', {name: 'Bob Test'}))
+        await waitFor(() => expect(pages()).toContain('Huis van Bob'))
+        expect(getById('eds-page-2')).toBeTruthy()
+        expect(status()).toBe(t('merge.done', {name: 'Bob Test'}))
+        expect(byId('newer-version')).toBeNull()
+        // undoing does not take the work of Bob away
+        expect(getById('btn-undo')).toBeDisabled()
         save()
-        await waitFor(() => expect(status()).toBe(t('app.saveConflict')))
-        expect(server.stored[1].document.een[0].name).toBe('Huis van Bob')
+        await waitFor(() => expect(status()).toBe(t('app.saved')))
+        expect(server.stored[1].document.een.map((page) => page.name)).toEqual(['Huis van Bob', t('pages.sheetName', {number: 2})])
+        expect(server.log.map(([, , version]) => version)).toEqual(['"2"'])
     })
-    test('a newer version of the same user, from another device: it is offered too', async () => {
+    test('a newer version of the same user, from another device: put together too, and saved by itself', async () => {
         vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true})
         const server = backend({1: project('Huis')})
         await mount()
@@ -321,10 +326,37 @@ describe('drawing while something else loads', () => {
         server.stored[1] = {document: project('Van de tablet'), version: 2}
         server.presence = {savedBy: 'Jan Peeters', savedByMe: true}
         await act(async () => vi.advanceTimersByTimeAsync(PRESENCE_INTERVAL))
-        expect(getById('newer-version')).toHaveTextContent(t('presence.newerMine'))
-        // the automatic save waits for the user: the server would refuse it every time
+        expect(status()).toBe(t('merge.doneAnonymous'))
         await act(async () => vi.advanceTimersByTimeAsync(60_000))
-        expect(server.log).toEqual([])
+        expect(server.log.map(([method, id, version]) => [method, id, version])).toEqual([['PUT', 1, '"2"']])
+        expect(server.stored[1].document.een.map((page) => page.name)).toEqual(['Van de tablet', t('pages.sheetName', {number: 2})])
+    })
+    test('both changed the same thing: the user says which one stays; closed without a choice nothing is saved over the other', async () => {
+        const server = backend({1: project('Huis')}),
+            rename = (name) => {
+                clickId('eds-page-rename')
+                fireEvent.change(getById('eds-page-name'), {target: {value: name}})
+                fireEvent.keyDown(getById('eds-page-name'), {key: 'Enter'})
+            }
+        await mount()
+        rename('Huis van Jan')
+        server.stored[1] = {document: project('Huis van Bob'), version: 2}
+        save()
+        await waitFor(() => getById('merge-dialog'))
+        expect(getById('merge-dialog')).toHaveTextContent('Huis van Jan')
+        expect(getById('merge-dialog')).toHaveTextContent('Huis van Bob')
+        clickId('merge-dialog-close')
+        expect(pages()).toContain('Huis van Jan')
+        getById('newer-version')
+        expect(server.stored[1].document.een[0].name).toBe('Huis van Bob')
+        // asked again with the next save
+        save()
+        await waitFor(() => getById('merge-dialog'))
+        fireEvent.click(getById('merge-dialog').querySelector('[data-side="theirs"]'))
+        clickId('merge-done')
+        expect(byId('merge-dialog')).toBeNull()
+        expect(pages()).toContain('Huis van Bob')
+        expect(byId('newer-version')).toBeNull()
     })
     test('the first project at the start: what was drawn already stays', async () => {
         const server = backend({1: project('Huis')}),
@@ -346,15 +378,28 @@ test('a refusal because of the size says so', async () => {
     await waitFor(() => expect(status()).toBe(t('app.saveTooLarge')))
 })
 
-test('a conflict offers the newer version right away', async () => {
+test('a save that meets a newer version puts both together and goes on', async () => {
     const server = backend({1: project('Huis')})
     await mount()
     draw()
     server.stored[1] = {document: project('Van de tablet'), version: 2}
     save()
+    await waitFor(() => expect(status()).toBe(t('app.saved')))
+    expect(server.stored[1]).toMatchObject({version: 3, document: {een: [{name: 'Van de tablet'}, {name: t('pages.sheetName', {number: 2})}]}})
+    expect(byId('newer-version')).toBeNull()
+    expect(server.log.map(([method, id, version]) => [method, id, version])).toEqual([['PUT', 1, '"1"'], ['PUT', 1, '"2"']])
+})
+test('a newer version that cannot be read is offered: Opslaan als keeps both', async () => {
+    const server = backend({1: project('Huis')})
+    await mount()
+    draw()
+    // a document this version cannot put together with its own
+    server.stored[1] = {document: project('Van de tablet'), version: 2}
+    const real = global.fetch.getMockImplementation()
+    global.fetch.mockImplementation(async (url, options) => (url === '/api/projects/1' && !options?.method ? json(null, 500) : real(url, options)))
+    save()
     await waitFor(() => expect(status()).toBe(t('app.saveConflict')))
     getById('newer-version')
-    // Opslaan als keeps both
     vi.spyOn(window, 'prompt').mockReturnValue('Van de pc')
     clickId('tab-project')
     clickId('btn-saveas')
@@ -363,7 +408,6 @@ test('a conflict offers the newer version right away', async () => {
     expect(server.stored[1].document.een[0].name).toBe('Van de tablet')
     expect(pageCount(server.stored[11].document)).toBe(2)
 })
-
 test('drawing while Opslaan als is on its way stays, as unsaved changes of the new project', async () => {
     const server = backend({1: project('Huis')})
     await mount()
@@ -392,9 +436,15 @@ test('closing the page: the browser asks when the work cannot be sent on the way
     // a small own project: it is sent while the page closes
     draw()
     expect(closing()).toBe(false)
-    // a newer version waits: the server would refuse it
-    server.stored[1].version = 2
+    // a newer version waits that cannot be put together with this one: the server would refuse it
+    server.stored[1] = {document: {...server.stored[1].document, een: [{...server.stored[1].document.een[0], name: 'Huis van Bob'}]}, version: 2}
+    clickId('eds-page-1')
+    clickId('eds-page-rename')
+    fireEvent.change(getById('eds-page-name'), {target: {value: 'Huis van Jan'}})
+    fireEvent.keyDown(getById('eds-page-name'), {key: 'Enter'})
     save()
+    await waitFor(() => getById('merge-dialog'))
+    clickId('merge-dialog-close')
     await waitFor(() => getById('newer-version'))
     expect(closing()).toBe(true)
     // a new project has no number to save it under

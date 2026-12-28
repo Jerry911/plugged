@@ -23,12 +23,13 @@ const backend = (server) => {
         if (url === '/api/auth/status') return json({setupRequired: false, adminEmail: '', user: USER})
         if (url === '/api/symbols') return json(standard)
         if (url === '/api/projects/summaries') return json([{id: 1, name: null, updated: '2026-11-04T10:00:00Z', mine: true, canManage: true, groups: []}])
-        if (url === '/api/projects/1' && method === 'GET') return json(project('Blad 1'), 200, '"' + server.version + '"')
+        if (url === '/api/projects/1' && method === 'GET') return json(server.document || project('Blad 1'), 200, '"' + server.version + '"')
         if (url.includes('/presence')) return json({others: [], version: server.version})
         if (url.startsWith('/api/projects/1') && method === 'PUT') {
             server.saves.push({ifMatch: options.headers['If-Match'], body: JSON.parse(options.body)})
             if (options.headers['If-Match'] !== '"' + server.version + '"') return json({detail: 'conflict'}, 409)
             server.version++
+            server.document = JSON.parse(options.body)
             return json(null, 204, '"' + server.version + '"')
         }
         if (url.startsWith('/api/projects?') && method === 'POST') {
@@ -40,8 +41,9 @@ const backend = (server) => {
 }
 const mount = async () => {
     render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('top-bar'))
     await act(async () => {})
+    fireEvent.click(getById('tab-een'))
 }
 const save = () => {
     fireEvent.click(getById('tab-project'))
@@ -69,18 +71,46 @@ test('saving without a connection keeps the work on this device; it goes to the 
     expect(await pendingSaves(2)).toEqual([])
 })
 
-test('somebody else saved in the meantime: the work of this device becomes a new project, nothing is overwritten', async () => {
+const rename = (name) => {
+    fireEvent.click(getById('eds-page-rename'))
+    fireEvent.change(getById('eds-page-name'), {target: {value: name}})
+    fireEvent.keyDown(getById('eds-page-name'), {key: 'Enter'})
+}
+
+test('somebody else saved in the meantime: the work of this device and theirs are put together', async () => {
     const server = {version: 1, offline: false, saves: [], created: []}
     backend(server)
     await mount()
     server.offline = true
+    fireEvent.click(getById('eds-page-add'))
     save()
     await waitFor(() => expect(status().textContent).toBe(t('offline.savedLocally')))
-    server.version = 3
-    server.offline = false
+    Object.assign(server, {version: 3, offline: false, document: project('Blad van Bob')})
+    await act(async () => dispatchEvent(new Event('online')))
+    await waitFor(() => expect(status().textContent).toBe(t('offline.merged')))
+    expect(server.created).toEqual([])
+    expect(server.document.een.map((page) => page.name)).toEqual(['Blad van Bob', t('pages.sheetName', {number: 2})])
+    // the open project shows it too, and the next save goes on top of it
+    await waitFor(() => expect(getById('eds-page-1')).toHaveTextContent('Blad van Bob'))
+    expect(await pendingSaves(2)).toEqual([])
+    save()
+    await waitFor(() => expect(status().textContent).toBe(t('app.saved')))
+    expect(server.saves.at(-1).ifMatch).toBe('"4"')
+})
+
+test('both changed the same thing differently: the work of this device becomes a new project, nothing is overwritten', async () => {
+    const server = {version: 1, offline: false, saves: [], created: []}
+    backend(server)
+    await mount()
+    server.offline = true
+    rename('Blad van Jan')
+    save()
+    await waitFor(() => expect(status().textContent).toBe(t('offline.savedLocally')))
+    Object.assign(server, {version: 3, offline: false, document: project('Blad van Bob')})
     await act(async () => dispatchEvent(new Event('online')))
     await waitFor(() => expect(status().textContent).toContain('7'))
     expect(server.created[0]).toContain('(offline')
+    expect(server.document.een[0].name).toBe('Blad van Bob')
     // the open project is now the copy: saving again goes there
     server.offline = true
     save()

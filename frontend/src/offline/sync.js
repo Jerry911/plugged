@@ -1,13 +1,15 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Sends the saves kept on this device (offline/offlineStore.js) to the server, once there is a connection again, oldest first.
-// - a project on the server: saved on top of the version it was based on. When somebody else saved it in between, nothing is overwritten:
-//   the work of this device becomes a new project (a copy, "<name> (offline <date>)") and the user is told. The same when the project is gone.
+// - a project on the server: saved on top of the version it was based on. When somebody else saved it in between, both are put together
+//   (model/merge.js). When they changed the same thing differently nothing is overwritten: the work of this device becomes a new project (a
+//   copy, "<name> (offline <date>)") and the user is told. The same when the project is gone.
 //   When the server turns out to have exactly this work already (only its answer got lost), there is nothing to copy;
 // - a project that was never on the server: created.
 // It stops at the first entry that cannot reach the server (still offline). An entry that the server refuses for another reason (signed out, too
-// large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'created' | 'copied' | 'refused', id}.
+// large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'merged' | 'created' | 'copied' | 'refused', id}.
 // An entry waits for a save of the same project from the editor (inTurn), and is not sent any more when that one replaced it.
+import {isSound, mergeProjects, same} from '../model/merge.js'
 import {acceptVersion, createProject, fetchStored, inTurn, knownVersion, sendProject} from '../api/projectApi.js'
 import {createdSave, dropSave, isOffline, pendingSaves, sentSave} from './offlineStore.js'
 
@@ -45,6 +47,18 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
         await sentSave(entry, onServer.etag)
         report({entry, outcome: 'saved', id: entry.id})
         return true
+    }
+    if (onServer && entry.base) {
+        const {project, conflicts} = mergeProjects(entry.base, entry.document, onServer.document)
+        if (!conflicts.length && isSound(project, entry.document, onServer.document)) {
+            let version = onServer.etag
+            // The editor does not show this version yet: it is not a known one (projectApi.js), so its next save asks for it first. Nothing is
+            // sent when the server has everything of this device already
+            if (!same(project, onServer.document) && !(await sendProject(entry.id, project, {version: onServer.etag, onVersion: (etag) => (version = etag)}))) return false
+            await sentSave(entry, version, project)
+            report({entry, outcome: 'merged', id: entry.id})
+            return true
+        }
     }
     const name = offlineCopyName(entry.name || entry.document?.name, translate, locale),
         id = await createProject({...entry.document, name}, {offlineError: true})

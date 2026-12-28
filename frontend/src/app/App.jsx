@@ -43,6 +43,8 @@ import {signTokenFromSearch} from '../api/businessApi.js'
 import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
+import {isSound, mergeProjects} from '../model/merge.js'
+import MergeDialog from '../features/merge/MergeDialog.jsx'
 import {readSetting, writeSetting} from '../hooks/settings.js'
 import {setSimpleView, useSimpleView} from '../hooks/useSimpleView.js'
 import {useFillHeight, useNarrowScreen, useWindowWidth} from '../hooks/useFillHeight.js'
@@ -96,6 +98,8 @@ const PLACES = [
 
 // Side by side: the eendraadschema and a plan on one screen. Whether it is on is kept in this browser; the divider (percent of the width for
 // the eendraadschema) starts half and half every time.
+// a project with large pictures behind its pages is not kept twice on the device
+const MAX_BASE = 4_000_000
 const DUO_KEY = 'plugged.duo',
     DUO_LIMITS = [20, 80],
     // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema, OneWireDiagram: compact)
@@ -305,6 +309,17 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setProject((current) => ({...current, custom: []}))
     }, [project.custom])
     const markSaved = (savedProject) => (savedSnapshot.current = JSON.stringify(savedProject))
+    // The project as the server has it, as far as this window knows: {id, etag, document (JSON)}. What the user changed and what somebody else
+    // changed since then are put together with it (model/merge.js). A save kept on this device does not count: that is not on the server yet.
+    const serverCopy = useRef(null)
+    const onServer = (id, document) => (serverCopy.current = {id, etag: knownVersion(id), document: JSON.stringify(document)})
+    // that project, when it is the version the next save would be based on; else undefined
+    const mergeBase = (id) => {
+        const copy = serverCopy.current
+        return copy && id != null && copy.id === id && copy.etag && copy.etag === knownVersion(id) ? JSON.parse(copy.document) : undefined
+    }
+    // the same, to keep next to work on this device
+    const keptBase = (id) => (serverCopy.current?.document.length < MAX_BASE ? mergeBase(id) : undefined)
     // Without a connection a save is kept on this device and sent later (useOffline, offline/sync.js). localId names a project that was
     // never on the server; current: the open project for the reports of the sync, which come in later.
     // localId changes whenever another project is opened, so an answer of the server that comes in later can tell whether the project it is
@@ -331,7 +346,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         onReport: ({entry, outcome, id, name}) => {
             const open = entry.id != null ? entry.id === current.current.projectId : current.current.projectId == null && entry.localId === localId.current
             if (outcome === 'refused') return setStatusMessage(t('offline.refused'))
-            if (outcome === 'copied') {
+            if (outcome === 'merged') {
+                setStatusMessage(t('offline.merged'))
+                if (open) (hasUnsavedChanges() ? putTogether({}) : loadNewerVersion({})).then(() => setStatusMessage(t('offline.merged')))
+            } else if (outcome === 'copied') {
                 setStatusMessage(t('offline.copied', {name, number: id}))
                 if (open) {
                     // the user goes on in the copy: another project than the one a save may still be on its way for
@@ -342,7 +360,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             } else {
                 if (outcome === 'created') numbers.current.set(entry.localId, id)
                 // the server has what waited here: what was newer there was our own work
-                if (open) openAs(id)
+                if (open) {
+                    openAs(id)
+                    onServer(id, normalizeProject(entry.document))
+                }
                 setStatusMessage(t('offline.synced'))
             }
             setProjectListKey((key) => key + 1)
@@ -351,7 +372,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     // {id, localId, own}: the project the document is of, which may not be the open one any more
     const keepOffline = ({id, localId: opened, own}, document) =>
         offline
-            .keep({id, localId: opened, version: id != null ? knownVersion(id) : undefined, own: id == null || own, name: document.name, document: embedSymbols(document)})
+            .keep({id, localId: opened, version: id != null ? knownVersion(id) : undefined, base: keptBase(id), own: id == null || own, name: document.name, document: embedSymbols(document)})
             .then(() => {
                 if (isOpen(opened)) wasSaved(document)
                 setStatusMessage(t('offline.savedLocally'))
@@ -364,7 +385,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         describe: () => {
             const {projectId: id, ownProject: own} = current.current,
                 document = latestProject.current
-            return {userId: user.id, id, localId: localId.current, version: id != null ? knownVersion(id) : undefined, own, name: document.name, document: embedSymbols(document)}
+            return {userId: user.id, id, localId: localId.current, version: id != null ? knownVersion(id) : undefined, base: keptBase(id), own, name: document.name, document: embedSymbols(document)}
         },
     })
     // the open project was stored as `document`: its draft goes, or goes on from there when the user changed something meanwhile
@@ -392,6 +413,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         // work that is under way opens with what comes next; an empty project with how to begin (StartCard)
         else setTab((shown) => (keepTab && shown !== ONE_WIRE_TAB ? shown : isProjectEmpty(loaded) ? ONE_WIRE_TAB : HOME_TAB))
     }
+    // set when that work turns out to be based on an older version: put together with the newer one once the project is open (below)
+    const newerAfterOpening = useRef(false)
     // opens unsaved work that was left behind on this device (offline/drafts.js), as unsaved changes of its project. `stored`: the project as the
     // server has it (null: not known, or it has none)
     const openLeftWork = (left, id, stored, options) => {
@@ -401,7 +424,12 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         if (id != null) {
             // a save is based on the version this work was drawn on: when there is a newer one, nothing is overwritten
             if (stored?.etag || !knownVersion(id)) acceptVersion(id, left.version)
-            if (stored?.etag && left.version && stored.etag !== left.version) setNewerVersion({})
+            if (stored?.etag && left.version && stored.etag !== left.version) {
+                // with what it was based on, both are put together; else the newer version is offered
+                if (left.base) serverCopy.current = {id, etag: left.version, document: JSON.stringify(normalizeProject(left.base))}
+                newerAfterOpening.current = !!left.base
+                if (!left.base) setNewerVersion({})
+            } else if (stored?.etag) onServer(id, normalizeProject(stored.document))
         }
         draft.refresh().then(() => dropDraftKey(left.key))
         setStatusMessage(t('drafts.restored', {time: new Date(left.savedAt).toLocaleString(language, {dateStyle: 'short', timeStyle: 'short'})}))
@@ -416,6 +444,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         if (left) dropDraftKey(left.key)
         openProject(loaded, id, own, options)
         acceptVersion(id, stored.etag)
+        onServer(id, loaded)
     }
     useEffect(() => {
         ;(async () => {
@@ -439,6 +468,11 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     if (newer) openLeftWork(newer, id, {document: waiting.document})
                     else {
                         openProject(normalizeProject(waiting.document), id, waiting.own !== false)
+                        // what it was based on, for when somebody else saved in the meantime
+                        if (id != null && waiting.base && !knownVersion(id)) {
+                            acceptVersion(id, waiting.version)
+                            onServer(id, normalizeProject(waiting.base))
+                        }
                         setStatusMessage(t('offline.restored'))
                     }
                     localId.current = waiting.localId
@@ -544,6 +578,60 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setNewerVersion(null)
         draft.refresh()
     }
+    // Somebody else (or the user on another device) saved this project while there are unsaved changes here: both are put together, change by
+    // change. Asks which one to keep where both changed the same thing (MergeDialog). Resolves to false when that is not possible: then the newer
+    // version is offered as before. saveAfter: the save that found this out goes on after it.
+    const [mergeQuestion, setMergeQuestion] = useState(null),
+        [saveAgain, setSaveAgain] = useState(null)
+    const putTogether = async (answer, {saveAfter = false} = {}) => {
+        const id = current.current.projectId,
+            opened = localId.current,
+            base = mergeBase(id)
+        if (!base || !hasUnsavedChanges()) return false
+        let stored
+        try {
+            stored = await fetchStored(id)
+        } catch {
+            return false
+        }
+        if (!stored?.etag || !isOpen(opened)) return false
+        const theirs = normalizeProject(stored.document),
+            question = {base, theirs, etag: stored.etag, id, opened, name: answer?.savedByMe ? '' : answer?.savedBy || '', saveAfter},
+            {project: merged, conflicts} = mergeProjects(base, latestProject.current, theirs)
+        if (!isSound(merged, latestProject.current, theirs)) return false
+        if (conflicts.length) setMergeQuestion({...question, conflicts})
+        else finishMerge(question, merged)
+        return true
+    }
+    const finishMerge = ({theirs, etag, id, opened, name, saveAfter}, merged) => {
+        setMergeQuestion(null)
+        if (!isOpen(opened)) return
+        const page = (pages) => (shown) => Math.min(shown, Math.max(0, pages.length - 1))
+        // the undo history starts over: undoing past this point would take the work of the other one away without saying so
+        reset(merged)
+        markSaved(theirs)
+        acceptVersion(id, etag)
+        onServer(id, theirs)
+        setOneWirePage(page(merged.een))
+        setSituationPage(page(merged.sit))
+        setWiringPage(page(merged.wire || []))
+        setNewerVersion(null)
+        draft.refresh()
+        setStatusMessage(name ? t('merge.done', {name}) : t('merge.doneAnonymous'))
+        if (saveAfter) setSaveAgain({})
+    }
+    useEffect(() => {
+        if (saveAgain && hasUnsavedChanges()) save()
+    }, [saveAgain])
+    const onNewerVersion = async (answer) => {
+        if (!hasUnsavedChanges()) return loadNewerVersion(answer)
+        if (!(await putTogether(answer))) setNewerVersion(answer)
+    }
+    useEffect(() => {
+        if (!firstLoaded || !newerAfterOpening.current) return
+        newerAfterOpening.current = false
+        onNewerVersion({})
+    }, [firstLoaded, projectId, project])
     const confirmDiscard = () => !hasUnsavedChanges() || window.confirm(t('app.confirmUnsaved'))
     // the copies of the answers of the server go (somebody else may use this browser next); work that did not reach the server yet stays on
     // this device, for this user only, and is sent after he signs in again
@@ -561,11 +649,15 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     }, [user.admin, countWaiting])
     // the project was saved somewhere else in the meantime: the server refused to overwrite that work. Loading that version is offered. When an
     // older save still waits on this device, that newer version may be ours (its answer got lost): sending it again finds out.
-    const onConflict = (opened) => () => {
-        setStatusMessage(t('app.saveConflict'))
-        if (isOpen(opened)) setNewerVersion((known) => known || {})
-        if (offline.pending > 0) offline.sync()
+    const onConflict = (opened, manual = false) => () => {
+        const offer = () => {
+            setStatusMessage(t('app.saveConflict'))
+            if (isOpen(opened)) setNewerVersion((known) => known || {})
+            if (offline.pending > 0) offline.sync()
+        }
+        conflictSolving.current = isOpen(opened) ? putTogether(newerVersion || {}, {saveAfter: manual}).then((done) => (done ? true : (offer(), false))) : (offer(), Promise.resolve(false))
     }
+    const conflictSolving = useRef(Promise.resolve(false))
     const onRefused = (status) => status === 413 && setStatusMessage(t('app.saveTooLarge'))
     // a message that says why it was not saved stays; else the general one
     const saySaveFailed = (message) => setStatusMessage((shown) => ([t('app.saveConflict'), t('app.saveTooLarge')].includes(shown) ? shown : message))
@@ -586,11 +678,20 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         }
         if (id != null || restricted) {
             const onStored = () => offline.settle({id: storedId, localId: opened})
-            if (!(await saveProject(storedId, embedSymbols(document), {onConflict: onConflict(opened), onRefused, onStored}))) return null
+            if (!(await saveProject(storedId, embedSymbols(document), {onConflict: onConflict(opened, true), onRefused, onStored}))) return null
         }
-        if (isOpen(opened)) wasSaved(document)
+        if (isOpen(opened)) {
+            wasSaved(document)
+            onServer(storedId, document)
+        }
         setProjectListKey((key) => key + 1)
         return storedId
+    }
+    // a save that was refused because of a newer version: was that put together with the work here?
+    const solved = () => {
+        const solving = conflictSolving.current
+        conflictSolving.current = Promise.resolve(false)
+        return solving
     }
     const save = () => {
         const opened = localId.current,
@@ -605,7 +706,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             try {
                 const stored = await store(id, document, opened)
                 if (stored != null) setStatusMessage(t('app.saved'))
-                else saySaveFailed(t('app.saveFailed'))
+                else if (!(await solved())) saySaveFailed(t('app.saveFailed'))
             } catch (error) {
                 if (isOffline(error)) await keepOffline({id: numbers.current.get(opened) ?? id, localId: opened, own}, document)
                 else setStatusMessage(t('app.saveFailed'))
@@ -656,12 +757,15 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             throw error
         }
         if (stored) {
-            if (isOpen(opened)) wasSaved(document)
+            if (isOpen(opened)) {
+                wasSaved(document)
+                onServer(projectId, document)
+            }
             setStatusMessage(t('app.autoSaved', {time: new Date().toLocaleTimeString(language, {hour: '2-digit', minute: '2-digit'})}))
-        } else saySaveFailed(t('app.autoSaveFailed'))
+        } else if (!(await solved())) saySaveFailed(t('app.autoSaveFailed'))
         return stored
     }
-    useAutoSave({enabled: projectId != null && ownProject && !newerVersion, changed: project, isDirty: hasUnsavedChanges, save: autoSave})
+    useAutoSave({enabled: projectId != null && ownProject && !newerVersion && !mergeQuestion, changed: project, isDirty: hasUnsavedChanges, save: autoSave})
     const startNewProject = async () => {
         if (!confirmDiscard()) return
         // a project that is still being loaded does not come after this one
@@ -689,7 +793,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         }
     }
     // working together: who else has the open project, and their saves. Nothing unsaved here: their version is loaded right away (you
-    // follow their work); with unsaved changes it is offered (newerVersion), as loading it would throw those changes away
+    // follow their work); with unsaved changes both are put together (onNewerVersion), or it is offered when that is not possible
     // asked: the user chose to load it and agreed to lose his changes
     const loadNewerVersion = async (answer, asked = false) => {
         const id = projectId,
@@ -698,10 +802,11 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         try {
             const stored = await fetchStored(id)
             if (!stored || !isOpen(opened)) return
-            // drawn while it was loading: that stays, and the newer version is offered
-            if (asked ? !mayReplace(before) : hasUnsavedChanges()) return setNewerVersion(answer)
+            // drawn while it was loading: that stays, and both are put together
+            if (asked ? !mayReplace(before) : hasUnsavedChanges()) return asked ? setNewerVersion(answer) : onNewerVersion(answer)
             acceptVersion(id, stored.etag)
             followProject(normalizeProject(stored.document))
+            onServer(id, normalizeProject(stored.document))
             setStatusMessage(answer?.savedBy ? t('presence.followed', {name: answer.savedBy}) : t('presence.followedAnonymous'))
         } catch {
             setStatusMessage(t('app.loadFailed'))
@@ -710,7 +815,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const others = usePresence({
         projectId,
         isDirty: hasUnsavedChanges,
-        onNewerVersion: (answer) => (hasUnsavedChanges() ? setNewerVersion(answer) : loadNewerVersion(answer)),
+        onNewerVersion,
     })
     const removeProject = async (summary) => {
         if (!window.confirm(t('app.confirmTrash', {name: summary.name || t('projects.defaultName', {number: summary.id})}))) return
@@ -742,7 +847,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         }
         if (current) {
             const document = await fetchProject(summary.id)
-            if (document) followProject(normalizeProject(document))
+            if (document) {
+                followProject(normalizeProject(document))
+                onServer(summary.id, normalizeProject(document))
+            }
         }
         setStatusMessage(t('app.versionRestored', {version, number: summary.id}))
         setProjectListKey((key) => key + 1)
@@ -1200,6 +1308,17 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                         setPriceListToOpen(id ?? null)
                         setAccountSection('prices')
                         setTab(ACCOUNT_TAB)
+                    }}
+                />
+            )}
+            {mergeQuestion && (
+                <MergeDialog
+                    question={mergeQuestion}
+                    mine={project}
+                    onDone={(choices) => finishMerge(mergeQuestion, mergeProjects(mergeQuestion.base, latestProject.current, mergeQuestion.theirs, choices).project)}
+                    onClose={() => {
+                        setMergeQuestion(null)
+                        setNewerVersion({savedBy: mergeQuestion.name})
                     }}
                 />
             )}

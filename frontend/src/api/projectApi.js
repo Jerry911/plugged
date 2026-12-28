@@ -108,12 +108,13 @@ export const createProject = async (project, {offlineError = false, onRefused} =
  * keepalive: the request goes on when the page is closed (an automatic save on leaving); browsers allow that only for small bodies.
  * version: the version it is based on, when not the one this browser knows (a save kept on the device without a connection, offline/sync.js).
  * onRefused(status): the server did not store it for another reason. onStored(): it was stored; awaited before the next save of this project.
+ * onVersion(etag): gets the new version instead of this browser knowing it from now on, for a document that is not the one in the editor.
  * Without a connection the failed fetch() is thrown.
  */
 export const saveProject = (id, project, options = {}) => inTurn(id, () => sendProject(id, project, options))
 
 /** saveProject without waiting for its turn, for a caller that has it already (offline/sync.js). */
-export const sendProject = async (id, project, {keepalive = false, onConflict, onRefused, onStored, version} = {}) => {
+export const sendProject = async (id, project, {keepalive = false, onConflict, onRefused, onStored, onVersion, version} = {}) => {
     const key = String(id)
     underWay.set(key, (underWay.get(key) || 0) + 1)
     try {
@@ -128,7 +129,8 @@ export const sendProject = async (id, project, {keepalive = false, onConflict, o
             body,
         )
         if (response.ok) {
-            rememberVersion(id, response)
+            if (onVersion) onVersion(response.headers?.get?.('ETag') || undefined)
+            else rememberVersion(id, response)
             await onStored?.()
         } else if (response.status === 409) onConflict?.()
         else onRefused?.(response.status)

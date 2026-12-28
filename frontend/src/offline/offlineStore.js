@@ -3,8 +3,8 @@
 // Working without a connection (the PWA, see offline/sw.js): a save that cannot reach the server is kept on this device (IndexedDB) and
 // sent later (offline/sync.js). One entry per project and user: a newer save of the same project replaces the older one, but keeps the
 // version of the server it was based on, so the server can still tell whether somebody else saved in between.
-// An entry: {key, userId, id (null: a project that was never on the server), localId, version (the ETag it is based on), name, document,
-// savedAt}. Without IndexedDB (an old browser, the unit tests) the entries live in memory for as long as the page is open.
+// An entry: {key, userId, id (null: a project that was never on the server), localId, version (the ETag it is based on), base (the project as
+// it was in that version, to put this work together with that of somebody else), name, document, savedAt}. Without IndexedDB (an old browser, the unit tests) the entries live in memory for as long as the page is open.
 
 const DATABASE = 'plugged-offline',
     STORE = 'pending',
@@ -57,14 +57,14 @@ export const pendingKey = (userId, id, localId) => userId + ':' + (id != null ? 
 export const newLocalId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
 /**
- * Keeps a save on this device: {userId, id, localId, version, name, document}. An entry that is already there for this project keeps its
- * version (the one the first unsent change was based on). Resolves to the stored entry.
+ * Keeps a save on this device: {userId, id, localId, version, base, name, document}. An entry that is already there for this project keeps its
+ * version and base (the ones the first unsent change was based on). Resolves to the stored entry.
  */
 export const keepSave = (save) =>
     transaction('readwrite', async (store) => {
         const key = pendingKey(save.userId, save.id, save.localId),
             earlier = await read(store, key),
-            entry = {...save, key, version: earlier ? earlier.version : save.version, savedAt: Date.now()}
+            entry = {...save, key, version: earlier ? earlier.version : save.version, base: earlier ? earlier.base : save.base, savedAt: Date.now()}
         await write(store, entry)
         return entry
     })
@@ -74,14 +74,14 @@ export const pendingSaves = async (userId) => ((await transaction('readonly', al
 
 /**
  * The entry was sent (the server answered with `version`): it goes, unless a newer save replaced it in the meantime; that one is now based
- * on the version just stored.
+ * on the version just stored (`base`: that project).
  */
-export const sentSave = (entry, version) =>
+export const sentSave = (entry, version, base = entry.document) =>
     transaction('readwrite', async (store) => {
         const current = await read(store, entry.key)
         if (!current) return
         if (current.savedAt === entry.savedAt) await remove(store, entry.key)
-        else await write(store, {...current, version})
+        else await write(store, {...current, version, base})
     })
 
 /**
@@ -93,7 +93,7 @@ export const createdSave = (entry, id, version) =>
         if (!current) return
         await remove(store, entry.key)
         if (current.savedAt !== entry.savedAt) {
-            const moved = {...current, id, version, key: pendingKey(current.userId, id)}
+            const moved = {...current, id, version, base: entry.document, key: pendingKey(current.userId, id)}
             await write(store, moved)
         }
     })

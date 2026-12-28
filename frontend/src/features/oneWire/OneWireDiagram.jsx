@@ -40,6 +40,7 @@ import {inOneWire} from '../../model/wiring.js'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import StructureTree from './StructureTree.jsx'
 import {useFillHeight, useNarrowScreen} from '../../hooks/useFillHeight.js'
+import {useSelectionReport} from '../../hooks/useSelectionReport.js'
 import {openQuestions} from '../../model/project.js'
 import {withoutFeeds} from '../../model/boardFeeds.js'
 import {moveBehind, newGroup, placeOfCircuit} from '../../model/differentials.js'
@@ -121,12 +122,13 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
 }
 
 /**
+ * onSelect(id or null): what is selected changed (side by side the plan shows it too).
  * pageIndex = the eendraadschema page that is shown. focus = {id} of an element to select and scroll to (e.g. from a check message),
  * onFocused() is called once it is handled. onFooter(field) opens the Kaderinfo.
  */
 // keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here. compact: half a screen, no room
 // for a column at the right. onGoTo(pageIndex, id): shows and selects an element, also of another page
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, compact = false}) {
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, compact = false, onSelect}) {
     const {t} = useTranslation()
     const page = project.een[pageIndex],
         tree = page.tree,
@@ -180,6 +182,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     useEffect(() => {
         if (selectedId) unfold(ancestorIdsOf(tree, selectedId) || [])
     }, [selectedId])
+    useSelectionReport(selectedId, onSelect)
     const setTree = (newTree) => setProject({...project, een: project.een.map((existing, index) => (index === pageIndex ? {...existing, tree: newTree} : existing))}),
         selected = selectedId && findNode(tree, selectedId)
     // zoom asked on a sheet: remember which part of that sheet is in view, the layout effect below brings it back after the new size is drawn

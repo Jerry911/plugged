@@ -38,6 +38,7 @@ import {UnderlayError, underlayFromFile} from './underlayImage.js'
 import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
+import {useSelectionReport} from '../../hooks/useSelectionReport.js'
 import {ComponentPalette, matchesSearch, UnplacedPanel} from './SituationPanels.jsx'
 import {pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
 import PlanViewBar from './PlanViewBar.jsx'
@@ -227,6 +228,7 @@ export default function SituationSchema({
     onStarted = () => {},
     view: givenView,
     onView,
+    onSelect,
 }) {
     const {t} = useTranslation()
     const wiring = listKey === 'wire',
@@ -345,6 +347,8 @@ export default function SituationSchema({
         ),
         // the items that can be seen, as large as they are drawn
         visibleItems = () => itemsOfKinds(project, shownItems(page), kinds, nodes, selection.map((entry) => entry.id))
+    // one symbol of the eendraadschema chosen: side by side that schema shows it too
+    useSelectionReport((selection.length === 1 && items.find((item) => item.id === selection[0].id)?.node) || null, onSelect)
     const lingerGrid = () => {
         clearTimeout(gridTimer.current)
         setGridLingers(true)

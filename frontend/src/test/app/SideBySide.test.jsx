@@ -38,6 +38,9 @@ const mount = async (project = PROJECT) => {
 
 beforeEach(() => {
     localStorage.clear()
+    // jsdom does not scroll
+    Element.prototype.scrollBy = () => {}
+    window.scrollBy = () => {}
     window.innerWidth = 1600
 })
 
@@ -267,3 +270,50 @@ test('side by side the sheets of the situatieschema are changed with its own she
     expect(byId('sit-item-i2')).toBeTruthy()
 })
 
+
+// two circuits: one on the ground floor, one upstairs
+const FOLLOW = {
+    een: [
+        {id: 'p1', name: 'Kast', tree: board(1, [{id: 'k1', type: 'kring', p: {tekst: 'Keuken'}, children: [{id: 's1', type: 'stopcontact', p: {}, children: []}]}])},
+        {id: 'p2', name: 'Zolder', tree: board(2, [{id: 'k2', type: 'kring', p: {tekst: 'Zolder'}, children: [{id: 's2', type: 'stopcontact', p: {}, children: []}]}])},
+    ],
+    sit: [
+        {id: 'g', name: 'Gelijkvloers', walls: [], items: [{id: 'i1', kind: 'sym', node: 's1', x: 100, y: 80, r: 0}]},
+        {id: 'v', name: 'Verdieping', walls: [], items: [{id: 'i2', kind: 'sym', node: 's2', x: 120, y: 60, r: 0}]},
+    ],
+    footer: {},
+}
+test('side by side a circuit chosen in the eendraadschema stands out on the plan, on its floor; letting go of it shows everything again', async () => {
+    await mount(FOLLOW)
+    clickId('btn-duo')
+    clickId('eds-tree-k1')
+    expect(getById('sit-view-circuit')).toHaveValue('k1')
+    // the circuit of the other board is upstairs
+    clickId('eds-page-2')
+    clickId('eds-tree-k2')
+    expect(getById('sit-page-2')).toHaveClass('on')
+    expect(getById('sit-view-circuit')).toHaveValue('k2')
+    clickId('eds-close')
+    expect(getById('sit-view-circuit')).toHaveValue('')
+    // another page of the schema: nothing is chosen there
+    clickId('eds-tree-k2')
+    clickId('eds-page-1')
+    expect(getById('sit-view-circuit')).toHaveValue('')
+})
+test('a symbol chosen on the plan is shown in the eendraadschema, on its page, and the plan does not fade', async () => {
+    await mount(FOLLOW)
+    clickId('btn-duo')
+    clickId('eds-page-2')
+    fireEvent.pointerDown(getById('duo-plan'))
+    fireEvent.pointerDown(getById('sit-item-i1'), {clientX: 100, clientY: 80})
+    fireEvent.pointerUp(getById('sit-sheet'))
+    expect(getById('eds-page-1')).toHaveClass('on')
+    await waitFor(() => expect(getById('eds-props')).toBeInTheDocument())
+    expect(getById('sit-view-circuit')).toHaveValue('')
+})
+test('one schema on the screen: a choice changes nothing on the other', async () => {
+    await mount(FOLLOW)
+    clickId('eds-tree-k1')
+    clickId('tab-sit')
+    expect(getById('sit-view-circuit')).toHaveValue('')
+})

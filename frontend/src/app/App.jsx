@@ -5,7 +5,8 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import OneWireDiagram, {BESIDE_WIDTH} from '../features/oneWire/OneWireDiagram.jsx'
 import SituationSchema from '../features/situation/SituationSchema.jsx'
-import {WHOLE_PLAN} from '../model/planView.js'
+import {nodePlaces} from '../model/circuitPoints.js'
+import {planPoints, WHOLE_PLAN} from '../model/planView.js'
 import AuthGate from '../features/auth/AuthGate.jsx'
 import {fetchRuleSettings, fetchUsers, fetchTheme} from '../api/authApi.js'
 import {ExportDialog, IMPORT_ACCEPT, importKind} from '../features/project/ExportDialog.jsx'
@@ -45,6 +46,7 @@ import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
 import {isSound, mergeProjects} from '../model/merge.js'
 import {circuitRows} from '../model/circuitRows.js'
+import {findNode} from '../model/tree.js'
 import {readiness} from '../model/workList.js'
 import MergeDialog from '../features/merge/MergeDialog.jsx'
 import {readSetting, writeSetting} from '../hooks/settings.js'
@@ -1028,6 +1030,36 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setTab(next)
         scrollTo?.(0, 0)
     }
+    // Side by side the two schemas follow each other: a circuit (or something on it) chosen in the eendraadschema stands out on the plan, on the
+    // floor it is on; a symbol chosen on the plan is shown in the eendraadschema.
+    const linkedCircuit = useRef(''),
+        chosenOnPlan = useRef(null)
+    // the circuit that stood out because of the schema no longer does; one the user chose above the plan himself stays
+    const showWholePlan = () => {
+        const before = linkedCircuit.current
+        linkedCircuit.current = ''
+        if (before) setPlanView((view) => (view.circuit === before ? {...view, circuit: ''} : view))
+    }
+    const followSchema = (id) => {
+        if (!duoShown || duoPlanTab !== SITUATION_TAB || (id && id === chosenOnPlan.current)) return
+        if (id) chosenOnPlan.current = null
+        const circuit = (id && nodePlaces(project).get(id)?.circuit?.id) || '',
+            sheets = circuit ? [...new Set(planPoints(project).filter((point) => point.circuit === circuit).map((point) => point.page))] : []
+        if (!sheets.length) return showWholePlan()
+        linkedCircuit.current = circuit
+        setPlanView((view) => ({...view, circuit}))
+        if (!sheets.includes(shownSituationPage)) setSituationPage(Math.min(...sheets))
+    }
+    const followPlan = (id) => {
+        if (!duoShown || !id) return
+        const page = project.een.findIndex((candidate) => findNode(candidate.tree, id))
+        if (page < 0) return
+        // (the plan does not fade around a symbol somebody is about to move)
+        showWholePlan()
+        chosenOnPlan.current = id
+        setOneWirePage(page)
+        setFocus({id, requestedAt: Date.now()})
+    }
     // A step of the work list or a circuit leads somewhere: {to: 'circuits' | 'schema' | 'plan' | 'inspect' | 'footer' | 'verify', circuit, filter,
     // view, node, page, field, section}. The pages read what is for them from `target`.
     const navigate = (next) => {
@@ -1121,6 +1153,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 }}
                 keyboard={keyboard}
                 compact={duoShown && (windowWidth * duoSplit) / 100 < BESIDE_WIDTH}
+                onSelect={followSchema}
             />
         </>
     )
@@ -1146,6 +1179,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onStarted={() => setPlanStart(null)}
                 view={planView}
                 onView={setPlanView}
+                onSelect={followPlan}
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}

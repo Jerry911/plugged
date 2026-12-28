@@ -84,3 +84,19 @@ test('on a full HD screen the eendraadschema keeps its half for the drawing: the
     await expect(page.locator('#eds-right')).toHaveCount(0)
     expect((await page.locator('#eds-sheet-1').boundingBox()).width).toBeGreaterThan(640)
 })
+test('the two halves follow each other: a circuit chosen in the eendraadschema stands out on the plan, a symbol on the plan is found in the schema', async ({page, app, backend}) => {
+    await page.setViewportSize({width: 1920, height: 1080})
+    const doc = plan()
+    // the socket of circuit K upstairs, on a second plan
+    doc.sit.push({id: 's2', name: 'Verdieping', walls: [], items: [placed('S', 120, 90)]})
+    await app.open(backend, doc)
+    await page.locator('#btn-duo').click()
+    await page.locator('#duo-een [data-nid="K"]').first().click()
+    await expect(page.locator('#sit-page-2')).toHaveClass(/on/)
+    await expect(page.locator('#sit-view-circuit')).toHaveValue('K')
+    // a symbol on the ground floor: found in the schema, and nothing fades around it
+    await page.locator('#sit-page-1').click()
+    const point = await app.sheetPoint(200, 60, '#sit-sheet')
+    await page.mouse.click(point.x, point.y)
+    await expect(page.locator('#sit-view-circuit')).toHaveValue('')
+})

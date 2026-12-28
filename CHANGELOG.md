@@ -43,6 +43,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - *Kringen* › *Testen*: a test round for a phone. Choose a board, switch one breaker off, and tap on the plan or in the list what has no power any more. What went off without being drawn on that circuit is added there and then: a loose symbol of the plan, a point of another circuit, or something new. Every tap is kept, the round goes on where it was. A circuit counts as tested only when you say so and every point on it was seen, with the date; what is drawn on it afterwards is pointed out.
 - *Kringen* › *Kabels*: the cable, its placement and conduit of all circuits in one table, for many circuits at once. The cable that usually goes with a breaker is offered in grey and counts only when you take it over; one that is too thin says so. The sensitivity and type of every differentieel are there too.
 - Two people on the same project, or one on two devices: what both changed is put together, also when one of them worked without a connection. Only where both changed the same thing in different ways you choose which one stays.
+- Side by side the two schemas follow each other: a circuit chosen in the eendraadschema stands out on the plan, on its floor, and a symbol chosen on the plan is found in the eendraadschema.
 
 ### Changed
 

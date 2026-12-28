@@ -68,8 +68,8 @@ export default function StructureTree({project, tree, selectedId, onSelect, fold
                     <span className="tree-name" style={isMainLevel ? {fontWeight: 600} : undefined}>
                         {nodeName(project, node)}
                     </span>
-                    <small style={{color: '#666'}}>{node.info}</small>
-                    {!open && <small style={{color: '#666'}}>(+{hiddenCount})</small>}
+                    <small className="tree-info">{node.info}</small>
+                    {!open && <small className="tree-info">(+{hiddenCount})</small>}
                 </div>,
                 ...(open ? rows(node.children, depth + 1) : []),
             ]

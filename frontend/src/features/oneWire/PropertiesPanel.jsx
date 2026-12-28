@@ -6,7 +6,7 @@ import CircuitCalculation from './CircuitCalculation.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
 import {feedChoices} from '../../model/boardFeeds.js'
 import {CABLES} from '../../model/generateOneWire.js'
-import {useRef} from 'react'
+import {useRef, useState} from 'react'
 import {differentialNote, differentialProperties, differentialText} from '../../model/differentialValues.js'
 import {differentialSpecs} from '../../model/boardLayout.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
@@ -22,6 +22,25 @@ import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
 import {useSimpleView} from '../../hooks/useSimpleView.js'
 
 const fullWidth = {width: '100%', boxSizing: 'border-box'}
+// rarely used fields kept behind "Meer" so the main controls stay calm
+const SECONDARY_KEYS = new Set(['kortsl', 'nr'])
+
+function MoreFields({id, label, defaultOpen = false, children}) {
+    const [open, setOpen] = useState(defaultOpen)
+    return (
+        <details id={id} className="props-more" open={open}>
+            <summary
+                onClick={(event) => {
+                    event.preventDefault()
+                    setOpen((was) => !was)
+                }}
+            >
+                {label}
+            </summary>
+            <div className="props-more-body">{children}</div>
+        </details>
+    )
+}
 
 // The title of an insert button: what it does, or why it cannot be used.
 const insertTitle = (t, possible, isEmpty, whatItDoes, whyNot) => (possible ? t(whatItDoes) : isEmpty ? t('oneWire.insert.chooseTypeFirst') : t(whyNot))
@@ -89,7 +108,21 @@ export default function PropertiesPanel({
     if (note) noteSeen.current = node.id
     const noteShown = noteSeen.current === node.id,
         // the simple view leaves the free specs out where there are none; a fuse has nothing else
-        specsShown = !simple || node.type === 'zekering' || textSeen.current === node.id
+        specsShown = !simple || node.type === 'zekering' || textSeen.current === node.id,
+        allFields = fieldsOf(node),
+        primaryFields = allFields.filter((field) => !SECONDARY_KEYS.has(field.key)),
+        secondaryFields = allFields.filter((field) => SECONDARY_KEYS.has(field.key)),
+        // a type select that can actually change the symbol stays at the top; read-only types go under "Meer"
+        typeInMore = !swapTypes.length && !isEmpty,
+        specsInMore = node.type !== 'kring' && node.type !== 'diff' && node.type !== 'zekering' && specsShown,
+        spdInMore = node.type === 'aansluiting',
+        hasMore = secondaryFields.length > 0 || typeInMore || specsInMore || spdInMore || canCountWithSocket,
+        moreDefaultOpen =
+            (secondaryFields.some((field) => field.key === 'kortsl') && properties.kortsl != null && String(properties.kortsl).trim() !== '' && String(properties.kortsl).trim() !== '3') ||
+            (secondaryFields.some((field) => field.key === 'nr') && !!properties.nr) ||
+            (spdInMore && !!properties.overspanning) ||
+            (canCountWithSocket && !!properties.samen) ||
+            (specsInMore && !!node.info)
     const shortField = ({key, label, maxLength}) => (
         <label key={key} style={{display: 'flex', alignItems: 'center', gap: 8}}>
             <span style={{minWidth: '8.5em'}}>{t(label)}</span>
@@ -150,8 +183,51 @@ export default function PropertiesPanel({
                     ))}
                 </datalist>
             )}
+            {key === 'tekst' && node.type === 'kring' && roomNames && roomNames !== properties.tekst && (
+                <button id="eds-rooms" type="button" className="linkbtn" title={t('oneWire.roomsTitle')} onClick={() => onPropertyChange('tekst', roomNames)}>
+                    {t('oneWire.roomsFromPlan', {rooms: roomNames})}
+                </button>
+            )}
         </label>
     )
+    const typeSelect = (
+        <label>
+            {t('oneWire.type')}
+            <select
+                id="eds-type"
+                aria-label={t('oneWire.type')}
+                value={node.type}
+                disabled={!swapTypes.length}
+                onChange={(event) => onTypeChange(event.target.value)}
+                style={fullWidth}
+            >
+                {isEmpty && <option value={EMPTY_TYPE.k}>{t('oneWire.chooseSymbol')}</option>}
+                {swapTypes.length
+                    ? swapCategories.map((category) => (
+                          <optgroup key={category} label={categoryName(category)}>
+                              {swapTypes
+                                  .filter((candidate) => candidate.cat === category)
+                                  .map((candidate) => (
+                                      <option key={candidate.k} value={candidate.k}>
+                                          {symbolName(candidate)}
+                                      </option>
+                                  ))}
+                          </optgroup>
+                      ))
+                    : !isEmpty && <option value={node.type}>{symbolName(symbolType)}</option>}
+            </select>
+        </label>
+    )
+    const renderRows = (fields) =>
+        fieldRows(fields).map((row) =>
+            row.short ? (
+                <div key={row.fields[0].key} id={'eds-short-' + row.fields[0].key} style={{display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4}}>
+                    {row.fields.map(shortField)}
+                </div>
+            ) : (
+                row.fields.map((field) => (field.key === 'plaatsing' ? placementField(field) : wideField(field)))
+            ),
+        )
     return (
         <PropertiesBox
             id="eds-props"
@@ -166,32 +242,7 @@ export default function PropertiesPanel({
                 {node.type === 'kring' ? t('oneWire.letter') : t('oneWire.text')}
                 <input id="eds-label" value={node.label} onChange={(event) => onLabelChange(event.target.value)} style={fullWidth} />
             </label>
-            <label>
-                {t('oneWire.type')}
-                <select
-                    id="eds-type"
-                    aria-label={t('oneWire.type')}
-                    value={node.type}
-                    disabled={!swapTypes.length}
-                    onChange={(event) => onTypeChange(event.target.value)}
-                    style={fullWidth}
-                >
-                    {isEmpty && <option value={EMPTY_TYPE.k}>{t('oneWire.chooseSymbol')}</option>}
-                    {swapTypes.length
-                        ? swapCategories.map((category) => (
-                              <optgroup key={category} label={categoryName(category)}>
-                                  {swapTypes
-                                      .filter((candidate) => candidate.cat === category)
-                                      .map((candidate) => (
-                                          <option key={candidate.k} value={candidate.k}>
-                                              {symbolName(candidate)}
-                                          </option>
-                                      ))}
-                              </optgroup>
-                          ))
-                        : !isEmpty && <option value={node.type}>{symbolName(symbolType)}</option>}
-                </select>
-            </label>
+            {!typeInMore && typeSelect}
             {node.type === 'bord' && (
                 <label>
                     <input id="eds-earthed" type="checkbox" checked={!!properties.geaard} onChange={(event) => onPropertyChange('geaard', event.target.checked)} />{' '}
@@ -210,12 +261,6 @@ export default function PropertiesPanel({
                             </option>
                         ))}
                     </select>
-                </label>
-            )}
-            {node.type === 'aansluiting' && (
-                <label>
-                    <input id="eds-spd" type="checkbox" checked={!!properties.overspanning} onChange={(event) => onPropertyChange('overspanning', event.target.checked)} />{' '}
-                    {t('oneWire.surgeProtection')}
                 </label>
             )}
             {node.type === 'kring' && (
@@ -253,21 +298,8 @@ export default function PropertiesPanel({
                     {t('oneWire.addGroup')}
                 </button>
             )}
-            {fieldRows(fieldsOf(node)).map((row) =>
-                row.short ? (
-                    <div key={row.fields[0].key} id={'eds-short-' + row.fields[0].key} style={{display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4}}>
-                        {row.fields.map(shortField)}
-                    </div>
-                ) : (
-                    row.fields.map((field) => (field.key === 'plaatsing' ? placementField(field) : wideField(field)))
-                ),
-            )}
+            {renderRows(primaryFields)}
             {node.type === 'kring' && <CircuitCalculation project={project} node={node} onPropertyChange={onPropertyChange} />}
-            {node.type === 'kring' && roomNames && roomNames !== properties.tekst && (
-                <button id="eds-rooms" type="button" className="linkbtn" title={t('oneWire.roomsTitle')} onClick={() => onPropertyChange('tekst', roomNames)}>
-                    {t('oneWire.roomsFromPlan', {rooms: roomNames})}
-                </button>
-            )}
             {socketStack && (
                 <label>
                     <div>
@@ -282,15 +314,6 @@ export default function PropertiesPanel({
                     <div>
                         <input id="eds-waterproof" type="checkbox" checked={!!properties.h} onChange={(event) => onPropertyChange('h', event.target.checked)} />{' '}
                         {t('oneWire.waterproof')}
-                    </div>
-                </label>
-            )}
-            {/* one with the socket it hangs behind: Controleer counts them as one of the 8 of a circuit (model/rules.js: circuitPoints) */}
-            {canCountWithSocket && (
-                <label title={t('oneWire.withSocketHint')}>
-                    <div>
-                        <input id="eds-with-socket" type="checkbox" checked={!!properties.samen} onChange={(event) => onPropertyChange('samen', event.target.checked)} />{' '}
-                        {t('oneWire.withSocket')}
                     </div>
                 </label>
             )}
@@ -317,7 +340,7 @@ export default function PropertiesPanel({
                         onChange={(event) => onPropertyChange('details', event.target.value)}
                         style={{...fullWidth, resize: 'vertical', fontFamily: 'inherit'}}
                     />
-                    <small style={{color: '#666'}}>{t('oneWire.detailsHint')}</small>
+                    <small className="props-hint">{t('oneWire.detailsHint')}</small>
                 </label>
             )}
             {/* what the text of a differentieel says more than its fields (selective, a question mark) */}
@@ -331,7 +354,7 @@ export default function PropertiesPanel({
                     style={{...fullWidth, marginTop: 4}}
                 />
             )}
-            {node.type !== 'kring' && node.type !== 'diff' && specsShown && (
+            {node.type === 'zekering' && specsShown && (
                 <input
                     id="eds-specs"
                     placeholder={t('oneWire.specsPlaceholder')}
@@ -340,6 +363,37 @@ export default function PropertiesPanel({
                     onChange={(event) => onInfoChange(event.target.value)}
                     style={{...fullWidth, marginTop: 4}}
                 />
+            )}
+            {hasMore && (
+                <MoreFields key={node.id} id="eds-more" label={t('editorUi.moreFields')} defaultOpen={moreDefaultOpen}>
+                    {renderRows(secondaryFields)}
+                    {spdInMore && (
+                        <label>
+                            <input id="eds-spd" type="checkbox" checked={!!properties.overspanning} onChange={(event) => onPropertyChange('overspanning', event.target.checked)} />{' '}
+                            {t('oneWire.surgeProtection')}
+                        </label>
+                    )}
+                    {/* one with the socket it hangs behind: Controleer counts them as one of the 8 of a circuit (model/rules.js: circuitPoints) */}
+                    {canCountWithSocket && (
+                        <label title={t('oneWire.withSocketHint')}>
+                            <div>
+                                <input id="eds-with-socket" type="checkbox" checked={!!properties.samen} onChange={(event) => onPropertyChange('samen', event.target.checked)} />{' '}
+                                {t('oneWire.withSocket')}
+                            </div>
+                        </label>
+                    )}
+                    {specsInMore && (
+                        <input
+                            id="eds-specs"
+                            placeholder={t('oneWire.specsPlaceholder')}
+                            aria-label={t('oneWire.specs')}
+                            value={node.info || ''}
+                            onChange={(event) => onInfoChange(event.target.value)}
+                            style={{...fullWidth, marginTop: 4}}
+                        />
+                    )}
+                    {typeInMore && typeSelect}
+                </MoreFields>
             )}
             {/* the simple view leaves out what is for special cases: empty symbols, turning, free specs */}
             {!simple && (

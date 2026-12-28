@@ -21,6 +21,8 @@ import {
 import {addSibling, emptyChoices, insertAt, insertTypes, parentOf, siblingTypes} from '../../model/insertion.js'
 import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
+import BottomDrawer from '../../components/BottomDrawer.jsx'
+import Icon from '../../components/Icon.jsx'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {BoardSheet} from './BoardSheet.jsx'
 import {DISTRIBUTION_TYPES} from './elementFields.js'
@@ -128,8 +130,13 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
  */
 // keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here. compact: half a screen, no room
 // for a column at the right. onGoTo(pageIndex, id): shows and selects an element, also of another page
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, compact = false, onSelect}) {
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, compact = false, mobileEdit = false, onSelect}) {
     const {t} = useTranslation()
+    const narrow = useNarrowScreen()
+    const [mobileSheet, setMobileSheet] = useState(null)
+    useEffect(() => {
+        if (!narrow || !mobileEdit) setMobileSheet(null)
+    }, [narrow, mobileEdit])
     const page = project.een[pageIndex],
         tree = page.tree,
         // symbols only meant for the bedradingsschema (contacts, furniture, ...) are not offered here
@@ -447,8 +454,8 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
         }
     })()
     // the palette and Opbouw reach to the bottom of the window; Opbouw takes the room that is left and scrolls inside
-    useFillHeight(sidePanel)
-    useFillHeight(rightPanel, 10, besides)
+    useFillHeight(sidePanel, 10, !narrow)
+    useFillHeight(rightPanel, 10, !narrow && besides)
     // the elements that still have a question mark in their text or values, on all pages: the button walks through them
     const questions = openQuestions(project)
     const nextQuestion = () => {
@@ -497,6 +504,154 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
             onAddGroup={BOARD_TYPES.includes(selected.type) ? addGroup : undefined}
             />
     )
+    const drawingPane = (
+        <div className={draggedType ? 'main eds-dragging' : 'main'} ref={drawing}>
+            {sheets.map((sheet) => (
+                <div
+                    key={sheet.number}
+                    id={`eds-sheet-${sheet.number}`}
+                    style={{position: 'relative', width: zoom < 1 ? `${zoom * 100}%` : '100%', marginBottom: 10}}
+                    onDragOver={onDragOver(sheet.number)}
+                    onDragLeave={onDragLeave}
+                    onDrop={onDrop}
+                >
+                    <ZoomPane
+                        zoom={zoom}
+                        always
+                        onZoom={(level) => zoomOn(sheet.number, level)}
+                        style={zoom > 1 ? {maxHeight: `calc(100vh - ${2 * ZOOM_TOP_MARGIN}px)`} : undefined}
+                    >
+                        <div style={{width: `${Math.max(zoom, 1) * 100}%`, position: 'relative'}}>
+                            <BoardSheet
+                                project={project}
+                                page={sheet.page}
+                                board={sheet.board}
+                                slice={sheet.slice}
+                                number={sheet.number}
+                                total={sheet.total}
+                                selected={selectedId}
+                                onSelect={setSelectedId}
+                                onFooter={onFooter}
+                                onDelete={removeSelected}
+                                sheetId={`eds-sheet-${sheet.number}-drawing`}
+                            />
+                            {/* drop preview: the sheet as it would look after the drop, laid over the real one (which keeps receiving the drag events) */}
+                            {dropPreview && dropPreview.sheetNumber === sheet.number && dropPreview.sheet && (
+                                <div id="eds-drop-preview" style={{position: 'absolute', inset: 0, background: '#fff', pointerEvents: 'none', zIndex: 2}}>
+                                    <BoardSheet
+                                        project={project}
+                                        page={dropPreview.sheet.page}
+                                        board={dropPreview.sheet.board}
+                                        slice={dropPreview.sheet.slice}
+                                        number={sheet.number}
+                                        total={sheet.total}
+                                        ghost={GHOST_ID}
+                                        selected={!dropPreview.drawn && dropTarget.zone !== 'bus' ? dropTarget.id : null}
+                                        busHighlighted={!dropPreview.drawn && dropTarget.zone === 'bus'}
+                                        onFooter={onFooter}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </ZoomPane>
+                    <ZoomControls
+                        zoom={zoom}
+                        setZoom={(level) => zoomOn(sheet.number, level)}
+                        idPrefix={`eds-zoom-${sheet.number}`}
+                        className="ui zoomctl inset"
+                    />
+                </div>
+            ))}
+        </div>
+    )
+    if (narrow) {
+        return (
+            <div className={'row mobile-schema' + (mobileEdit ? ' mobile-editing' : ' mobile-viewing')}>
+                {drawingPane}
+                {mobileEdit && (
+                    <div id="eds-mobile-dock" className="ui mobile-dock" role="toolbar" aria-label={t('editorUi.editMode')}>
+                        <button
+                            id="eds-mobile-palette"
+                            type="button"
+                            className={'mobile-dock-btn' + (mobileSheet === 'palette' ? ' on' : '')}
+                            aria-expanded={mobileSheet === 'palette'}
+                            onClick={() => setMobileSheet((open) => (open === 'palette' ? null : 'palette'))}
+                        >
+                            <Icon name="add" size={18} />
+                            <span>{t('editorUi.openPalette')}</span>
+                        </button>
+                        <button
+                            id="eds-mobile-tree"
+                            type="button"
+                            className={'mobile-dock-btn' + (mobileSheet === 'tree' ? ' on' : '')}
+                            aria-expanded={mobileSheet === 'tree'}
+                            onClick={() => setMobileSheet((open) => (open === 'tree' ? null : 'tree'))}
+                        >
+                            <Icon name="list" size={18} />
+                            <span>{t('editorUi.openStructure')}</span>
+                        </button>
+                    </div>
+                )}
+                {mobileSheet === 'palette' && (
+                    <BottomDrawer id="eds-palette-drawer" title={t('editorUi.openPalette')} closeId="eds-palette-close" onClose={() => setMobileSheet(null)}>
+                        <div className="pal drawer-pal" data-tour="eds-palette" id="eds-palette">
+                            <SymbolPalette
+                                symbolTypes={symbolTypes}
+                                search={search}
+                                onSearch={setSearch}
+                                free={free}
+                                onFreeChange={setFree}
+                                onAdd={(symbolType) => {
+                                    addFromPalette(symbolType)
+                                    if (DISTRIBUTION_TYPES.includes(symbolType.k) || symbolType.k === 'kring') setMobileSheet(null)
+                                }}
+                                onDragStart={setDraggedType}
+                                onDragEnd={stopDrag}
+                            />
+                        </div>
+                    </BottomDrawer>
+                )}
+                {mobileSheet === 'tree' && (
+                    <BottomDrawer id="eds-tree-drawer" title={t('editorUi.openStructure')} closeId="eds-tree-close" onClose={() => setMobileSheet(null)}>
+                        <div className="pal drawer-pal">
+                            {questions.length > 0 && onGoTo && (
+                                <div className="treehead" style={{marginBottom: 6}}>
+                                    <span />
+                                    <button
+                                        id="eds-next-question"
+                                        type="button"
+                                        title={t('oneWire.nextQuestionTitle')}
+                                        onClick={() => {
+                                            nextQuestion()
+                                            setMobileSheet(null)
+                                        }}
+                                    >
+                                        {t('oneWire.nextQuestion', {count: questions.length})}
+                                    </button>
+                                </div>
+                            )}
+                            <StructureTree
+                                project={project}
+                                tree={tree}
+                                selectedId={selectedId}
+                                onSelect={(id) => {
+                                    setSelectedId(id)
+                                    setMobileSheet(null)
+                                }}
+                                folded={folded}
+                                onToggleFold={toggleFold}
+                            />
+                        </div>
+                    </BottomDrawer>
+                )}
+                {selected && !mobileSheet && (
+                    <BottomDrawer id="eds-props-drawer" backdrop={false} onClose={() => setSelectedId(null)}>
+                        {properties}
+                    </BottomDrawer>
+                )}
+            </div>
+        )
+    }
     return (
         <div className="row">
             <div className="side ui pal sticky-side fill" data-tour="eds-palette" id="eds-palette" ref={sidePanel}>
@@ -529,59 +684,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                     onToggleFold={toggleFold}
                 />
             </div>
-            <div className={draggedType ? 'main eds-dragging' : 'main'} ref={drawing}>
-                {sheets.map((sheet) => (
-                    <div
-                        key={sheet.number}
-                        id={`eds-sheet-${sheet.number}`}
-                        style={{position: 'relative', width: zoom < 1 ? `${zoom * 100}%` : '100%', marginBottom: 10}}
-                        onDragOver={onDragOver(sheet.number)}
-                        onDragLeave={onDragLeave}
-                        onDrop={onDrop}
-                    >
-                        <ZoomPane zoom={zoom} always style={zoom > 1 ? {maxHeight: `calc(100vh - ${2 * ZOOM_TOP_MARGIN}px)`} : undefined}>
-                            <div style={{width: `${Math.max(zoom, 1) * 100}%`, position: 'relative'}}>
-                                <BoardSheet
-                                    project={project}
-                                    page={sheet.page}
-                                    board={sheet.board}
-                                    slice={sheet.slice}
-                                    number={sheet.number}
-                                    total={sheet.total}
-                                    selected={selectedId}
-                                    onSelect={setSelectedId}
-                                    onFooter={onFooter}
-                                    onDelete={removeSelected}
-                                    sheetId={`eds-sheet-${sheet.number}-drawing`}
-                                />
-                                {/* drop preview: the sheet as it would look after the drop, laid over the real one (which keeps receiving the drag events) */}
-                                {dropPreview && dropPreview.sheetNumber === sheet.number && dropPreview.sheet && (
-                                    <div id="eds-drop-preview" style={{position: 'absolute', inset: 0, background: '#fff', pointerEvents: 'none', zIndex: 2}}>
-                                        <BoardSheet
-                                            project={project}
-                                            page={dropPreview.sheet.page}
-                                            board={dropPreview.sheet.board}
-                                            slice={dropPreview.sheet.slice}
-                                            number={sheet.number}
-                                            total={sheet.total}
-                                            ghost={GHOST_ID}
-                                            selected={!dropPreview.drawn && dropTarget.zone !== 'bus' ? dropTarget.id : null}
-                                            busHighlighted={!dropPreview.drawn && dropTarget.zone === 'bus'}
-                                            onFooter={onFooter}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </ZoomPane>
-                        <ZoomControls
-                            zoom={zoom}
-                            setZoom={(level) => zoomOn(sheet.number, level)}
-                            idPrefix={`eds-zoom-${sheet.number}`}
-                            className="ui zoomctl inset"
-                        />
-                    </div>
-                ))}
-            </div>
+            {drawingPane}
             {roomBeside && (
                 <div id="eds-right" className={'rightpanel ui' + (besides ? '' : ' closed')}>
                     <button

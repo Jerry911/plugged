@@ -41,6 +41,12 @@ for (const [name, width, height] of [
             await app.open(backend, plan())
             await page.locator('#tab-sit').tap()
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+            const narrow = width <= 900
+            if (narrow) {
+                // narrow portrait opens in calm view mode; tap Bewerken to show the tool rail and drawers
+                await expect(page.locator('#sit-tools')).toHaveCount(0)
+                await page.locator('#sit-edit-toggle').tap()
+            }
             // a wall with three taps (the last one on the same point ends it)
             await page.locator('#sit-tool-wall').tap()
             // a finger does not hover: the grid is there before the first tap
@@ -59,13 +65,25 @@ for (const [name, width, height] of [
             await drag({x: box.x + box.width / 2, y: box.y + box.height / 2}, {x: box.x + box.width / 2 + 80, y: box.y + box.height / 2 + 50})
             const moved = (await app.save(backend)).sit[0].items.find((item) => item.node === 'B')
             expect(moved.x).toBeGreaterThan(200)
-            // portrait: the Eigenschappen lie along the bottom, and the page scrolls far enough that the list of what is not placed comes above them
-            const unplaced = page.locator('#sit-unplaced .compbtn')
-            const count = await unplaced.count()
-            // (a second tap puts it in the middle of the sheet)
-            await unplaced.first().tap()
-            await unplaced.first().tap()
-            await expect(unplaced).toHaveCount(count - 1)
+            // place an unplaced element (in portrait: through the slide-up drawer; in landscape: from the side panel)
+            if (narrow) {
+                await page.locator('#sit-mobile-unplaced').tap()
+                const unplaced = page.locator('#sit-unplaced .compbtn')
+                const count = await unplaced.count()
+                await unplaced.first().tap()
+                // first tap arms it and closes the drawer; tap the plan to place it
+                await tap(140, 120)
+                await page.locator('#sit-mobile-unplaced').tap()
+                await expect(page.locator('#sit-unplaced .compbtn')).toHaveCount(count - 1)
+                await page.locator('#sit-unplaced-drawer-close').tap()
+            } else {
+                const unplaced = page.locator('#sit-unplaced .compbtn')
+                const count = await unplaced.count()
+                // (a second tap puts it in the middle of the sheet)
+                await unplaced.first().tap()
+                await unplaced.first().tap()
+                await expect(unplaced).toHaveCount(count - 1)
+            }
             // a swipe that starts on the tool rail does not go back in the history nor scroll the page
             await page.evaluate(() => scrollTo(0, 0))
             const rail = await page.locator('#sit-tool-erase').boundingBox()

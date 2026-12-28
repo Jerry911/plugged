@@ -103,6 +103,7 @@ test.describe('editing properties', () => {
         await app.treeRow('Keuken stopcontact').click()
         await expect(page.locator('#eds-props')).toBeVisible()
         await page.locator('#eds-label').fill('Living stopcontact')
+        await page.locator('#eds-more summary').click()
         await page.locator('#eds-specs').fill('3G2,5')
         await page.locator('#eds-type').selectOption('stopcontact2')
         const saved = await app.save(backend)

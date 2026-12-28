@@ -134,7 +134,6 @@
 /* the calm sheet bar above a schema: strictly one line with horizontally scrolling tabs, + blad, Controleer and a ⋯ menu */
 .pagebar {
     position: relative;
-    z-index: 15;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -628,6 +627,18 @@
     }
 }
 
+/* keep the top bar inside 1080px tablet landscape even when status chips (Offline, presence) are shown */
+@media (max-width: 1140px) {
+    .topbar {
+        padding: 0 8px;
+        gap: 4px
+    }
+
+    .topbar .duo-switch span {
+        display: none
+    }
+}
+
 @media (max-width: 1320px) {
     .bar #btn-footer .bar-text {
         display: none
@@ -677,6 +688,10 @@
         min-height: 52px;
         padding: 4px 8px;
         gap: 6px
+    }
+
+    .pagebar.narrow .pagebar-picker-wrap {
+        margin-right: auto
     }
 
     .pagebar.narrow > button,
@@ -780,24 +795,230 @@
         margin: 6px
     }
 
-    /* the Eigenschappen of the selection: a sheet along the bottom of the screen, always in reach, over the drawing */
-    .side .props {
+    /* mobile schema view/edit mode: drawing takes full screen between PageBar and .bottomnav */
+    .row.mobile-schema {
+        padding: 4px 6px 10px;
+        gap: 6px
+    }
+
+    .row.mobile-schema.mobile-editing {
+        padding-bottom: 68px
+    }
+
+    /* mobile bottom edit dock: sits right above .bottomnav and stays reachable even while a drawer is open */
+    .mobile-dock {
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 0;
-        z-index: 30;
-        margin: 0;
-        max-height: 50vh;
-        overflow-y: auto;
-        border-width: 2px 0 0;
-        box-shadow: 0 -6px 18px #0003
+        bottom: calc(var(--bottomnav-height, 60px) + env(safe-area-inset-bottom, 0px));
+        z-index: 46;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 56px;
+        box-sizing: border-box;
+        padding: 6px 10px;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        box-shadow: 0 -2px 10px rgba(15, 23, 42, .08)
     }
 
-    /* ...and while it is open the page can scroll that much further, so nothing at the bottom (the list of what is not placed yet) stays
-       hidden under it */
-    body:has(.side .props) {
-        padding-bottom: 50vh
+    .mobile-dock-btn {
+        flex: 1 1 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 12px;
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        font-weight: 560;
+        white-space: nowrap
+    }
+
+    .mobile-dock-btn.on {
+        background: var(--select);
+        border-color: var(--primary);
+        color: var(--text);
+        font-weight: 650
+    }
+
+    /* slide-up bottom sheet drawer positioned strictly above .bottomnav (and above .mobile-dock while editing) */
+    .drawer-backdrop {
+        position: fixed;
+        inset: 0 0 calc(var(--bottomnav-height, 60px) + env(safe-area-inset-bottom, 0px)) 0;
+        z-index: 44;
+        background: rgba(15, 23, 42, .32)
+    }
+
+    .mobile-editing .drawer-backdrop {
+        bottom: calc(var(--bottomnav-height, 60px) + 56px + env(safe-area-inset-bottom, 0px))
+    }
+
+    .bottom-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(var(--bottomnav-height, 60px) + env(safe-area-inset-bottom, 0px));
+        z-index: 45;
+        display: flex;
+        flex-direction: column;
+        max-width: 100vw;
+        max-height: calc(52dvh - var(--bottomnav-height, 60px) * 0.25);
+        box-sizing: border-box;
+        background: var(--surface);
+        color: var(--text);
+        border-top: 1px solid var(--border-strong);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 28px rgba(15, 23, 42, .22);
+        animation: drawer-up .14s ease-out
+    }
+
+    .mobile-editing .bottom-drawer {
+        bottom: calc(var(--bottomnav-height, 60px) + 56px + env(safe-area-inset-bottom, 0px));
+        max-height: 58dvh
+    }
+
+    .bottom-drawer.modal {
+        max-height: calc(68dvh - var(--bottomnav-height, 60px) * 0.25)
+    }
+
+    .mobile-editing .bottom-drawer.modal {
+        max-height: calc(66dvh - 56px)
+    }
+
+    @keyframes drawer-up {
+        from {
+            opacity: .75
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .bottom-drawer {
+            animation: none
+        }
+    }
+
+    .drawer-handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 0 4px;
+        cursor: pointer;
+        touch-action: none;
+        flex: none
+    }
+
+    .drawer-pill {
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--border-strong)
+    }
+
+    .drawer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 8px 6px 14px;
+        border-bottom: 1px solid var(--border);
+        flex: none
+    }
+
+    .drawer-head b {
+        font-size: 15px;
+        color: var(--head)
+    }
+
+    .drawer-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        border-radius: var(--radius);
+        color: var(--muted)
+    }
+
+    .drawer-close:hover {
+        background: var(--hover);
+        color: var(--text)
+    }
+
+    .drawer-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 6px 12px 12px;
+        box-sizing: border-box
+    }
+
+    /* inside a bottom drawer, panels expand naturally without desktop height caps or side toggles */
+    .bottom-drawer .rightpanel {
+        width: auto;
+        position: static
+    }
+
+    .bottom-drawer .paneltoggle {
+        display: none
+    }
+
+    .bottom-drawer .pallist,
+    .bottom-drawer .unplist,
+    .bottom-drawer .tree {
+        max-height: none;
+        overflow: visible
+    }
+
+    .bottom-drawer .warn.props,
+    .bottom-drawer .props {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 0 0 4px;
+        box-shadow: none
+    }
+
+    .bottom-drawer .props-head {
+        margin: 0 -12px 4px;
+        padding: 0 8px 4px 12px;
+        border-radius: 0;
+        background: transparent
+    }
+
+    .bottom-drawer .props .props-close {
+        min-width: 44px;
+        min-height: 44px
+    }
+
+    .bottom-drawer .pal button,
+    .bottom-drawer .props input:not([type="checkbox"]):not([type="range"]),
+    .bottom-drawer .props select,
+    .bottom-drawer .props .tb.icons button {
+        min-height: 44px
+    }
+
+    .bottom-drawer .pal .unprow .iconbtn {
+        width: 44px;
+        min-height: 44px
+    }
+
+    .bottom-drawer .pal .recentstrip button {
+        min-width: 44px;
+        min-height: 44px;
+        justify-content: center
+    }
+
+    .toast {
+        bottom: calc(var(--bottomnav-height, 60px) + 12px + env(safe-area-inset-bottom, 0px))
     }
 }
 
@@ -951,9 +1172,14 @@
     display: none
 }
 
-/* a plan in a half of a normal screen: its panels open one at a time, with these buttons above the drawing */
+/* a plan in a half of a normal screen: its panels open one at a time, sharing the single compact view row above the drawing */
 .row.compact {
     flex-wrap: wrap
+}
+
+.row.compact > .viewbar-compact {
+    flex: 0 0 100%;
+    margin: 0
 }
 
 .row .side[hidden] {
@@ -962,14 +1188,41 @@
 
 .panelbuttons {
     display: flex;
-    flex: 0 0 100%;
-    gap: 6px
+    flex: none;
+    gap: 5px;
+    align-items: center
+}
+
+.row.compact > .panelbuttons {
+    flex: 0 0 100%
+}
+
+.panelbuttons button {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 550;
+    white-space: nowrap
+}
+
+.panelbuttons button:hover {
+    background: var(--hover)
 }
 
 .panelbuttons button.on {
-    background: var(--accent);
-    border-color: var(--accent-border);
-    color: var(--on-accent)
+    background: var(--top-on-bg);
+    border-color: var(--primary);
+    color: var(--top-on-text);
+    font-weight: 620
+}
+
+[data-theme="werkbank"] .panelbuttons button.on {
+    background: var(--select);
+    border-color: var(--accent);
+    color: var(--head)
 }
 
 .row.compact .paneltoggle {

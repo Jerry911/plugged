@@ -36,8 +36,9 @@ import {STRAIGHT, bendTowards, isCurved, nearestOnWall, wallLength} from '../../
 import {MAX_PROJECT_IMAGE_BYTES, calibratedUnderlay, fittedUnderlay, imageBytes, movedUnderlay, projectImageBytes} from '../../model/underlay.js'
 import {UnderlayError, underlayFromFile} from './underlayImage.js'
 import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
+import BottomDrawer from '../../components/BottomDrawer.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
-import {useFillHeight} from '../../hooks/useFillHeight.js'
+import {useFillHeight, useNarrowScreen} from '../../hooks/useFillHeight.js'
 import {useSelectionReport} from '../../hooks/useSelectionReport.js'
 import {ComponentPalette, matchesSearch, UnplacedPanel} from './SituationPanels.jsx'
 import {pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
@@ -195,6 +196,23 @@ const hasPins = (item) => item.kind === 'sym' || item.kind === 'din' || item.kin
 // a device or rail: it has no position of its own, it follows its board
 const onBoard = (item) => item.kind === 'din' || item.kind === 'rail'
 
+function MoreFields({id, label, defaultOpen = false, children}) {
+    const [open, setOpen] = useState(defaultOpen)
+    return (
+        <details id={id} className="props-more" open={open}>
+            <summary
+                onClick={(event) => {
+                    event.preventDefault()
+                    setOpen((was) => !was)
+                }}
+            >
+                {label}
+            </summary>
+            <div className="props-more-body">{children}</div>
+        </details>
+    )
+}
+
 /**
  * `onPageIndex(index)` shows another sheet (after a template added sheets); `onStatus(text)` a message for the user (a toast).
  * listKey: 'sit' (the situatieschema) or 'wire' (the bedradingsschema).
@@ -224,6 +242,7 @@ export default function SituationSchema({
     listKey = 'sit',
     keyboard = true,
     compact = false,
+    mobileEdit = false,
     startWith = null,
     onStarted = () => {},
     view: givenView,
@@ -231,6 +250,8 @@ export default function SituationSchema({
     onSelect,
 }) {
     const {t} = useTranslation()
+    const narrow = useNarrowScreen(),
+        [mobileSheet, setMobileSheet] = useState(null)
     const wiring = listKey === 'wire',
         P = wiring ? 'wire' : 'sit',
         railTools = wiring ? WIRING_TOOLS : TOOLS,
@@ -890,6 +911,7 @@ export default function SituationSchema({
         onPointerDown: (event) => {
             if (tool !== 'select') return
             event.stopPropagation()
+            if (narrow && !mobileEdit) return setSelection([{k: kind, id}])
             const inSelection = selection.some((entry) => entry.id === id)
             if (event.shiftKey && part === 'm')
                 return setSelection(inSelection ? selection.filter((entry) => entry.id !== id) : [...selection, {k: kind, id}])
@@ -1187,7 +1209,7 @@ export default function SituationSchema({
             event.preventDefault()
             return startLink(sheetPointOf(event))
         }
-        if (tool !== 'select' || event.button === 2) return
+        if (tool !== 'select' || event.button === 2 || (narrow && !mobileEdit)) return
         const point = sheetPointOf(event)
         if (point.y <= DRAWING_BOTTOM) setSelectionBox({from: point, to: point, add: event.shiftKey})
     }
@@ -1480,14 +1502,26 @@ export default function SituationSchema({
         setTool('select')
         cancelDrawing()
     }
+    useEffect(() => {
+        if (!narrow) return setMobileSheet(null)
+        if (!mobileEdit) {
+            cancelDrawing()
+            setTool('select')
+            setMobileSheet(null)
+        }
+    }, [narrow, mobileEdit])
     // a click in the list: the next click on the drawing puts that element there; a second click on the same element puts it in the middle
     const armNode = (nodeId) => {
-        if (placing?.id === nodeId && !placing.again) return placeNode(nodeId)
+        if (placing?.id === nodeId && !placing.again) {
+            if (narrow) setMobileSheet(null)
+            return placeNode(nodeId)
+        }
         cancelDrawing()
         setSelection([])
         setComponentType(null)
         setPlacing({id: nodeId})
         setTool('sym')
+        if (narrow) return setMobileSheet(null)
         // on a phone the list stands under the drawing: bring the drawing back on the screen to click on
         const sheet = svgRef.current?.getBoundingClientRect()
         if (sheet && Math.min(sheet.bottom, innerHeight) - Math.max(sheet.top, 0) < sheet.height / 2) svgRef.current.scrollIntoView?.({block: 'center'})
@@ -1682,12 +1716,12 @@ export default function SituationSchema({
         measure: tool === 'measure' && measure ? {points: measure.points, cursor: measure.done ? null : cursor} : null,
         underlayMode,
         deleteButton:
-            tool === 'select' && selectionBounds && !drag && !selectionBox
+            tool === 'select' && selectionBounds && !drag && !selectionBox && (!narrow || mobileEdit)
                 ? {x: Math.min(289, selectionBounds.x1 + 3), y: Math.max(8, selectionBounds.y0 - 3), onClick: deleteSelection}
                 : null,
         // the copy button left of it
         copyButton:
-            tool === 'select' && selectionBounds && !drag && !selectionBox
+            tool === 'select' && selectionBounds && !drag && !selectionBox && (!narrow || mobileEdit)
                 ? {x: Math.min(289, selectionBounds.x1 + 3) - 7.5, y: Math.max(8, selectionBounds.y0 - 3), onClick: duplicateSelection}
                 : null,
         sheetEvents: {
@@ -1722,8 +1756,8 @@ export default function SituationSchema({
     // the length input of a selected wall starts over when the wall changes
     // the panels reach to the bottom of the window (their lists scroll inside); the sheet takes all the width between them, so collapsing the
     // right panel makes it bigger
-    const leftShown = !compact || compactPanel === 'left',
-        rightShown = !wiring && (!compact || compactPanel === 'right')
+    const leftShown = !narrow && (!compact || compactPanel === 'left'),
+        rightShown = !narrow && !wiring && (!compact || compactPanel === 'right')
     useFillHeight(leftPanel, 10, leftShown)
     useFillHeight(rightPanel, 10, rightShown)
     const wallInputKey = (wall) => `${wall.id}:${wall.x1},${wall.y1},${wall.x2},${wall.y2}:${wall.b || 0}`
@@ -1817,270 +1851,283 @@ export default function SituationSchema({
             {label}
         </button>
     )
-    return (
-        <div className={'row' + (compact ? ' compact' : '')}>
-            {compact && (
-                <div id={P + '-panels'} className="tb ui panelbuttons">
-                    {panelButton('left', selection.length ? t('situation.properties') : t('tabs.components'), '-panel-left')}
-                    {!wiring && panelButton('right', neutral ? t('situation.elementsTitle') : t('situation.unplacedShort', {count: unplaced.length}), '-panel-right')}
-                </div>
+    const panelButtons = compact && !narrow && (
+        <div id={P + '-panels'} className="tb ui panelbuttons">
+            {panelButton('left', selection.length ? t('situation.properties') : t('tabs.components'), '-panel-left')}
+            {!wiring && panelButton('right', neutral ? t('situation.elementsTitle') : t('situation.unplacedShort', {count: unplaced.length}), '-panel-right')}
+        </div>
+    )
+    const hasProperties =
+        (wiring && (tool === 'wire' || tool === 'box') && !selection.length) ||
+        !!selectedWire ||
+        !!selectedBox ||
+        (wiring && dinType === 'rail' && !selection.length) ||
+        !!selectedItem ||
+        !!selectedWall ||
+        selection.length > 1
+    const propertiesContent = (
+        <>
+            {wiring && (tool === 'wire' || tool === 'box') && !selection.length && (
+                <PropertiesBox
+                    id="wire-pen"
+                    title={t('wiring.pen')}
+                    titleId="wire-pen-heading"
+                    closeId="wire-pen-close"
+                    closeLabel={t('wiring.closePen')}
+                    onClose={() => chooseTool('select')}
+                >
+                    <LineStyleFields idPrefix="wire-pen" value={pen} withOrtho={tool === 'wire'} onChange={(patch) => setPen({...pen, ...patch})} />
+                </PropertiesBox>
             )}
-            <div className="side ui sticky-side fill" ref={leftPanel} hidden={!leftShown}>
-                {wiring && (tool === 'wire' || tool === 'box') && !selection.length && (
-                    <PropertiesBox
-                        id="wire-pen"
-                        title={t('wiring.pen')}
-                        titleId="wire-pen-heading"
-                        closeId="wire-pen-close"
-                        closeLabel={t('wiring.closePen')}
-                        onClose={() => chooseTool('select')}
-                    >
-                        <LineStyleFields idPrefix="wire-pen" value={pen} withOrtho={tool === 'wire'} onChange={(patch) => setPen({...pen, ...patch})} />
-                    </PropertiesBox>
-                )}
-                {selectedWire && (
-                    <PropertiesBox
-                        id="wire-wire-props"
-                        title={t('situation.properties')}
-                        titleId="wire-wire-heading"
-                        subtitle={t('wiring.wireSelected', {length: formatLength(wireLength, scale)})}
-                        subtitleId="wire-wire-title"
-                        closeId="wire-wire-close"
-                        closeLabel={t('situation.closeSelection')}
-                        onClose={() => setSelection([])}
-                    >
-                        <LineStyleFields
-                            idPrefix="wire-sel"
-                            value={selectedWire}
-                            withOrtho
-                            onChange={(patch) => {
-                                updateSelected('wires', patch)
-                                const {ortho: _ortho, ...style} = patch
-                                setPen({...pen, ...style})
-                            }}
+            {selectedWire && (
+                <PropertiesBox
+                    id="wire-wire-props"
+                    title={t('situation.properties')}
+                    titleId="wire-wire-heading"
+                    subtitle={t('wiring.wireSelected', {length: formatLength(wireLength, scale)})}
+                    subtitleId="wire-wire-title"
+                    closeId="wire-wire-close"
+                    closeLabel={t('situation.closeSelection')}
+                    onClose={() => setSelection([])}
+                >
+                    <LineStyleFields
+                        idPrefix="wire-sel"
+                        value={selectedWire}
+                        withOrtho
+                        onChange={(patch) => {
+                            updateSelected('wires', patch)
+                            const {ortho: _ortho, ...style} = patch
+                            setPen({...pen, ...style})
+                        }}
+                    />
+                    <div className="tb icons">
+                        <IconButton
+                            id="wire-wire-duplicate"
+                            icon={TOOLBAR_ICONS.duplicate}
+                            title={t('situation.duplicateTitle')}
+                            label={t('situation.duplicate')}
+                            onClick={duplicateSelection}
                         />
-                        <div className="tb icons">
-                            <IconButton
-                                id="wire-wire-duplicate"
-                                icon={TOOLBAR_ICONS.duplicate}
-                                title={t('situation.duplicateTitle')}
-                                label={t('situation.duplicate')}
-                                onClick={duplicateSelection}
-                            />
-                            <IconButton
-                                id="wire-wire-delete"
-                                className="props-delete"
-                                icon={TOOLBAR_ICONS.trash}
-                                title={t('situation.deleteSelectionTitle')}
-                                label={t('common.delete')}
-                                onClick={deleteSelection}
-                            />
-                        </div>
-                    </PropertiesBox>
-                )}
-                {selectedBox && (
-                    <PropertiesBox
-                        id="wire-box-props"
-                        title={t('situation.properties')}
-                        titleId="wire-box-heading"
-                        subtitle={t('wiring.boxSelected')}
-                        closeId="wire-box-close"
-                        closeLabel={t('situation.closeSelection')}
-                        onClose={() => setSelection([])}
-                    >
-                        <LineStyleFields idPrefix="wire-box" value={selectedBox} onChange={(patch) => updateSelected('boxes', patch)} />
-                        <div className="tb icons">
-                            <IconButton
-                                id="wire-box-duplicate"
-                                icon={TOOLBAR_ICONS.duplicate}
-                                title={t('situation.duplicateTitle')}
-                                label={t('situation.duplicate')}
-                                onClick={duplicateSelection}
-                            />
-                            <IconButton
-                                id="wire-box-delete"
-                                className="props-delete"
-                                icon={TOOLBAR_ICONS.trash}
-                                title={t('situation.deleteSelectionTitle')}
-                                label={t('common.delete')}
-                                onClick={deleteSelection}
-                            />
-                        </div>
-                    </PropertiesBox>
-                )}
-                {wiring && dinType === 'rail' && !selection.length && (
-                    <PropertiesBox
-                        id="wire-rail-pen"
-                        title={t('dinBoard.rail')}
-                        titleId="wire-rail-pen-heading"
-                        closeId="wire-rail-pen-close"
-                        closeLabel={t('wiring.closePen')}
-                        onClose={() => chooseTool('select')}
-                    >
-                        <RailFields idPrefix="rail-pen" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
-                    </PropertiesBox>
-                )}
-                {selectedItem?.kind === 'board' && (
-                    <BoardProperties
-                        board={selectedItem}
-                        items={items}
-                        onChange={(patch) => {
-                            const next = resizedBoard(items, selectedItem, patch)
-                            if (next) updateSelectedItem(patch)
-                            else onStatus(t('dinBoard.doesNotFit'))
-                        }}
-                        onDuplicate={duplicateSelection}
-                        onDelete={deleteSelection}
-                        onClose={() => setSelection([])}
-                    />
-                )}
-                {selectedItem?.kind === 'din' && (
-                    <DinProperties
-                        item={selectedItem}
-                        onChange={(patch) => {
-                            const next = {...selectedItem, ...patch},
-                                board = items.find((item) => item.id === selectedItem.board)
-                            // a wider device must still fit where it is
-                            if (board && !isFree(items, board, next.row, next.mod, widthOf(next), new Set([selectedItem.id])))
-                                return onStatus(t('dinBoard.doesNotFit'))
-                            updateSelectedItem(patch)
-                        }}
-                        onDuplicate={duplicateSelection}
-                        onDelete={deleteSelection}
-                        onClose={() => setSelection([])}
-                    />
-                )}
-                {selectedItem?.kind === 'rail' && (
-                    <RailProperties
-                        rail={selectedItem}
-                        board={items.find((item) => item.id === selectedItem.board)}
-                        onChange={(patch) => {
-                            updateSelectedItem(patch)
-                            const {from: _from, to: _to, ...style} = patch
-                            setRailPen({...railPen, ...style})
-                        }}
-                        onDuplicate={duplicateSelection}
-                        onDelete={deleteSelection}
-                        onClose={() => setSelection([])}
-                    />
-                )}
-                {selectedItem && !isBoardKind(selectedItem) && (
-                    <PropertiesBox
-                        id={P + '-props'}
-                        title={t('situation.properties')}
-                        titleId={P + '-props-heading'}
-                        subtitle={
-                            t('situation.selected', {kind: t('situation.kinds.' + selectedItem.kind)}) +
-                            (selectedItem.kind === 'sym' && selectedSymbolType ? ' · ' + symbolName(selectedSymbolType) : '')
-                        }
-                        subtitleId={P + '-props-title'}
-                        closeId={P + '-close'}
-                        closeLabel={t('situation.closeSelection')}
-                        onClose={() => setSelection([])}
-                    >
-                        {selectedItem.kind === 'sym' && (
-                            <label>
-                                {t('situation.text')}
-                                <span className="props-field">
-                                    <input
-                                        id="sym-text"
-                                        value={selectedItem.mark ?? (selectedItem.node ? marks.get(selectedItem.node) || '' : '')}
-                                        placeholder={t('situation.markPlaceholder')}
-                                        // the symbols connected with it (Verbinden) get the same marking
-                                        onChange={(event) => updatePage({items: markGroup({items, links}, selectedItem.id, event.target.value)})}
-                                    />
-                                    {selectedItem.node && selectedItem.mark !== undefined && (
-                                        <button type="button" id="sym-text-reset" title={t('situation.resetMark')} aria-label={t('situation.resetMark')} onClick={() => updateSelectedItem({mark: undefined})}>
-                                            <Icon name="rotate" />
-                                        </button>
-                                    )}
-                                </span>
-                            </label>
-                        )}
-                        {selectedCircuit && (
-                            <div className="props-circuit">
-                                <span>
-                                    {t('planView.circuit')} <b>{[selectedCircuit.letter, selectedCircuit.name].filter(Boolean).join(' · ')}</b>
-                                </span>
-                                <button id="sym-show-circuit" type="button" onClick={() => setView({...WHOLE_PLAN, circuit: view.circuit === selectedCircuit.id ? '' : selectedCircuit.id})}>
-                                    {t(view.circuit === selectedCircuit.id ? 'planView.showAll' : 'planView.showCircuit')}
-                                </button>
-                            </div>
-                        )}
-                        {selectedItem.kind === 'text' && (
-                            <label>
-                                {t('situation.text')}
-                                <input id="text-txt" className="props-wide" value={selectedItem.txt} onChange={(event) => updateSelectedItem({txt: event.target.value})} />
-                            </label>
-                        )}
-                        {selectedItem.kind === 'text' && (
-                            <label className="check" title={t('situation.roomAreaHint')}>
-                                <input
-                                    id="text-area"
-                                    type="checkbox"
-                                    checked={!!selectedItem.area}
-                                    onChange={(event) => updateSelectedItem({area: event.target.checked || undefined})}
-                                />{' '}
-                                {t('situation.roomArea')}
-                            </label>
-                        )}
+                        <IconButton
+                            id="wire-wire-delete"
+                            className="props-delete"
+                            icon={TOOLBAR_ICONS.trash}
+                            title={t('situation.deleteSelectionTitle')}
+                            label={t('common.delete')}
+                            onClick={deleteSelection}
+                        />
+                    </div>
+                </PropertiesBox>
+            )}
+            {selectedBox && (
+                <PropertiesBox
+                    id="wire-box-props"
+                    title={t('situation.properties')}
+                    titleId="wire-box-heading"
+                    subtitle={t('wiring.boxSelected')}
+                    closeId="wire-box-close"
+                    closeLabel={t('situation.closeSelection')}
+                    onClose={() => setSelection([])}
+                >
+                    <LineStyleFields idPrefix="wire-box" value={selectedBox} onChange={(patch) => updateSelected('boxes', patch)} />
+                    <div className="tb icons">
+                        <IconButton
+                            id="wire-box-duplicate"
+                            icon={TOOLBAR_ICONS.duplicate}
+                            title={t('situation.duplicateTitle')}
+                            label={t('situation.duplicate')}
+                            onClick={duplicateSelection}
+                        />
+                        <IconButton
+                            id="wire-box-delete"
+                            className="props-delete"
+                            icon={TOOLBAR_ICONS.trash}
+                            title={t('situation.deleteSelectionTitle')}
+                            label={t('common.delete')}
+                            onClick={deleteSelection}
+                        />
+                    </div>
+                </PropertiesBox>
+            )}
+            {wiring && dinType === 'rail' && !selection.length && (
+                <PropertiesBox
+                    id="wire-rail-pen"
+                    title={t('dinBoard.rail')}
+                    titleId="wire-rail-pen-heading"
+                    closeId="wire-rail-pen-close"
+                    closeLabel={t('wiring.closePen')}
+                    onClose={() => chooseTool('select')}
+                >
+                    <RailFields idPrefix="rail-pen" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
+                </PropertiesBox>
+            )}
+            {selectedItem?.kind === 'board' && (
+                <BoardProperties
+                    board={selectedItem}
+                    items={items}
+                    onChange={(patch) => {
+                        const next = resizedBoard(items, selectedItem, patch)
+                        if (next) updateSelectedItem(patch)
+                        else onStatus(t('dinBoard.doesNotFit'))
+                    }}
+                    onDuplicate={duplicateSelection}
+                    onDelete={deleteSelection}
+                    onClose={() => setSelection([])}
+                />
+            )}
+            {selectedItem?.kind === 'din' && (
+                <DinProperties
+                    item={selectedItem}
+                    onChange={(patch) => {
+                        const next = {...selectedItem, ...patch},
+                            board = items.find((item) => item.id === selectedItem.board)
+                        // a wider device must still fit where it is
+                        if (board && !isFree(items, board, next.row, next.mod, widthOf(next), new Set([selectedItem.id])))
+                            return onStatus(t('dinBoard.doesNotFit'))
+                        updateSelectedItem(patch)
+                    }}
+                    onDuplicate={duplicateSelection}
+                    onDelete={deleteSelection}
+                    onClose={() => setSelection([])}
+                />
+            )}
+            {selectedItem?.kind === 'rail' && (
+                <RailProperties
+                    rail={selectedItem}
+                    board={items.find((item) => item.id === selectedItem.board)}
+                    onChange={(patch) => {
+                        updateSelectedItem(patch)
+                        const {from: _from, to: _to, ...style} = patch
+                        setRailPen({...railPen, ...style})
+                    }}
+                    onDuplicate={duplicateSelection}
+                    onDelete={deleteSelection}
+                    onClose={() => setSelection([])}
+                />
+            )}
+            {selectedItem && !isBoardKind(selectedItem) && (
+                <PropertiesBox
+                    id={P + '-props'}
+                    title={t('situation.properties')}
+                    titleId={P + '-props-heading'}
+                    subtitle={
+                        t('situation.selected', {kind: t('situation.kinds.' + selectedItem.kind)}) +
+                        (selectedItem.kind === 'sym' && selectedSymbolType ? ' · ' + symbolName(selectedSymbolType) : '')
+                    }
+                    subtitleId={P + '-props-title'}
+                    closeId={P + '-close'}
+                    closeLabel={t('situation.closeSelection')}
+                    onClose={() => setSelection([])}
+                >
+                    {selectedItem.kind === 'sym' && (
                         <label>
-                            {t('situation.size')}
+                            {t('situation.text')}
+                            <span className="props-field">
+                                <input
+                                    id="sym-text"
+                                    value={selectedItem.mark ?? (selectedItem.node ? marks.get(selectedItem.node) || '' : '')}
+                                    placeholder={t('situation.markPlaceholder')}
+                                    // the symbols connected with it (Verbinden) get the same marking
+                                    onChange={(event) => updatePage({items: markGroup({items, links}, selectedItem.id, event.target.value)})}
+                                />
+                                {selectedItem.node && selectedItem.mark !== undefined && (
+                                    <button type="button" id="sym-text-reset" title={t('situation.resetMark')} aria-label={t('situation.resetMark')} onClick={() => updateSelectedItem({mark: undefined})}>
+                                        <Icon name="rotate" />
+                                    </button>
+                                )}
+                            </span>
+                        </label>
+                    )}
+                    {selectedCircuit && (
+                        <div className="props-circuit">
+                            <span>
+                                {t('planView.circuit')} <b>{[selectedCircuit.letter, selectedCircuit.name].filter(Boolean).join(' · ')}</b>
+                            </span>
+                            <button id="sym-show-circuit" type="button" onClick={() => setView({...WHOLE_PLAN, circuit: view.circuit === selectedCircuit.id ? '' : selectedCircuit.id})}>
+                                {t(view.circuit === selectedCircuit.id ? 'planView.showAll' : 'planView.showCircuit')}
+                            </button>
+                        </div>
+                    )}
+                    {selectedItem.kind === 'text' && (
+                        <label>
+                            {t('situation.text')}
+                            <input id="text-txt" className="props-wide" value={selectedItem.txt} onChange={(event) => updateSelectedItem({txt: event.target.value})} />
+                        </label>
+                    )}
+                    {selectedItem.kind === 'text' && (
+                        <label className="check" title={t('situation.roomAreaHint')}>
                             <input
-                                id={P + '-size'}
+                                id="text-area"
+                                type="checkbox"
+                                checked={!!selectedItem.area}
+                                onChange={(event) => updateSelectedItem({area: event.target.checked || undefined})}
+                            />{' '}
+                            {t('situation.roomArea')}
+                        </label>
+                    )}
+                    <label>
+                        {t('situation.size')}
+                        <input
+                            id={P + '-size'}
+                            className="props-wide"
+                            type="range"
+                            min={sizeMin}
+                            max={sizeMax}
+                            step=".5"
+                            value={selectedItem[sizeKey] || DEFAULT_ITEM_SIZE[selectedItem.kind]}
+                            onChange={(event) => updateSelectedItem({[sizeKey]: +event.target.value})}
+                        />
+                    </label>
+                    {isOpening(selectedItem) && (
+                        <label>
+                            {t('situation.width')}
+                            <input
+                                id={P + '-width'}
                                 className="props-wide"
-                                type="range"
-                                min={sizeMin}
-                                max={sizeMax}
-                                step=".5"
-                                value={selectedItem[sizeKey] || DEFAULT_ITEM_SIZE[selectedItem.kind]}
-                                onChange={(event) => updateSelectedItem({[sizeKey]: +event.target.value})}
+                                key={`${selectedItem.id}:${selectedItem.w}`}
+                                defaultValue={formatLength(selectedItem.w || 10, scale)}
+                                onKeyDown={(event) => event.key === 'Enter' && setOpeningWidth(event.target.value)}
+                                onBlur={(event) => setOpeningWidth(event.target.value)}
                             />
                         </label>
-                        {isOpening(selectedItem) && (
-                            <label>
-                                {t('situation.width')}
-                                <input
-                                    id={P + '-width'}
-                                    className="props-wide"
-                                    key={`${selectedItem.id}:${selectedItem.w}`}
-                                    defaultValue={formatLength(selectedItem.w || 10, scale)}
-                                    onKeyDown={(event) => event.key === 'Enter' && setOpeningWidth(event.target.value)}
-                                    onBlur={(event) => setOpeningWidth(event.target.value)}
-                                />
-                            </label>
-                        )}
-                        {selectedItem.kind === 'sym' && selectedSymbolType?.sock && (
-                            <label>
-                                <input
-                                    id="sym-waterproof"
-                                    type="checkbox"
-                                    checked={!!(selectedNode ? selectedNode.p?.h : selectedItem.h)}
-                                    onChange={(event) =>
-                                        selectedNode
-                                            ? setProject(setNodeProperties(project, selectedNode.id, {h: event.target.checked}))
-                                            : updateSelectedItem({h: event.target.checked})
-                                    }
-                                />{' '}
-                                {t('situation.waterproof')}
-                            </label>
-                        )}
-                        {selectedItem.kind === 'sym' && hasIndicator(selectedSymbolType) && (
-                            <label title={t('situation.indicatorHint')}>
-                                <input
-                                    id="sym-indicator"
-                                    type="checkbox"
-                                    checked={!!(selectedNode ? selectedNode.p?.v : selectedItem.v)}
-                                    onChange={(event) =>
-                                        selectedNode
-                                            ? setProject(setNodeProperties(project, selectedNode.id, {v: event.target.checked}))
-                                            : updateSelectedItem({v: event.target.checked})
-                                    }
-                                />{' '}
-                                {t('situation.indicator')}
-                            </label>
-                        )}
-                        {selectedItem.kind === 'sym' && !wiring && (
+                    )}
+                    {selectedItem.kind === 'sym' && selectedSymbolType?.sock && (
+                        <label>
+                            <input
+                                id="sym-waterproof"
+                                type="checkbox"
+                                checked={!!(selectedNode ? selectedNode.p?.h : selectedItem.h)}
+                                onChange={(event) =>
+                                    selectedNode
+                                        ? setProject(setNodeProperties(project, selectedNode.id, {h: event.target.checked}))
+                                        : updateSelectedItem({h: event.target.checked})
+                                }
+                            />{' '}
+                            {t('situation.waterproof')}
+                        </label>
+                    )}
+                    {selectedItem.kind === 'sym' && hasIndicator(selectedSymbolType) && (
+                        <label title={t('situation.indicatorHint')}>
+                            <input
+                                id="sym-indicator"
+                                type="checkbox"
+                                checked={!!(selectedNode ? selectedNode.p?.v : selectedItem.v)}
+                                onChange={(event) =>
+                                    selectedNode
+                                        ? setProject(setNodeProperties(project, selectedNode.id, {v: event.target.checked}))
+                                        : updateSelectedItem({v: event.target.checked})
+                                }
+                            />{' '}
+                            {t('situation.indicator')}
+                        </label>
+                    )}
+                    {selectedItem.kind === 'sym' && !wiring && (
+                        <MoreFields
+                            key={selectedItem.id}
+                            id="sit-more"
+                            label={t('editorUi.moreFields')}
+                            defaultOpen={selectedItem.dir === 'v' || comboOf(selectedItem).length > 1}
+                        >
                             <div id="sym-mounting" className="mounting" title={t('situation.mountingHint')}>
                                 <label>
                                     {t('situation.mounting')}
@@ -2101,85 +2148,87 @@ export default function SituationSchema({
                                     </span>
                                 )}
                             </div>
+                        </MoreFields>
+                    )}
+                    <div className="tb icons">
+                        <IconButton
+                            id={P + '-rotate-ccw'}
+                            icon={TOOLBAR_ICONS.counterClockwise}
+                            text="15°"
+                            title={t('situation.rotateCounterClockwiseTitle', {degrees: 15})}
+                            onClick={() => updateSelectedItem({r: (selectedItem.r || 0) - 15})}
+                        />
+                        <IconButton
+                            id={P + '-rotate-cw'}
+                            icon={TOOLBAR_ICONS.clockwise}
+                            text="15°"
+                            title={t('situation.rotateClockwiseTitle', {degrees: 15})}
+                            onClick={() => updateSelectedItem({r: (selectedItem.r || 0) + 15})}
+                        />
+                        <IconButton
+                            id={P + '-rotate-90'}
+                            icon={TOOLBAR_ICONS.quarterTurn}
+                            text="90°"
+                            title={t('situation.rotateClockwiseTitle', {degrees: 90})}
+                            onClick={() => updateSelectedItem({r: (selectedItem.r || 0) + 90})}
+                        />
+                        {isOpening(selectedItem) && (
+                            <>
+                                <IconButton
+                                    id={P + '-flip'}
+                                    icon={TOOLBAR_ICONS.flip}
+                                    title={t('situation.flipTitle')}
+                                    onClick={() => updateSelectedItem({f: !selectedItem.f})}
+                                />
+                                <IconButton
+                                    id={P + '-mirror'}
+                                    icon={TOOLBAR_ICONS.mirror}
+                                    title={t('situation.mirrorTitle')}
+                                    onClick={() => updateSelectedItem({m: !selectedItem.m})}
+                                />
+                            </>
                         )}
-                        <div className="tb icons">
-                            <IconButton
-                                id={P + '-rotate-ccw'}
-                                icon={TOOLBAR_ICONS.counterClockwise}
-                                text="15°"
-                                title={t('situation.rotateCounterClockwiseTitle', {degrees: 15})}
-                                onClick={() => updateSelectedItem({r: (selectedItem.r || 0) - 15})}
-                            />
-                            <IconButton
-                                id={P + '-rotate-cw'}
-                                icon={TOOLBAR_ICONS.clockwise}
-                                text="15°"
-                                title={t('situation.rotateClockwiseTitle', {degrees: 15})}
-                                onClick={() => updateSelectedItem({r: (selectedItem.r || 0) + 15})}
-                            />
-                            <IconButton
-                                id={P + '-rotate-90'}
-                                icon={TOOLBAR_ICONS.quarterTurn}
-                                text="90°"
-                                title={t('situation.rotateClockwiseTitle', {degrees: 90})}
-                                onClick={() => updateSelectedItem({r: (selectedItem.r || 0) + 90})}
-                            />
-                            {isOpening(selectedItem) && (
-                                <>
-                                    <IconButton
-                                        id={P + '-flip'}
-                                        icon={TOOLBAR_ICONS.flip}
-                                        title={t('situation.flipTitle')}
-                                        onClick={() => updateSelectedItem({f: !selectedItem.f})}
-                                    />
-                                    <IconButton
-                                        id={P + '-mirror'}
-                                        icon={TOOLBAR_ICONS.mirror}
-                                        title={t('situation.mirrorTitle')}
-                                        onClick={() => updateSelectedItem({m: !selectedItem.m})}
-                                    />
-                                </>
-                            )}
-                            <IconButton
-                                id={P + '-duplicate'}
-                                icon={TOOLBAR_ICONS.duplicate}
-                                title={t('situation.duplicateTitle')}
-                                label={t('situation.duplicate')}
-                                onClick={duplicateSelection}
-                            />
-                            <IconButton
-                                id={P + '-delete'}
-                                className="props-delete"
-                                icon={TOOLBAR_ICONS.trash}
-                                title={t('situation.deleteSelectionTitle')}
-                                label={t('common.delete')}
-                                onClick={deleteSelection}
-                            />
-                            {!!selectedItem.r && <small id={P + '-rotation'}> {((selectedItem.r % 360) + 360) % 360}°</small>}
-                        </div>
-                    </PropertiesBox>
-                )}
-                {selectedWall && (
-                    <PropertiesBox
-                        id={P + '-wall-props'}
-                        title={t('situation.properties')}
-                        titleId={P + '-wall-heading'}
-                        subtitle={t('situation.wall')}
-                        closeId={P + '-wall-close'}
-                        closeLabel={t('situation.closeSelection')}
-                        onClose={() => setSelection([])}
-                    >
-                        <label>
-                            {t('situation.length')}
-                            <input
-                                id={P + '-wall-length'}
-                                className="props-wide"
-                                key={wallInputKey(selectedWall)}
-                                defaultValue={formatLength(Math.hypot(selectedWall.x2 - selectedWall.x1, selectedWall.y2 - selectedWall.y1), scale)}
-                                onKeyDown={(event) => event.key === 'Enter' && setWallLength(event.target.value)}
-                                onBlur={(event) => setWallLength(event.target.value)}
-                            />
-                        </label>
+                        <IconButton
+                            id={P + '-duplicate'}
+                            icon={TOOLBAR_ICONS.duplicate}
+                            title={t('situation.duplicateTitle')}
+                            label={t('situation.duplicate')}
+                            onClick={duplicateSelection}
+                        />
+                        <IconButton
+                            id={P + '-delete'}
+                            className="props-delete"
+                            icon={TOOLBAR_ICONS.trash}
+                            title={t('situation.deleteSelectionTitle')}
+                            label={t('common.delete')}
+                            onClick={deleteSelection}
+                        />
+                        {!!selectedItem.r && <small id={P + '-rotation'}> {((selectedItem.r % 360) + 360) % 360}°</small>}
+                    </div>
+                </PropertiesBox>
+            )}
+            {selectedWall && (
+                <PropertiesBox
+                    id={P + '-wall-props'}
+                    title={t('situation.properties')}
+                    titleId={P + '-wall-heading'}
+                    subtitle={t('situation.wall')}
+                    closeId={P + '-wall-close'}
+                    closeLabel={t('situation.closeSelection')}
+                    onClose={() => setSelection([])}
+                >
+                    <label>
+                        {t('situation.length')}
+                        <input
+                            id={P + '-wall-length'}
+                            className="props-wide"
+                            key={wallInputKey(selectedWall)}
+                            defaultValue={formatLength(Math.hypot(selectedWall.x2 - selectedWall.x1, selectedWall.y2 - selectedWall.y1), scale)}
+                            onKeyDown={(event) => event.key === 'Enter' && setWallLength(event.target.value)}
+                            onBlur={(event) => setWallLength(event.target.value)}
+                        />
+                    </label>
+                    <MoreFields key={selectedWall.id} id={P + '-wall-more'} label={t('editorUi.moreFields')} defaultOpen={isCurved(selectedWall)}>
                         <label title={t('situation.bendTitle')}>
                             {t('situation.bend')}
                             <input
@@ -2199,153 +2248,217 @@ export default function SituationSchema({
                                 </button>
                             </p>
                         )}
-                        <div className="tb icons">
-                            <IconButton
-                                id={P + '-wall-duplicate'}
-                                icon={TOOLBAR_ICONS.duplicate}
-                                title={t('situation.duplicateTitle')}
-                                label={t('situation.duplicate')}
-                                onClick={duplicateSelection}
-                            />
-                            <IconButton
-                                id={P + '-wall-delete'}
-                                className="props-delete"
-                                icon={TOOLBAR_ICONS.trash}
-                                title={t('situation.deleteSelectionTitle')}
-                                label={t('common.delete')}
-                                onClick={deleteSelection}
-                            />
+                    </MoreFields>
+                    <div className="tb icons">
+                        <IconButton
+                            id={P + '-wall-duplicate'}
+                            icon={TOOLBAR_ICONS.duplicate}
+                            title={t('situation.duplicateTitle')}
+                            label={t('situation.duplicate')}
+                            onClick={duplicateSelection}
+                        />
+                        <IconButton
+                            id={P + '-wall-delete'}
+                            className="props-delete"
+                            icon={TOOLBAR_ICONS.trash}
+                            title={t('situation.deleteSelectionTitle')}
+                            label={t('common.delete')}
+                            onClick={deleteSelection}
+                        />
+                    </div>
+                </PropertiesBox>
+            )}
+            {selection.length > 1 && (
+                <PropertiesBox
+                    id={P + '-multi'}
+                    title={t('situation.properties')}
+                    titleId={P + '-multi-heading'}
+                    subtitle={t('situation.multipleSelected', {count: selection.length})}
+                    subtitleId={P + '-multi-title'}
+                    closeId={P + '-multi-close'}
+                    closeLabel={t('situation.closeSelection')}
+                    onClose={() => setSelection([])}
+                >
+                    {wiring && selectedDevices.length > 0 && (
+                        <div id="multi-rail" className="mounting" title={t('dinBoard.addRailTitle')}>
+                            <RailFields idPrefix="multi-rail" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
+                            <button id="multi-add-rail" type="button" onClick={railUnderSelection}>
+                                {t('dinBoard.addRail')}
+                            </button>
                         </div>
-                    </PropertiesBox>
-                )}
-                {selection.length > 1 && (
-                    <PropertiesBox
-                        id={P + '-multi'}
-                        title={t('situation.properties')}
-                        titleId={P + '-multi-heading'}
-                        subtitle={t('situation.multipleSelected', {count: selection.length})}
-                        subtitleId={P + '-multi-title'}
-                        closeId={P + '-multi-close'}
-                        closeLabel={t('situation.closeSelection')}
-                        onClose={() => setSelection([])}
-                    >
-                        {wiring && selectedDevices.length > 0 && (
-                            <div id="multi-rail" className="mounting" title={t('dinBoard.addRailTitle')}>
-                                <RailFields idPrefix="multi-rail" value={railPen} onChange={(patch) => setRailPen({...railPen, ...patch})} />
-                                <button id="multi-add-rail" type="button" onClick={railUnderSelection}>
-                                    {t('dinBoard.addRail')}
+                    )}
+                    {!wiring && selectedSymbols.length > 1 && (
+                        <div id="multi-mounting" className="mounting" title={t('situation.mountingHint')}>
+                            <button id="multi-combine" type="button" onClick={combineSelection}>
+                                {t('situation.combine', {count: selectedSymbols.length})}
+                            </button>
+                            {selectedSymbols.some((item) => item.combo) && (
+                                <button id="multi-uncombine" type="button" onClick={() => uncombine(selectedSymbols)}>
+                                    {t('situation.comboBreak')}
                                 </button>
-                            </div>
-                        )}
-                        {!wiring && selectedSymbols.length > 1 && (
-                            <div id="multi-mounting" className="mounting" title={t('situation.mountingHint')}>
-                                <button id="multi-combine" type="button" onClick={combineSelection}>
-                                    {t('situation.combine', {count: selectedSymbols.length})}
-                                </button>
-                                {selectedSymbols.some((item) => item.combo) && (
-                                    <button id="multi-uncombine" type="button" onClick={() => uncombine(selectedSymbols)}>
-                                        {t('situation.comboBreak')}
-                                    </button>
-                                )}
-                                <label>
-                                    {t('situation.mounting')}
-                                    <select
-                                        id="multi-mount"
-                                        value={selectedSymbols.every((item) => item.dir === 'v') ? 'v' : 'h'}
-                                        onChange={(event) => setMounting(selectedSymbols, event.target.value)}
-                                    >
-                                        <option value="h">{t('situation.horizontal')}</option>
-                                        <option value="v">{t('situation.vertical')}</option>
-                                    </select>
-                                </label>
-                            </div>
-                        )}
-                        <div className="tb icons" title={t('situation.rotateWholeHint')}>
-                            <IconButton
-                                id={P + '-multi-turn-ccw'}
-                                icon={TOOLBAR_ICONS.counterClockwise}
-                                text="90°"
-                                title={t('situation.rotateWholeCounterClockwiseTitle')}
-                                onClick={() => rotateAsWhole(-1)}
-                            />
-                            <IconButton
-                                id={P + '-multi-turn-cw'}
-                                icon={TOOLBAR_ICONS.clockwise}
-                                text="90°"
-                                title={t('situation.rotateWholeClockwiseTitle')}
-                                onClick={() => rotateAsWhole(1)}
-                            />
-                            <span className="props-note">{t('situation.rotateWhole')}</span>
+                            )}
+                            <label>
+                                {t('situation.mounting')}
+                                <select
+                                    id="multi-mount"
+                                    value={selectedSymbols.every((item) => item.dir === 'v') ? 'v' : 'h'}
+                                    onChange={(event) => setMounting(selectedSymbols, event.target.value)}
+                                >
+                                    <option value="h">{t('situation.horizontal')}</option>
+                                    <option value="v">{t('situation.vertical')}</option>
+                                </select>
+                            </label>
                         </div>
-                        <div className="tb icons">
-                            <IconButton
-                                id={P + '-multi-rotate-ccw'}
-                                icon={TOOLBAR_ICONS.counterClockwise}
-                                text="15°"
-                                title={t('situation.rotateCounterClockwiseTitle', {degrees: 15})}
-                                onClick={() => rotateSelection(-15)}
-                            />
-                            <IconButton
-                                id={P + '-multi-rotate-cw'}
-                                icon={TOOLBAR_ICONS.clockwise}
-                                text="15°"
-                                title={t('situation.rotateClockwiseTitle', {degrees: 15})}
-                                onClick={() => rotateSelection(15)}
-                            />
-                            <IconButton
-                                id={P + '-multi-duplicate'}
-                                icon={TOOLBAR_ICONS.duplicate}
-                                title={t('situation.duplicateTitle')}
-                                label={t('situation.duplicate')}
-                                onClick={duplicateSelection}
-                            />
-                            <IconButton
-                                id={P + '-multi-delete'}
-                                className="props-delete"
-                                icon={TOOLBAR_ICONS.trash}
-                                title={t('situation.deleteSelectionTitle')}
-                                label={t('common.delete')}
-                                onClick={deleteSelection}
-                            />
-                        </div>
-                    </PropertiesBox>
-                )}
-                <ComponentPalette
-                    project={project}
-                    symbolTypes={paletteTypes}
-                    grouped={wiring}
-                    placedCount={looseSymbolsOnPage}
-                    search={search}
-                    onSearch={setSearch}
-                    activeType={componentType}
-                    recent={recentSymbols.filter((key) => allTypes(project).some((symbolType) => symbolType.k === key && (wiring ? inWiring(symbolType) : symbolType.place)))}
-                    onChoose={(key) => {
-                        cancelDrawing()
-                        setComponentType(key)
-                        setTool('sym')
-                        setRecentSymbols(rememberRecent(wiring, key))
-                    }}
-                    before={
-                        wiring && dinEntries(t, search).length ? (
-                            <DinPaletteGroup
-                                search={search}
-                                activeKey={tool === 'sym' ? componentType : null}
-                                onChoose={(key) => {
-                                    // the parts of a board are always at the top of the list: they do not go in the strip of the last symbols
-                                    cancelDrawing()
-                                    setComponentType(key)
-                                    setTool('sym')
-                                }}
-                            />
-                        ) : null
-                    }
-                    circuitField={
-                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? markOf(circuit.letter, nextPointNumber(project, circuit.letter, circuit.id)) : '')} lighting={chosenIsLighting} />
-                    }
-                    symbolScale={wiring ? null : symbolScaleOf(page)}
-                    onSymbolScale={(value) => updatePage({symScale: value})}
-                />
-            </div>
+                    )}
+                    <div className="tb icons" title={t('situation.rotateWholeHint')}>
+                        <IconButton
+                            id={P + '-multi-turn-ccw'}
+                            icon={TOOLBAR_ICONS.counterClockwise}
+                            text="90°"
+                            title={t('situation.rotateWholeCounterClockwiseTitle')}
+                            onClick={() => rotateAsWhole(-1)}
+                        />
+                        <IconButton
+                            id={P + '-multi-turn-cw'}
+                            icon={TOOLBAR_ICONS.clockwise}
+                            text="90°"
+                            title={t('situation.rotateWholeClockwiseTitle')}
+                            onClick={() => rotateAsWhole(1)}
+                        />
+                        <span className="props-note">{t('situation.rotateWhole')}</span>
+                    </div>
+                    <div className="tb icons">
+                        <IconButton
+                            id={P + '-multi-rotate-ccw'}
+                            icon={TOOLBAR_ICONS.counterClockwise}
+                            text="15°"
+                            title={t('situation.rotateCounterClockwiseTitle', {degrees: 15})}
+                            onClick={() => rotateSelection(-15)}
+                        />
+                        <IconButton
+                            id={P + '-multi-rotate-cw'}
+                            icon={TOOLBAR_ICONS.clockwise}
+                            text="15°"
+                            title={t('situation.rotateClockwiseTitle', {degrees: 15})}
+                            onClick={() => rotateSelection(15)}
+                        />
+                        <IconButton
+                            id={P + '-multi-duplicate'}
+                            icon={TOOLBAR_ICONS.duplicate}
+                            title={t('situation.duplicateTitle')}
+                            label={t('situation.duplicate')}
+                            onClick={duplicateSelection}
+                        />
+                        <IconButton
+                            id={P + '-multi-delete'}
+                            className="props-delete"
+                            icon={TOOLBAR_ICONS.trash}
+                            title={t('situation.deleteSelectionTitle')}
+                            label={t('common.delete')}
+                            onClick={deleteSelection}
+                        />
+                    </div>
+                </PropertiesBox>
+            )}
+        </>
+    )
+    const paletteContent = (
+        <ComponentPalette
+            project={project}
+            symbolTypes={paletteTypes}
+            grouped={wiring}
+            placedCount={looseSymbolsOnPage}
+            search={search}
+            onSearch={setSearch}
+            activeType={componentType}
+            recent={recentSymbols.filter((key) => allTypes(project).some((symbolType) => symbolType.k === key && (wiring ? inWiring(symbolType) : symbolType.place)))}
+            onChoose={(key) => {
+                cancelDrawing()
+                setComponentType(key)
+                setTool('sym')
+                setRecentSymbols(rememberRecent(wiring, key))
+                if (narrow) setMobileSheet(null)
+            }}
+            before={
+                wiring && dinEntries(t, search).length ? (
+                    <DinPaletteGroup
+                        search={search}
+                        activeKey={tool === 'sym' ? componentType : null}
+                        onChoose={(key) => {
+                            // the parts of a board are always at the top of the list: they do not go in the strip of the last symbols
+                            cancelDrawing()
+                            setComponentType(key)
+                            setTool('sym')
+                            if (narrow) setMobileSheet(null)
+                        }}
+                    />
+                ) : null
+            }
+            circuitField={
+                wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? markOf(circuit.letter, nextPointNumber(project, circuit.letter, circuit.id)) : '')} lighting={chosenIsLighting} />
+            }
+            symbolScale={wiring ? null : symbolScaleOf(page)}
+            onSymbolScale={(value) => updatePage({symScale: value})}
+        />
+    )
+    const unplacedContent = (
+        <UnplacedPanel
+            ref={narrow ? null : rightPanel}
+            project={project}
+            unplaced={unplaced}
+            shown={shownUnplaced}
+            places={places}
+            search={unplacedSearch}
+            onSearch={setUnplacedSearch}
+            onHideShown={hideShown}
+            placingId={placing?.again ? null : placing?.id}
+            hidden={hidden}
+            marks={marks}
+            open={narrow || compact || panelOpen}
+            onToggleOpen={() => setPanelOpen((open) => !open)}
+            showHidden={showHidden}
+            onToggleShowHidden={() => setShowHidden((shown) => !shown)}
+            onPlace={armNode}
+            onPlaceAll={() => {
+                placeAllUnplaced()
+                if (narrow) setMobileSheet(null)
+            }}
+            onSetHidden={setHidden}
+            neutral={neutral}
+            looseCircuitSymbols={looseCircuitSymbols}
+            onGenerate={() => {
+                setGenerateOpen(true)
+                if (narrow) setMobileSheet(null)
+            }}
+        />
+    )
+    const toolsShown = !narrow || mobileEdit
+    return (
+        <div className={'row' + (compact && !narrow ? ' compact' : '') + (narrow ? ' mobile-schema' + (mobileEdit ? ' mobile-editing' : ' mobile-viewing') : '')}>
+            {compact && !narrow && (
+                points.length > 0 ? (
+                    <PlanViewBar
+                        project={project}
+                        setProject={setProject}
+                        pageIndex={pageIndex}
+                        points={points}
+                        view={view}
+                        onView={setView}
+                        onPageIndex={onPageIndex}
+                        allKinds={placesSymbols}
+                        compact
+                        leading={panelButtons}
+                    />
+                ) : (
+                    panelButtons
+                )
+            )}
+            {!narrow && (
+                <div className="side ui sticky-side fill" ref={leftPanel} hidden={!leftShown}>
+                    {propertiesContent}
+                    {paletteContent}
+                </div>
+            )}
             <div className="main">
                 {pageEmpty && wiring && plansToCopy && (
                     <div id="wire-empty" className="sitempty">
@@ -2374,9 +2487,46 @@ export default function SituationSchema({
                     </div>
                 )}
                 {templateOpen && <TemplateDialog project={project} pageIndex={pageIndex} onChoose={insertTemplate} onClose={() => setTemplateOpen(false)} />}
-                {points.length > 0 && <PlanViewBar project={project} setProject={setProject} pageIndex={pageIndex} points={points} view={view} onView={setView} onPageIndex={onPageIndex} allKinds={placesSymbols} />}
+                {points.length > 0 && (!compact || narrow) && (
+                    <PlanViewBar
+                        project={project}
+                        setProject={setProject}
+                        pageIndex={pageIndex}
+                        points={points}
+                        view={view}
+                        onView={setView}
+                        onPageIndex={onPageIndex}
+                        allKinds={placesSymbols}
+                        narrow={narrow}
+                    />
+                )}
+                {narrow && mobileEdit && (
+                    <ToolRail
+                        prefix={P}
+                        tools={railTools}
+                        tool={tool}
+                        onTool={chooseTool}
+                        menus={
+                            wiring
+                                ? [{id: P + '-rail-lengths', icon: 'measure', label: t('situation.lengths'), help: t('situation.toggleLengths'), on: showLengths, content: () => lengthsSwitch()}]
+                                : railMenus
+                        }
+                        panels={railPanels}
+                        extra={
+                            wiring
+                                ? {
+                                      id: 'wire-copy-plan',
+                                      label: t('wiring.copyPlan.button'),
+                                      title: t('wiring.copyPlan.buttonTitle'),
+                                      disabled: !plansToCopy,
+                                      onClick: () => setCopyPlanOpen(true),
+                                  }
+                                : {id: P + '-template', label: t('templates.button'), title: t('templates.buttonTitle'), onClick: () => setTemplateOpen(true)}
+                        }
+                    />
+                )}
                 <div className="drawingbox">
-                    <ZoomPane zoom={zoom} rightPan onZoom={setZoom}>
+                    <ZoomPane zoom={zoom} rightPan always={narrow && !mobileEdit && zoom > 1} onZoom={setZoom}>
                         <div style={{width: `${zoom * 100}%`}}>
                             <SituationSheet project={project} page={page} {...pageNumbering(project, page)} editor={editor} onFooter={onFooter} kinds={kinds} focus={focused} />
                         </div>
@@ -2401,47 +2551,51 @@ export default function SituationSchema({
                             {underlayMode.kind === 'scale' ? t('underlay.scaleHint', {point: (underlayMode.points || []).length + 1}) : t('underlay.moveHint')}
                         </div>
                     )}
-                    <ToolRail
-                        prefix={P}
-                        tools={railTools}
-                        tool={tool}
-                        onTool={chooseTool}
-                        menus={
-                            wiring
-                                ? [{id: P + '-rail-lengths', icon: 'measure', label: t('situation.lengths'), help: t('situation.toggleLengths'), on: showLengths, content: () => lengthsSwitch()}]
-                                : railMenus
-                        }
-                        panels={railPanels}
-                        extra={
-                            wiring
-                                ? {
-                                      id: 'wire-copy-plan',
-                                      label: t('wiring.copyPlan.button'),
-                                      title: t('wiring.copyPlan.buttonTitle'),
-                                      disabled: !plansToCopy,
-                                      onClick: () => setCopyPlanOpen(true),
-                                  }
-                                : {id: P + '-template', label: t('templates.button'), title: t('templates.buttonTitle'), onClick: () => setTemplateOpen(true)}
-                        }
-                    />
+                    {!narrow && (
+                        <ToolRail
+                            prefix={P}
+                            tools={railTools}
+                            tool={tool}
+                            onTool={chooseTool}
+                            menus={
+                                wiring
+                                    ? [{id: P + '-rail-lengths', icon: 'measure', label: t('situation.lengths'), help: t('situation.toggleLengths'), on: showLengths, content: () => lengthsSwitch()}]
+                                    : railMenus
+                            }
+                            panels={railPanels}
+                            extra={
+                                wiring
+                                    ? {
+                                          id: 'wire-copy-plan',
+                                          label: t('wiring.copyPlan.button'),
+                                          title: t('wiring.copyPlan.buttonTitle'),
+                                          disabled: !plansToCopy,
+                                          onClick: () => setCopyPlanOpen(true),
+                                      }
+                                    : {id: P + '-template', label: t('templates.button'), title: t('templates.buttonTitle'), onClick: () => setTemplateOpen(true)}
+                            }
+                        />
+                    )}
                     <ZoomControls zoom={zoom} setZoom={setZoom} idPrefix={P + '-zoom'}>
-                        <button
-                            id={P + '-turn-drawing'}
-                            title={t('situation.turnDrawingTitle')}
-                            disabled={!hasTurnableDrawing(page) && !page.underlay}
-                            onClick={() => {
-                                setSelection([])
-                                const {page: turned, fits} = rotatedDrawing(page, null, 1, freeDrawing ? 0 : gridSize)
-                                updatePage(turned)
-                                if (!fits) onStatus(t('situation.rotateTooLarge'))
-                            }}
-                        >
-                            {/* the rotate icon turned round: clockwise */}
-                            <span style={{display: 'inline-flex', transform: 'scaleX(-1)'}}>
-                                <Icon name="rotate" />
-                            </span>{' '}
-                            90°
-                        </button>
+                        {toolsShown && (
+                            <button
+                                id={P + '-turn-drawing'}
+                                title={t('situation.turnDrawingTitle')}
+                                disabled={!hasTurnableDrawing(page) && !page.underlay}
+                                onClick={() => {
+                                    setSelection([])
+                                    const {page: turned, fits} = rotatedDrawing(page, null, 1, freeDrawing ? 0 : gridSize)
+                                    updatePage(turned)
+                                    if (!fits) onStatus(t('situation.rotateTooLarge'))
+                                }}
+                            >
+                                {/* the rotate icon turned round: clockwise */}
+                                <span style={{display: 'inline-flex', transform: 'scaleX(-1)'}}>
+                                    <Icon name="rotate" />
+                                </span>{' '}
+                                90°
+                            </button>
+                        )}
                     </ZoomControls>
                     {pending && (tool === 'wall' || tool === 'room') && (
                         <div className="ui dimbox" id={P + '-dimension'} data-tour="dimbox">
@@ -2498,60 +2652,91 @@ export default function SituationSchema({
                             </div>
                         </div>
                     )}
-                    <div className="ui gridsel" style={zoom === 1 ? undefined : {bottom: 12}}>
-                        <label title={t('situation.gridTitle')}>
-                            {t('situation.grid')}{' '}
-                            {/* the size of the grid the drawing snaps to, or none: free drawing */}
-                            <select
-                                id={P + '-grid'}
-                                data-sheet-control
-                                value={freeDrawing ? 'free' : gridSize}
-                                onChange={(event) => {
-                                    const free = event.target.value === 'free'
-                                    setFreeDrawing(free)
-                                    if (!free) {
-                                        setGridSize(+event.target.value)
-                                        lingerGrid()
-                                    }
-                                    // chosen: the keys go back to the drawing (the arrows move the selection, they do not change the grid)
-                                    event.target.blur()
-                                }}
-                            >
-                                {GRID_SIZES.map((size) => (
-                                    <option key={size} value={size}>
-                                        {size} mm
-                                    </option>
-                                ))}
-                                <option value="free">{t('situation.freeDrawing')}</option>
-                            </select>
-                        </label>
-                    </div>
+                    {toolsShown && (
+                        <div className="ui gridsel" style={zoom === 1 ? undefined : {bottom: 12}}>
+                            <label title={t('situation.gridTitle')}>
+                                {t('situation.grid')}{' '}
+                                {/* the size of the grid the drawing snaps to, or none: free drawing */}
+                                <select
+                                    id={P + '-grid'}
+                                    data-sheet-control
+                                    value={freeDrawing ? 'free' : gridSize}
+                                    onChange={(event) => {
+                                        const free = event.target.value === 'free'
+                                        setFreeDrawing(free)
+                                        if (!free) {
+                                            setGridSize(+event.target.value)
+                                            lingerGrid()
+                                        }
+                                        // chosen: the keys go back to the drawing (the arrows move the selection, they do not change the grid)
+                                        event.target.blur()
+                                    }}
+                                >
+                                    {GRID_SIZES.map((size) => (
+                                        <option key={size} value={size}>
+                                            {size} mm
+                                        </option>
+                                    ))}
+                                    <option value="free">{t('situation.freeDrawing')}</option>
+                                </select>
+                            </label>
+                        </div>
+                    )}
                 </div>
             </div>
-            {rightShown && (
-                <UnplacedPanel
-                    ref={rightPanel}
-                    project={project}
-                    unplaced={unplaced}
-                    shown={shownUnplaced}
-                    places={places}
-                    search={unplacedSearch}
-                    onSearch={setUnplacedSearch}
-                    onHideShown={hideShown}
-                    placingId={placing?.again ? null : placing?.id}
-                    hidden={hidden}
-                    marks={marks}
-                    open={compact || panelOpen}
-                    onToggleOpen={() => setPanelOpen((open) => !open)}
-                    showHidden={showHidden}
-                    onToggleShowHidden={() => setShowHidden((shown) => !shown)}
-                    onPlace={armNode}
-                    onPlaceAll={placeAllUnplaced}
-                    onSetHidden={setHidden}
-                    neutral={neutral}
-                    looseCircuitSymbols={looseCircuitSymbols}
-                    onGenerate={() => setGenerateOpen(true)}
-                />
+            {rightShown && unplacedContent}
+            {narrow && mobileEdit && (
+                <div id={P + '-mobile-dock'} className="ui mobile-dock" role="toolbar" aria-label={t('editorUi.editMode')}>
+                    <button
+                        id={P + '-mobile-palette'}
+                        type="button"
+                        className={'mobile-dock-btn' + (mobileSheet === 'palette' ? ' on' : '')}
+                        aria-expanded={mobileSheet === 'palette'}
+                        onClick={() => setMobileSheet((open) => (open === 'palette' ? null : 'palette'))}
+                    >
+                        <Icon name="palette" size={18} />
+                        <span>{t('editorUi.openComponents')}</span>
+                    </button>
+                    {!wiring && (
+                        <button
+                            id="sit-mobile-unplaced"
+                            type="button"
+                            className={'mobile-dock-btn' + (mobileSheet === 'unplaced' ? ' on' : '')}
+                            aria-expanded={mobileSheet === 'unplaced'}
+                            onClick={() => setMobileSheet((open) => (open === 'unplaced' ? null : 'unplaced'))}
+                        >
+                            <Icon name="list" size={18} />
+                            <span>{neutral ? t('editorUi.openUnplacedPlain') : t('editorUi.openUnplaced', {count: unplaced.length})}</span>
+                        </button>
+                    )}
+                </div>
+            )}
+            {narrow && mobileSheet === 'palette' && (
+                <BottomDrawer id={P + '-palette-drawer'} title={t('editorUi.openComponents')} closeId={P + '-palette-close'} onClose={() => setMobileSheet(null)}>
+                    {paletteContent}
+                </BottomDrawer>
+            )}
+            {narrow && mobileSheet === 'unplaced' && !wiring && (
+                <BottomDrawer
+                    id="sit-unplaced-drawer"
+                    title={neutral ? t('situation.elementsTitle') : t('situation.unplacedShort', {count: unplaced.length})}
+                    closeId="sit-unplaced-drawer-close"
+                    onClose={() => setMobileSheet(null)}
+                >
+                    {unplacedContent}
+                </BottomDrawer>
+            )}
+            {narrow && hasProperties && !mobileSheet && (
+                <BottomDrawer
+                    id={P + '-props-drawer'}
+                    backdrop={false}
+                    onClose={() => {
+                        setSelection([])
+                        if (wiring && (tool === 'wire' || tool === 'box' || dinType === 'rail')) chooseTool('select')
+                    }}
+                >
+                    {propertiesContent}
+                </BottomDrawer>
             )}
         </div>
     )

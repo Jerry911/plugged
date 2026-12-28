@@ -8,10 +8,13 @@ import {cropAround} from '../circuits/parts.jsx'
 
 const {width: WIDTH, height: HEIGHT} = SHEET_SIZES.a4
 // what is under the drawing on a phone: the bar with the places
-const BELOW = 76
+const BELOW = 76,
+    TABLET = 600
 
 /** The zoom level and the middle ({x, y} in sheet mm) to show these places in a window of `width` x `height` px; all of the sheet without places. */
 export const phoneView = (places, width, height) => {
+    // a tablet is wide enough for a whole plan
+    if (width >= TABLET && !places.length) return {zoom: 1, middle: {x: WIDTH / 2, y: HEIGHT / 2}}
     const ratio = width / Math.max(height, 1),
         crop = places.length ? cropAround(places, ratio) : {x: 0, y: 0, width: Math.min(WIDTH, HEIGHT * ratio), height: Math.min(HEIGHT, WIDTH / ratio)},
         wanted = WIDTH / crop.width

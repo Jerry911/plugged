@@ -537,6 +537,7 @@ test('a sheet is renamed in its tab', async ({page, app, backend}) => {
     await page.locator('#sit-page-name').fill('Gelijkvloers')
     await page.locator('#sit-page-name').press('Enter')
     await expect(page.locator('#sit-page-1')).toHaveText('Gelijkvloers')
+    await page.locator('#sit-page-more').click()
     await page.locator('#sit-page-rename').click()
     await page.locator('#sit-page-name').fill('Weg')
     await page.locator('#sit-page-name').press('Escape')

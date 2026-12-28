@@ -131,27 +131,104 @@
     border-color: var(--top-on-bg)
 }
 
-/* the bar with the pages above a schema: the same buttons as the top bar, the page that is shown in yellow */
+/* the calm sheet bar above a schema: strictly one line with horizontally scrolling tabs, + blad, Controleer and a ⋯ menu */
 .pagebar {
+    position: relative;
+    z-index: 15;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 4px;
-    padding: 6px 10px
+    min-height: 44px;
+    padding: 4px 10px;
+    box-sizing: border-box;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border)
+}
+
+/* reserve clean room for the desktop right-panel toggle (>.paneltoggle) so it never overlaps ⋯ or × */
+.pagebar:has(+ .row > .rightpanel:not(.closed)),
+.pagebar:has(+ .row > .rightpanel.closed) {
+    padding-right: 48px
+}
+
+.duo-pane.drawing-only .pagebar,
+.duo-pane:has(.row.compact) .pagebar,
+.pagebar.narrow {
+    padding-right: 10px
+}
+
+.pagebar-tabs-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden
+}
+
+.pagebar-tabs-wrap.can-left::before,
+.pagebar-tabs-wrap.can-right::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 28px;
+    pointer-events: none;
+    z-index: 1
+}
+
+.pagebar-tabs-wrap.can-left::before {
+    left: 26px;
+    background: linear-gradient(to right, var(--surface), transparent)
+}
+
+.pagebar-tabs-wrap.can-right::after {
+    right: 26px;
+    background: linear-gradient(to left, var(--surface), transparent)
+}
+
+.pagebar-tabs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-behavior: smooth
+}
+
+.pagebar-tabs::-webkit-scrollbar {
+    display: none
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pagebar-tabs {
+        scroll-behavior: auto
+    }
 }
 
 .pagebar button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
+    min-height: 34px;
+    padding: 0 10px;
     background: var(--page-bg);
     color: var(--page-text);
     border: 1px solid var(--page-border);
-    border-radius: 6px
+    border-radius: var(--radius);
+    white-space: nowrap;
+    flex: none;
+    font-weight: 500
 }
 
 .pagebar button:hover:not(:disabled) {
     background: var(--page-hover);
-    border-color: var(--page-hover)
+    border-color: transparent;
+    color: var(--text)
 }
 
 .pagebar button:focus-visible {
@@ -159,49 +236,213 @@
     outline-offset: 1px
 }
 
-.pagebar button.on, .pagebar button.on:hover:not(:disabled) {
-    background: var(--accent);
+/* calm active sheet tab matching TopBar */
+.pagebar .pagebar-tab.on,
+.pagebar .pagebar-tab.on:hover:not(:disabled) {
+    background: var(--top-on-bg);
+    border-color: transparent;
+    color: var(--top-on-text);
+    font-weight: 620
+}
+
+[data-theme="werkbank"] .pagebar .pagebar-tab.on,
+[data-theme="werkbank"] .pagebar .pagebar-tab.on:hover:not(:disabled) {
+    background: var(--select);
+    border-color: var(--accent);
+    color: var(--head)
+}
+
+[data-theme="helder"] .pagebar .pagebar-tab.on,
+[data-theme="helder"] .pagebar .pagebar-tab.on:hover:not(:disabled) {
+    background: var(--top-on-bg);
     border-color: var(--accent-border);
-    color: var(--on-accent);
-    font-weight: 700
+    color: var(--navy)
 }
 
 .pagebar .ico {
     color: var(--page-icon)
 }
 
-/* on a lit button (the button of the other schema, side by side) the icon takes the colour of its text */
-.pagebar button.on .ico {
-    color: var(--on-accent)
+.pagebar .pagebar-tab.on .ico,
+.pagebar .pagebar-edit.on .ico {
+    color: currentColor
+}
+
+.pagebar-scroll {
+    z-index: 2;
+    min-width: 26px;
+    width: 26px;
+    padding: 0 !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important
+}
+
+.pagebar-add {
+    color: var(--text-2);
+    border-color: var(--border) !important;
+    background: var(--surface-2) !important
+}
+
+.pagebar-add:hover:not(:disabled) {
+    background: var(--hover) !important
+}
+
+.pagebar-verify {
+    border-color: var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important
+}
+
+.pagebar-verify:hover:not(:disabled) {
+    background: var(--hover) !important
+}
+
+.pagebar .pageact {
+    min-width: 34px;
+    padding: 0 7px
+}
+
+.pagebar .pagebar-morebtn.on {
+    background: var(--select);
+    color: var(--text)
 }
 
 /* the tab of the page being renamed */
 .pagebar .pagename {
-    border: 2px solid var(--accent-border);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-weight: 700;
-    background: #fff;
-    color: #10213d
+    min-height: 32px;
+    border: 2px solid var(--focus);
+    border-radius: var(--radius);
+    padding: 2px 8px;
+    font-weight: 600;
+    background: var(--input-bg);
+    color: var(--input-text)
 }
 
-.pagebar .pageact {
-    padding: 5px 8px
+.pagebar-more,
+.pagebar-picker-wrap {
+    position: relative;
+    flex: none
 }
 
-/* the buttons for the page shown: part of the row of tabs (a row of their own on a phone, below) */
-.pagebar .pageacts {
-    display: contents
+.pagebar-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 75;
+    display: grid;
+    min-width: 210px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-float)
+}
+
+.pagebar-menu[hidden] {
+    display: none
+}
+
+.pagebar-picker-list {
+    left: 0;
+    right: auto;
+    min-width: 220px;
+    max-width: calc(100vw - 24px);
+    max-height: 60vh;
+    overflow-y: auto
+}
+
+.pagebar .pagebar-menuitem {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 38px;
+    padding: 0 10px;
+    color: var(--text);
+    background: transparent;
+    border-color: transparent;
+    font-weight: 500
+}
+
+.pagebar .pagebar-menuitem:hover:not(:disabled) {
+    background: var(--hover)
+}
+
+.pagebar .pagebar-menuitem.on {
+    background: var(--select);
+    color: var(--text);
+    font-weight: 620
+}
+
+.pagebar .pagebar-menuitem .pagebar-item-name {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+.pagebar .pagebar-menuitem.danger {
+    color: var(--danger)
+}
+
+.pagebar .pagebar-menuitem.danger .ico {
+    color: var(--danger)
+}
+
+.pagebar .pagebar-menuitem.danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger)
+}
+
+/* narrow choice chip + mobile edit button */
+.pagebar-chip {
+    max-width: 52vw;
+    background: var(--surface-2) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text) !important;
+    font-weight: 600 !important
+}
+
+.pagebar-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.pagebar-chip-count {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500
+}
+
+.pagebar .pagebar-edit {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+    font-weight: 620
+}
+
+.pagebar .pagebar-edit .ico {
+    color: var(--primary-icon)
+}
+
+.pagebar .pagebar-edit:hover:not(:disabled) {
+    background: var(--primary-hover);
+    color: var(--on-primary)
+}
+
+.pagebar .pagebar-edit.on {
+    background: var(--tested-bg);
+    border-color: transparent;
+    color: var(--tested)
+}
+
+.pagebar .pagebar-edit.on:hover:not(:disabled) {
+    background: var(--tested-bg);
+    color: var(--tested)
 }
 
 .pagebar button:disabled {
     opacity: .4;
     cursor: default
-}
-
-[data-theme="helder"] .pagebar button:not(.pageact) {
-    border-radius: 16px;
-    padding-inline: 14px
 }
 
 .row {
@@ -431,21 +672,28 @@
         min-width: 0
     }
 
-    /* the tabs of the pages fill their lines the same way; the buttons for the page shown share a line of their own */
-    .pagebar > button, .pagebar > .pagename {
-        flex: 1 1 auto;
-        justify-content: center
+    /* narrow PageBar: single line with >= 44px touch targets */
+    .pagebar.narrow {
+        min-height: 52px;
+        padding: 4px 8px;
+        gap: 6px
     }
 
-    .pagebar .pageacts {
-        display: flex;
-        flex-basis: 100%;
-        gap: 4px
+    .pagebar.narrow > button,
+    .pagebar.narrow .pagebar-chip,
+    .pagebar.narrow .pagebar-morebtn,
+    .pagebar.narrow .pagebar-edit,
+    .pagebar.narrow .pagebar-verify {
+        min-height: 44px;
+        min-width: 44px
     }
 
-    .pagebar .pageacts > button {
-        flex: 1;
-        justify-content: center
+    .pagebar.narrow .pagebar-verify-label {
+        display: none
+    }
+
+    .pagebar.narrow .pagebar-menuitem {
+        min-height: 44px
     }
 
     /* only the icon of the less used buttons (their text is the hover text), no separators: the bar takes two lines instead of five */
@@ -593,13 +841,12 @@
     }
 }
 
-/* the Eigenschappen of the eendraadschema in a column of their own; its toggle sits in the line of the page buttons, right of the button of
-   side by side */
-#eds-pagebar:has(+ .row > .rightpanel) .duo-close {
-    margin-right: 42px
+/* the Eigenschappen of the eendraadschema in a column of their own; the pagebar reserves right padding for .paneltoggle */
+.pagebar .duo-close {
+    margin-left: auto
 }
 
-.duo-pane.drawing-only #eds-pagebar:has(+ .row > .rightpanel) .duo-close {
+.pagebar .duo-close-plan {
     margin-right: 0
 }
 
@@ -740,19 +987,4 @@
 /* in a half the panels follow the half, not the window */
 .duo-pane .side.sticky-side {
     max-height: calc(100% - 20px)
-}
-
-/* the cross that hides this half of side by side: at the right end of the sheet bar; on a plan left of the toggle of the panel
-   Nergens geplaatst, which sits in that corner (.paneltoggle) */
-.pagebar .duo-close {
-    margin-left: auto
-}
-
-.pagebar .duo-close-plan {
-    margin-right: 42px
-}
-
-/* with its panel toggle hidden, the button of a plan shown as a drawing goes to the right end */
-.duo-pane.drawing-only .pagebar .duo-close-plan {
-    margin-right: 0
 }

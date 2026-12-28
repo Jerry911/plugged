@@ -7,6 +7,7 @@ import Sheet from '../../components/Sheet.jsx'
 import {BUS_START_X, DRAWING_WIDTH, busPosition, sheetScale} from '../../model/boardLayout.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {earthLabel} from '../../model/measurements.js'
+import {pageTitle} from '../../model/pageTitle.js'
 
 const SELECTED_COLOUR = '#0a6cff'
 const FONT_FAMILY = 'Verdana, DejaVu Sans, sans-serif'
@@ -195,10 +196,10 @@ const BoardHead = ({head, selected, onSelect, earthText}) => {
 const HEAD_WIDTH = 262
 
 /**
- * board = the layout of the page, slice = the part of it on this sheet. In the editor: selected / onSelect (select an element), onDelete
+ * page = the page of the project (its name goes on the sheet), board = its layout, slice = the part of it on this sheet. In the editor: selected / onSelect (select an element), onDelete
  * (trash can on the selected element), ghost / busHighlighted (drag & drop preview), sheetId (ids of the clickable footer cells).
  */
-export function BoardSheet({project, board, slice, number, total, selected, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
+export function BoardSheet({project, page, board, slice, number, total, selected, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
     const {t} = useTranslation()
     const sliceWidth = Math.max(1, slice.x1 - slice.x0),
         scale = sheetScale(sliceWidth, -slice.minY),
@@ -209,7 +210,7 @@ export function BoardSheet({project, board, slice, number, total, selected, ghos
         busRight = slice.last ? slice.x1 : slice.x0 + DRAWING_WIDTH / scale,
         headX = slice.first ? 0 : slice.x0
     return (
-        <Sheet project={project} number={number} total={total} onFooter={onFooter} sheetId={sheetId}>
+        <Sheet project={project} number={number} total={total} onFooter={onFooter} sheetId={sheetId} title={pageTitle(page)}>
             <g transform={`translate(10,${busY}) scale(${scale}) translate(${-slice.x0},0)`} fontFamily={FONT_FAMILY}>
                 <line x1={busLeft} y1="0" x2={busRight} y2="0" stroke={busHighlighted ? SELECTED_COLOUR : '#000'} strokeWidth="5" />
                 {/* drop zone along the bus: a circuit that is dropped here becomes the last circuit (only takes the pointer while a symbol is dragged) */}

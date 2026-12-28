@@ -11,7 +11,7 @@ export const AllSheets = ({project, className = 'export'}) => (
     <div className={className}>
         {sheetPlan(project).map((sheet) =>
             sheet.kind === 'een' ? (
-                <BoardSheet key={sheet.number} project={project} board={sheet.board} slice={sheet.slice} number={sheet.number} total={sheet.total} />
+                <BoardSheet key={sheet.number} project={project} page={sheet.page} board={sheet.board} slice={sheet.slice} number={sheet.number} total={sheet.total} />
             ) : (
                 <SituationSheet key={sheet.number} project={project} page={sheet.page} number={sheet.number} total={sheet.total} />
             ),

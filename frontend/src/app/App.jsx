@@ -1045,6 +1045,12 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         }
         goToTab({circuits: CIRCUITS_TAB, schema: ONE_WIRE_TAB, plan: SITUATION_TAB, inspect: INSPECT_TAB, home: HOME_TAB}[next.to])
     }
+    // a place of the bar: it opens as it was left; the one that is open already starts again (from a test round back to the list of the circuits)
+    const openPlace = (next) => {
+        if (next === tab && next === CIRCUITS_TAB) return navigate({to: 'circuits'})
+        setTarget(null)
+        goToTab(next)
+    }
     const placeBadges = {
         een: errorCount > 0 ? {id: 'tab-een-errors', kind: 'error', count: errorCount, title: t('tabs.errorsTitle')} : null,
         sit: restricted ? null : {id: 'tab-sit-unplaced', kind: 'warning', count: unplacedCount, title: t('tabs.unplacedTitle')},
@@ -1205,7 +1211,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     on: tab === place.tab || (duoShown && (place.tab === ONE_WIRE_TAB || place.tab === duoPlanTab)),
                     badge: placeBadges[place.id],
                 }))}
-                onTab={goToTab}
+                onTab={openPlace}
                 duo={narrowScreen ? null : {on: duoShown, onToggle: toggleDuo}}
                 undo={{disabled: !canUndo, onClick: undo}}
                 redo={{disabled: !canRedo, onClick: redo}}

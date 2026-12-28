@@ -92,6 +92,13 @@ export const circuitRows = (project) => {
     return rows
 }
 
+/** The rows per board: [{page, board, rows}]. */
+export const perBoard = (rows) => {
+    const boards = new Map()
+    rows.forEach((row) => boards.set(row.page, [...(boards.get(row.page) || []), row]))
+    return [...boards].map(([page, list]) => ({page, board: list[0].board, rows: list}))
+}
+
 /** How far the testing is: {tested, assumed, unknown, total} of the circuits that can be tested. */
 export const testProgress = (rows) => {
     const count = {tested: 0, assumed: 0, unknown: 0, total: 0}

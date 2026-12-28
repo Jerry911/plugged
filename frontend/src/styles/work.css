@@ -1,0 +1,1189 @@
+/* The pages of the work: Overzicht, Kringen with the test round and the cable table, and the window over a page (Overlay). Built with the pieces
+   of ui.css. A phone is the normal case for the test round: everything there is large enough for a thumb. */
+
+/* ---- a window over the page; a sheet from the bottom on a phone ---- */
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, .45);
+    animation: overlay-in .15s ease-out
+}
+
+.overlay-panel {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(560px, 100%);
+    max-height: 100%;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--text);
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--shadow-float);
+    outline: none
+}
+
+.side-overlay {
+    place-items: stretch end;
+    padding: 0
+}
+
+.side-overlay .overlay-panel {
+    width: min(460px, 100%);
+    border-radius: 0
+}
+
+.overlay-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 12px 10px 20px;
+    border-bottom: 1px solid var(--border)
+}
+
+.overlay-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    color: var(--head)
+}
+
+.overlay-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px 24px;
+    overscroll-behavior: contain
+}
+
+.overlay-body h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 620;
+    color: var(--head)
+}
+
+.overlay-body p {
+    margin: 0;
+    line-height: 1.5
+}
+
+.overlay-foot {
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border)
+}
+
+.overlay .iconbtn, .page .iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-2)
+}
+
+.overlay .iconbtn:hover, .page .iconbtn:hover {
+    background: var(--hover)
+}
+
+@keyframes overlay-in {
+    from {
+        opacity: 0
+    }
+}
+
+@keyframes sheet-in {
+    from {
+        transform: translateY(24px)
+    }
+}
+
+/* ---- small pieces ---- */
+.btn.small {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 13px
+}
+
+.btn.start {
+    justify-self: start
+}
+
+.btn.proposal {
+    border-style: dashed;
+    border-color: var(--border-strong);
+    color: var(--link)
+}
+
+.faint {
+    color: var(--muted);
+    opacity: .7
+}
+
+.ok {
+    color: var(--ok)
+}
+
+.problem {
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 14px
+}
+
+.linklike {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer
+}
+
+.linklike:hover b, .job-more .linklike:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px
+}
+
+.pagehead {
+    margin-bottom: 20px
+}
+
+.page-wide {
+    max-width: 1280px
+}
+
+.searchfield {
+    position: relative;
+    display: block
+}
+
+.searchfield > .ico {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none
+}
+
+.searchfield input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px 0 38px;
+    border-radius: 10px
+}
+
+.checkfield {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer
+}
+
+.checkfield.off {
+    color: var(--muted);
+    cursor: default
+}
+
+.checkfield input, .cablerow > input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: none
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 12px
+}
+
+.pair .checkfield {
+    min-height: 40px
+}
+
+.field > textarea {
+    resize: vertical;
+    line-height: 1.45
+}
+
+/* ---- Overzicht ---- */
+.nextsteps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px
+}
+
+.nextstep {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 20px
+}
+
+.nextstep h2 {
+    font-size: 20px
+}
+
+.nextstep .btn {
+    justify-self: start;
+    margin-top: 8px
+}
+
+.nextstep.first {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary), var(--shadow-card)
+}
+
+.nextstep-where {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600
+}
+
+.meters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 4px 12px;
+    margin-bottom: 16px;
+    padding: 8px
+}
+
+.meter {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    text-align: left
+}
+
+.meter:hover {
+    background: var(--hover)
+}
+
+.workgroup {
+    margin-bottom: 12px;
+    padding: 0
+}
+
+.workgroup > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    list-style: none
+}
+
+.workgroup > summary::-webkit-details-marker {
+    display: none
+}
+
+.workgroup > summary > span:nth-of-type(1) {
+    flex: 1;
+    display: grid;
+    gap: 2px
+}
+
+.workgroup > summary > .ico:first-child {
+    color: var(--muted)
+}
+
+.workgroup .fold {
+    color: var(--muted);
+    transition: transform .15s
+}
+
+.workgroup[open] .fold {
+    transform: rotate(180deg)
+}
+
+.workgroup small {
+    font-size: 13px;
+    line-height: 1.45
+}
+
+.jobs, .testpoints, .remarks, .roompoints ul, .mergelist, .job-more ul {
+    margin: 0;
+    padding: 0;
+    list-style: none
+}
+
+.job {
+    border-top: 1px solid var(--border)
+}
+
+.job-line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px
+}
+
+.job-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 10px 8px 10px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left
+}
+
+.job-main:hover {
+    background: var(--hover)
+}
+
+.job-main > span {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+    min-width: 0
+}
+
+.job-main b {
+    font-weight: 600
+}
+
+.job-main small {
+    color: var(--muted)
+}
+
+.job-main > .ico:first-child {
+    color: var(--muted)
+}
+
+.job.is-error .job-main > .ico:first-child {
+    color: var(--danger-solid)
+}
+
+.job.is-warn .job-main > .ico:first-child {
+    color: var(--warn)
+}
+
+.job-more {
+    display: grid;
+    gap: 8px;
+    padding: 0 16px 14px 46px;
+    font-size: 14px
+}
+
+.job-more ul {
+    display: grid;
+    gap: 6px
+}
+
+.testjobs {
+    display: grid;
+    gap: 10px;
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--border)
+}
+
+.testjobs > b {
+    font-weight: 600
+}
+
+.testboards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px
+}
+
+.testboard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    text-align: left
+}
+
+.testboard:hover {
+    background: var(--hover)
+}
+
+.testboard .num {
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap
+}
+
+.testboard.done {
+    border-color: transparent;
+    background: var(--tested-bg);
+    color: var(--tested)
+}
+
+/* ---- Kringen: the list ---- */
+.circuits-list.with-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+    align-items: start;
+    gap: 20px
+}
+
+.page.circuits:has(.with-detail) {
+    max-width: 1280px
+}
+
+.detailpane {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    display: grid;
+    gap: 12px;
+    max-height: calc(100vh - var(--topbar-height) - 32px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain
+}
+
+.detailpane > header {
+    flex-wrap: nowrap
+}
+
+.board {
+    display: grid;
+    gap: 10px;
+    padding-bottom: 8px
+}
+
+.circuitrows {
+    margin: 0 -16px;
+    border-top: 1px solid var(--border)
+}
+
+.circuitrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left
+}
+
+.circuitrow:last-child {
+    border-bottom: 0
+}
+
+.circuitrow:hover {
+    background: var(--hover)
+}
+
+.circuitrow.on {
+    background: var(--select)
+}
+
+.circuit-breaker {
+    flex: none;
+    min-width: 46px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600
+}
+
+.circuit-what {
+    flex: 1;
+    display: grid;
+    gap: 1px;
+    min-width: 0
+}
+
+.circuit-what b {
+    font-weight: 600
+}
+
+.circuit-what small {
+    color: var(--muted);
+    font-size: 13px
+}
+
+.circuit-marks {
+    display: inline-flex;
+    gap: 6px;
+    color: var(--warn)
+}
+
+/* most circuits start untested: that is quiet, what was tested stands out */
+.circuitrow .chip.assumed {
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500
+}
+
+/* ---- one circuit ---- */
+.roompoints {
+    display: grid;
+    gap: 4px
+}
+
+.roompoints li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px
+}
+
+.roompoints li > span {
+    flex: 1
+}
+
+.roompoints li > .ico {
+    color: var(--muted)
+}
+
+.remarks {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.45
+}
+
+.remarks li {
+    display: flex;
+    gap: 8px
+}
+
+.remarks .ico {
+    margin-top: 2px;
+    color: var(--muted)
+}
+
+.remarks .is-error .ico {
+    color: var(--danger-solid)
+}
+
+.remarks .is-warn .ico {
+    color: var(--warn)
+}
+
+.byhand {
+    border-top: 1px solid var(--border);
+    padding-top: 12px
+}
+
+/* ---- the test round ---- */
+.boardcards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px
+}
+
+.boardcard {
+    display: grid;
+    gap: 10px;
+    color: inherit;
+    text-align: left
+}
+
+.boardcard:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-sheet)
+}
+
+.boardcard b {
+    font-size: 16px
+}
+
+.safety {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
+    border-radius: var(--radius-card);
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-weight: 550
+}
+
+.page.testing {
+    max-width: 680px;
+    padding-top: 12px
+}
+
+.testcircuit h1 {
+    font-size: 24px
+}
+
+.breakertag {
+    padding: 4px 12px;
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-size: 18px;
+    font-weight: 700
+}
+
+.testnav .btn {
+    margin-left: -10px
+}
+
+.teststeps {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 22px;
+    font-size: 16px;
+    line-height: 1.45
+}
+
+.knownnote {
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-card);
+    background: var(--select);
+    line-height: 1.45
+}
+
+.knownnote > span {
+    display: grid;
+    gap: 2px;
+    white-space: pre-line
+}
+
+.knownnote b {
+    font-weight: 600
+}
+
+.miniplan {
+    margin: 0
+}
+
+.miniplan-window {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: #fff
+}
+
+.miniplan-sheet {
+    position: absolute;
+    pointer-events: none
+}
+
+.miniplan-sheet svg.sheet {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    box-shadow: none
+}
+
+.miniplan figcaption {
+    padding: 4px 2px 0;
+    color: var(--muted);
+    font-size: 13px
+}
+
+/* only the rooms: the legend and the title block say nothing here */
+.miniplan-sheet .plan-legend, .miniplan-sheet svg.sheet > rect:first-child {
+    display: none
+}
+
+/* a number on the plan; its tap area is larger than what is seen */
+.planpoint {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #1d4ed8;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .4)
+}
+
+.planpoint::after {
+    content: '';
+    position: absolute;
+    inset: -9px
+}
+
+.planpoint.off {
+    background: #166534
+}
+
+.planpoint.on {
+    background: #b91c1c
+}
+
+.testpoints {
+    display: grid;
+    gap: 8px
+}
+
+.testpoints li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 10px 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface)
+}
+
+.testpoints li.off {
+    border-color: transparent;
+    background: var(--tested-bg)
+}
+
+.testpoints li.on {
+    border-color: var(--danger-border);
+    background: var(--danger-bg)
+}
+
+.pointnumber {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--unknown-bg);
+    color: var(--unknown);
+    font-size: 13px;
+    font-weight: 700
+}
+
+.pointname {
+    display: grid;
+    gap: 1px
+}
+
+.pointname b {
+    font-weight: 600
+}
+
+.testpoints li.off .soft, .testpoints li.on .soft {
+    color: inherit;
+    opacity: .85
+}
+
+.offon {
+    display: flex;
+    gap: 6px
+}
+
+.offon button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--btn-border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600
+}
+
+.offon .on .ico, .circuitrow .ico, .job-line .ico, .segments .ico {
+    color: inherit
+}
+
+.offon button:hover:not(.on) {
+    background: var(--hover)
+}
+
+.offon .offbtn.on {
+    border-color: #166534;
+    background: #166534;
+    color: #fff
+}
+
+.offon .onbtn.on {
+    border-color: #b91c1c;
+    background: #b91c1c;
+    color: #fff
+}
+
+.testactions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 -20px;
+    padding: 12px 20px;
+    background: var(--bg);
+    border-top: 1px solid var(--border)
+}
+
+.testactions .btn {
+    flex: 1 1 auto
+}
+
+.testactions .btn.go {
+    flex: 2 1 auto
+}
+
+.candidates {
+    display: grid;
+    gap: 6px
+}
+
+.candidate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: inherit;
+    text-align: left
+}
+
+.candidate:hover {
+    background: var(--hover)
+}
+
+.candidate > span:first-child {
+    display: grid;
+    gap: 1px
+}
+
+/* ---- the cables ---- */
+.board .checkfield.head {
+    gap: 12px
+}
+
+.cablerows {
+    margin: 0 -16px
+}
+
+.cablerow {
+    display: grid;
+    grid-template-columns: 18px minmax(180px, 1.2fr) 74px minmax(210px, 1fr) 150px 60px;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 7px 16px;
+    border-top: 1px solid var(--border)
+}
+
+.cablerow.on {
+    background: var(--select)
+}
+
+.cablerow.head {
+    padding: 4px 16px;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600
+}
+
+.cablerow .linklike {
+    display: grid;
+    gap: 1px;
+    min-width: 0
+}
+
+.cablerow .linklike b {
+    font-weight: 600
+}
+
+.cablerow .linklike small {
+    font-size: 13px
+}
+
+.cablerow .breaker {
+    color: var(--text-2);
+    font-weight: 600
+}
+
+.cablecell {
+    display: flex;
+    gap: 4px
+}
+
+.cablecell input {
+    flex: 1;
+    min-width: 0
+}
+
+.cablecell input::placeholder {
+    font-style: italic
+}
+
+.cablerow input:not([type="checkbox"]), .cablerow select, .bulkfields input, .bulkfields select {
+    box-sizing: border-box;
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: var(--radius)
+}
+
+.cablerow select {
+    width: 100%
+}
+
+.cablerow select.empty {
+    color: var(--muted)
+}
+
+.cablerow input.wrong {
+    border-color: var(--danger-solid)
+}
+
+.cablerow .problem {
+    grid-column: 2 / -1
+}
+
+.diffrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px 140px;
+    align-items: end;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border)
+}
+
+.diffrow > span {
+    display: grid;
+    gap: 2px;
+    align-self: center
+}
+
+.bulkbar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 10;
+    display: grid;
+    gap: 10px;
+    border-color: var(--primary);
+    box-shadow: var(--shadow-float)
+}
+
+.bulkfields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.bulkfields input {
+    flex: 1 1 200px
+}
+
+.stick {
+    position: sticky;
+    bottom: calc(var(--bottomnav-height) + 12px);
+    margin-top: 12px;
+    box-shadow: var(--shadow-float)
+}
+
+/* ---- whose version stays ---- */
+.mergelist {
+    display: grid;
+    gap: 18px;
+    margin-top: 16px
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px
+}
+
+.choice {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    min-height: 56px;
+    padding: 10px 14px;
+    border: 1px solid var(--btn-border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere
+}
+
+.choice small {
+    color: var(--muted)
+}
+
+.choice.on {
+    border-color: var(--primary);
+    background: var(--select);
+    box-shadow: inset 0 0 0 1px var(--primary)
+}
+
+@media (max-width: 900px) {
+    .overlay {
+        place-items: end stretch;
+        padding: 40px 0 0
+    }
+
+    .overlay .overlay-panel {
+        width: 100%;
+        max-height: 100%;
+        border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+        animation: sheet-in .2s ease-out
+    }
+
+    .overlay .iconbtn, .page .iconbtn {
+        min-width: 44px;
+        min-height: 44px
+    }
+
+    .pagehead {
+        margin-bottom: 14px
+    }
+
+    .circuits .segments {
+        display: flex;
+        width: 100%
+    }
+
+    .circuits .segments button, .overlay .segments button {
+        flex: 1;
+        min-height: 40px
+    }
+
+    .overlay .segments {
+        display: flex
+    }
+
+    .searchfield input {
+        min-height: 46px;
+        font-size: 16px
+    }
+
+    .job-line {
+        align-items: stretch;
+        padding-right: 0
+    }
+
+    .job-line > .btn {
+        min-height: 0;
+        font-size: 13px
+    }
+
+    .testboards {
+        grid-template-columns: 1fr
+    }
+
+    .testboard {
+        min-height: 46px
+    }
+
+    .circuitrow {
+        gap: 10px;
+        padding: 8px 14px
+    }
+
+    .circuitrow > .faint, .circuit-marks {
+        display: none
+    }
+
+    .testactions .btn {
+        padding: 0 12px;
+        font-size: 15px
+    }
+
+    .testactions {
+        bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom));
+        margin: 0 -12px;
+        padding: 10px 12px
+    }
+
+    .cablerow {
+        grid-template-columns: 22px minmax(0, 1fr) auto;
+        padding: 12px 14px
+    }
+
+    .cablerow .cablecell, .cablerow > select, .cablerow .conduit, .cablerow .problem {
+        grid-column: 2 / -1
+    }
+
+    .cablerow input:not([type="checkbox"]), .cablerow select, .bulkfields input, .bulkfields select {
+        min-height: 46px;
+        font-size: 16px
+    }
+
+    .bulkbar {
+        bottom: calc(var(--bottomnav-height) + 8px)
+    }
+
+    .bulkfields > * {
+        flex: 1 1 100%
+    }
+
+    .diffrow {
+        grid-template-columns: 1fr 1fr
+    }
+
+    .diffrow > span {
+        grid-column: 1 / -1
+    }
+}
+
+@media (max-width: 480px) {
+    .testpoints li {
+        grid-template-columns: auto minmax(0, 1fr)
+    }
+
+    .offon {
+        grid-column: 1 / -1
+    }
+
+    .offon button {
+        flex: 1
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .overlay, .overlay .overlay-panel {
+        animation: none
+    }
+
+    .workgroup .fold {
+        transition: none
+    }
+}

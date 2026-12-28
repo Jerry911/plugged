@@ -207,20 +207,29 @@ body:has(.bottomnav) {
     padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom))
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
     .topnav .tab > .ico, .savestate span {
         display: none
     }
 }
 
-@media (max-width: 1020px) {
-    .topnav .tab, .topnav .duo-switch {
+@media (max-width: 1140px) {
+    .topbar {
+        padding: 0 8px;
+        gap: 3px
+    }
+
+    .topbar .topnav button {
         padding: 0 7px;
         font-size: 13px
     }
 
-    .topnav .duo-switch span {
+    .topnav .duo-switch span, .topbar .iconbtn.wide span {
         display: none
+    }
+
+    .topbar .pm > button {
+        max-width: 150px
     }
 }
 
@@ -326,7 +335,7 @@ body:has(.bottomnav) {
     box-shadow: var(--shadow-card)
 }
 
-/* buttons of the pages: .btn, with .main for the one thing to do here */
+/* buttons of the pages: .btn, with .go for the one thing to do here (.main means the drawing: layout.css) */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -338,25 +347,26 @@ body:has(.bottomnav) {
     border-radius: var(--radius);
     background: var(--btn-bg);
     color: var(--btn-text);
-    font-weight: 550
+    font-weight: 550;
+    white-space: nowrap
 }
 
 .btn:hover:not(:disabled) {
     background: var(--btn-hover)
 }
 
-.btn.main {
+.btn.go {
     border-color: var(--primary);
     background: var(--primary);
     color: var(--on-primary);
     font-weight: 620
 }
 
-.btn.main:hover:not(:disabled) {
+.btn.go:hover:not(:disabled) {
     background: var(--primary-hover)
 }
 
-.btn.main .ico {
+.btn.go .ico {
     color: var(--primary-icon)
 }
 
@@ -371,8 +381,9 @@ body:has(.bottomnav) {
     font-size: 16px
 }
 
-.btn.fill {
-    width: 100%
+.btn.wide {
+    width: 100%;
+    white-space: normal
 }
 
 /* a small fact: tested, assumed, not looked at yet, or something wrong */
@@ -415,6 +426,10 @@ body:has(.bottomnav) {
 }
 
 .segments button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 32px;
     padding: 0 12px;
     border: 0;

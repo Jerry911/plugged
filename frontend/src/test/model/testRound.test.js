@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {canMove, otherCandidates, typeOfNew, usualSocket, withLoosePoint, withMovedPoint, withNewPoint, withoutPoint} from '../../model/testRound.js'
+import {canMove, controlsOf, otherCandidates, typeOfNew, usualSocket, withLoosePoint, withMovedPoint, withNewPoint, withoutPoint} from '../../model/testRound.js'
 import {circuitRows} from '../../model/circuitRows.js'
+import {verify} from '../../model/rules.js'
 import {findNode, flatten} from '../../model/tree.js'
 import {baseProject, node} from '../utils.jsx'
 
@@ -19,6 +20,17 @@ test('something not drawn yet: a new point with its name, of the kind this house
     expect(usualSocket(baseProject())).toBe('stopcontact_pekid')
     expect(typeOfNew(project(), 'light')).toBe('lichtpunt')
     expect(typeOfNew(project(), 'oven')).toBe('oven')
+})
+test('a lamp hangs behind what switches it; not known yet: a switch with a question mark, so the schema stays right', () => {
+    const doc = project(),
+        unknown = withNewPoint(doc, 'k1', 'lichtpunt', 'trap')
+    expect(circuit(unknown.project, 'k1').children.at(-1)).toMatchObject({type: 'schakelaar', label: '?', children: [{id: unknown.id, type: 'lichtpunt', label: 'trap'}]})
+    expect(verify(unknown.project).filter((issue) => issue.rule === 'hierarchy')).toHaveLength(verify(doc).filter((issue) => issue.rule === 'hierarchy').length)
+    expect(controlsOf(doc, circuit(doc, 'k2'))).toEqual([{id: 'r', name: 'r'}])
+    const known = withNewPoint(doc, 'k2', 'lichtpunt', '', 'r')
+    expect(circuit(known.project, 'r').children.map((child) => child.id)).toEqual(['l', known.id])
+    // a spot may hang under a circuit itself
+    expect(circuit(withNewPoint(doc, 'k1', 'spot').project, 'k1').children.at(-1).type).toBe('spot')
 })
 test('a loose symbol of the plan gets its circuit and stays where it is', () => {
     const {project: next, id} = withLoosePoint(project(), 'k1', 'i1')

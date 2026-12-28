@@ -68,7 +68,7 @@ export default function MergeDialog({question, mine, onDone, onClose}) {
             title={t('merge.title')}
             onClose={onClose}
             footer={
-                <button id="merge-done" type="button" className="btn main big fill" onClick={finish}>
+                <button id="merge-done" type="button" className="btn go big wide" onClick={finish}>
                     {t('merge.keep')}
                 </button>
             }

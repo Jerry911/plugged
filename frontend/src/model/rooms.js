@@ -134,13 +134,17 @@ export const roomAt = (faces, point) => faces.find((face) => insidePolygon(point
 /** A room's real floor area in m² at the drawing scale (1:scale). */
 export const roomArea = (face, scale) => fromSheet(1, scale) ** 2 * face.area
 
+// a text at least this much of the size of the biggest one names a part of an open space; a smaller one is a remark
+const SAME_SIZE = 0.9
+
 /** "12,04 m²" in the language's decimal separator. */
 export const formatArea = (squareMetres, locale = 'nl') =>
     squareMetres.toLocaleString(locale === 'en' ? 'en-GB' : locale + '-BE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' m²'
 
 /**
  * The room each symbol of the situatieschema stands in, by its name: Map(item id → name). A room is named by a text inside it (one that
- * shows the area first, otherwise the biggest); a symbol outside every room, or in a room without a name, is not in the map.
+ * shows the area first, otherwise the biggest). An open space (kitchen, dining and living room without a wall between them) has several names
+ * of about the same size: there it is the nearest one. A symbol outside every room, or in a room without a name, is not in the map.
  */
 export const itemRooms = (project) => {
     const rooms = new Map()
@@ -153,14 +157,18 @@ export const itemRooms = (project) => {
             .slice()
             .sort((a, b) => (b.area ? 1 : 0) - (a.area ? 1 : 0) || (b.s || 0) - (a.s || 0))
             .forEach((text) => {
-                const face = roomAt(faces, {x: text.x + (String(text.txt).length * (text.s || 4) * 0.55) / 2, y: text.y - (text.s || 4) / 3})
-                if (face && !names.has(face)) names.set(face, String(text.txt).trim())
+                const middle = {x: text.x + (String(text.txt).length * (text.s || 4) * 0.55) / 2, y: text.y - (text.s || 4) / 3},
+                    face = roomAt(faces, middle),
+                    first = names.get(face)?.[0]
+                if (!face || (first && (!!first.area !== !!text.area || (text.s || 4) < first.size * SAME_SIZE))) return
+                names.set(face, [...(names.get(face) || []), {...middle, name: String(text.txt).trim(), area: !!text.area, size: text.s || 4}])
             })
+        const nearest = (candidates, item) => candidates.reduce((best, name) => (Math.hypot(name.x - item.x, name.y - item.y) < Math.hypot(best.x - item.x, best.y - item.y) ? name : best)).name
         ;(page.items || [])
             .filter((item) => item.kind === 'sym')
             .forEach((item) => {
                 const face = roomAt(faces, item)
-                if (face && names.has(face)) rooms.set(item.id, names.get(face))
+                if (face && names.has(face)) rooms.set(item.id, nearest(names.get(face), item))
             })
     })
     return rooms

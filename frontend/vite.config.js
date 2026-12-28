@@ -1,4 +1,4 @@
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 import react from '@vitejs/plugin-react'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -33,10 +33,18 @@ const pluggedVersion = () => {
     }
 }
 
-export default defineConfig({
+// Ports for `npm run dev` (environment variables, or in frontend/.env.local):
+//   DEV_PORT     port of the Vite dev server (default 5173)
+//   BACKEND_PORT port of the Spring Boot backend that /api is proxied to (default 8080)
+const ports = (mode) => {
+    const env = loadEnv(mode, process.cwd(), ['DEV_PORT', 'BACKEND_PORT'])
+    return {dev: Number(env.DEV_PORT) || 5173, backend: Number(env.BACKEND_PORT) || 8080}
+}
+
+export default defineConfig(({mode}) => ({
     plugins: [react(), serviceWorker()],
     define: {__PLUGGED_VERSION__: JSON.stringify(pluggedVersion())},
-    server: {proxy: {'/api': 'http://localhost:8080'}},
+    server: {port: ports(mode).dev, proxy: {'/api': `http://localhost:${ports(mode).backend}`}},
     // the libraries that are imported only when they are used (an export, a PDF as plan): prepared when the dev server starts, so the first
     // use does not make it prepare them and reload the page
     optimizeDeps: {include: ['pdfjs-dist', 'jspdf', 'svg2pdf.js', 'fflate', 'qrcode', 'pako']},
@@ -52,4 +60,4 @@ export default defineConfig({
             thresholds: {lines: 95, statements: 95, functions: 95, branches: 90}
         }
     }
-})
+}))

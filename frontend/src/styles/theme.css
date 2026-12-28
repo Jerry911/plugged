@@ -155,12 +155,14 @@
     --shadow: rgba(0, 0, 0, .4);
 
     --top-bg: #0b1828;
+    --top-text: #e6edf6;
+    --top-on-bg: #24456f;
     --top-btn-bg: #172b45;
     --top-btn-hover: #23426a;
     --top-btn-border: #172b45;
     --top-icon: #ffd54a;
     --top-sep: rgba(255, 255, 255, .16);
-    --top-on-text: #0b1828;
+    --top-on-text: #ffd54a;
 
     --page-bg: #1d3453;
     --page-text: #e6edf5;
@@ -209,6 +211,7 @@
     --top-btn-border: transparent;
     --top-icon: #1f3a5f;
     --top-on-bg: #fff3c4;
+    --top-on-text: #1f3a5f;
     --top-sep: #e2e6ec;
 
     --page-bg: #fff;

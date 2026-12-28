@@ -181,7 +181,7 @@ Everything under `/api/` needs a signed-in user (401 otherwise), except `/api/au
 - **Bedradingsschema** (wiring diagram): a free technical drawing of how the wires run (see below).
 - **Components**: the symbol library and a symbol editor.
 - **Controleer**: verification against the AREI (Boek 1, version 07), each message with its article; see Verification below.
-- **Export**: vector PDF (jsPDF + svg2pdf.js, A4 landscape, all sheets) and printing, both in the **Project** menu (*PDF downloaden*, *Afdrukken* or Alt+P), not in the top bar.
+- **Export**: vector PDF (jsPDF + svg2pdf.js, A4 landscape, all sheets, in the font Arimo of `src/fonts`: `features/project/pdfFonts.js`) and printing, both in the **Project** menu (*PDF downloaden*, *Afdrukken* or Alt+P), not in the top bar.
 - **All sheets as SVG or PNG** (Project → Exporteren, next to .json and .eds; `features/project/pagesExport.js`): a zip file named after the title of the kader (`Villa-svg.zip`, `Villa-png.zip`) with one file per sheet, in the order of the PDF (`01 Eendraadschema - Hoofd.svg`, `02 Situatieschema - Gelijkvloers.svg`, ...; a page that takes several sheets gets (1), (2), ...), made in the browser with fflate. The sheets are rendered off screen as for the PDF and copied as standalone SVG, with the styles the stylesheets give them written on the elements (so e.g. the transparent click areas of the kader stay transparent).
   - *SVG*: a vector drawing of the sheet, A4 landscape in millimetres (`width="297mm" height="210mm"`, `viewBox="0 0 297 210"`), with its texts as text; it needs nothing of Plugged, to edit further in e.g. Inkscape or Illustrator.
   - *PNG*: a picture of the sheet, A4 landscape at 150 dpi (1754 × 1240 pixels) on white, drawn on a canvas from the same SVG.
@@ -412,4 +412,5 @@ Tests find elements by their **id**, never by the text on a button: texts change
 
 ## License
 GNU Affero General Public License v3.0 (see `LICENSE` and `NOTICE`). Copyright 2026 Pleysier Jeroen.
+The font Arimo in `frontend/src/fonts` is of The Arimo Project Authors, under the SIL Open Font License 1.1 (`OFL.txt` there).
 You may use, modify and redistribute Plugged, including running it as a network service, but every modified version must be released under the same license with its source available to its users, keep the notices, mark changes and credit the original ("Based on Plugged by Pleysier Jeroen"). Note: the AGPL does not prohibit commercial use.

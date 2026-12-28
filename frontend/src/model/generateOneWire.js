@@ -240,12 +240,25 @@ const withBoard = (project) => {
     return {project: {...project, een}, boardId}
 }
 
+/**
+ * The loose board symbol of the plans that shows the board `boardId`: a plan drawn before its eendraadschema (by hand, or by an AI assistant
+ * with draw_floor_plan) has one without a text. Null when the board is on a plan already, or when it is not clear which board is meant:
+ * several loose board symbols, or several boards on the eendraadschema.
+ */
+const looseBoardSymbol = (project, boardId) => {
+    const symbols = project.sit.flatMap((page) => page.items).filter((item) => item.kind === 'sym'),
+        loose = symbols.filter((item) => !item.node && !item.mark && item.type === 'bord'),
+        boards = project.een.flatMap((page) => flatten(page.tree)).filter((node) => node.type === 'bord')
+    return loose.length === 1 && boards.length === 1 && !symbols.some((item) => item.node === boardId) ? loose[0] : null
+}
+
 const mapTree = (nodes, change) => nodes.map((node) => change({...node, children: mapTree(node.children, change)}))
 
 /**
  * Makes the circuits of planOneWire: {project, plan}. `choices` = {letter: {amp, kabel}}: the breaker and cable chosen for a new circuit
  * in the dialog (a blank cable keeps the one of the plan). The new circuits are added under the board, the points of an existing circuit at its
  * end, and every symbol that became an element is linked to it (its own text, type and waterproof property now come from the element).
+ * The loose board symbol of the plans is linked to the board, so the board does not count as missing on the situatieschema.
  */
 export const generateOneWire = (project, typeOf, choices = {}) => {
     const plan = planOneWire(project, typeOf, choices)
@@ -274,6 +287,8 @@ export const generateOneWire = (project, typeOf, choices = {}) => {
     })
     // the board, with a complete aansluiting above it, also when only existing circuits get points
     const {project: withTheBoard, boardId} = withBoard(project)
+    const boardSymbol = looseBoardSymbol(withTheBoard, boardId)
+    if (boardSymbol) link.set(boardSymbol.id, boardId)
     const een = withTheBoard.een.map((page) => ({
         ...page,
         tree: mapTree(page.tree, (node) =>

@@ -8,9 +8,10 @@ const background = (locator) => locator.evaluate((element) => getComputedStyle(e
 
 test('a theme chosen on Mijn account shows at once, comes back from the server on another browser, and leaves the drawings black on white', async ({page, app, backend}) => {
     await app.open(backend, withCircuit())
-    // Marine: the navy top bar
+    // Marine (Licht): the light top bar on a soft grey page
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'marine')
-    expect(await background(page.locator('#top-bar'))).toBe('rgb(31, 58, 95)')
+    expect(await background(page.locator('#top-bar'))).toBe('rgb(255, 255, 255)')
+    expect(await background(page.locator('body'))).toBe('rgb(244, 246, 249)')
     await fromMenu(page, 'tab-account')
     await page.locator('#account-tab-account').click()
     await expect(page.locator('#account-theme-marine')).toBeChecked()

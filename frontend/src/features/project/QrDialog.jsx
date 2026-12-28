@@ -67,7 +67,8 @@ export function QrDialog({projectId, title, onClose}) {
         caption = title || t('projects.defaultName', {number: projectId})
     return (
         <>
-            <div id="qr-dialog" className="dlg ui" role="dialog" aria-label={t('qr.title')}>
+            <div className="dlg-backdrop ui" aria-hidden="true" onClick={onClose} />
+            <div id="qr-dialog" className="dlg dlg-modal ui" role="dialog" aria-modal="true" aria-label={t('qr.title')}>
                 <div className="tb">
                     <b>{t('qr.title')}</b>
                     <button id="qr-close" className="sheetInfoBtn" title={t('common.close')} onClick={onClose}>

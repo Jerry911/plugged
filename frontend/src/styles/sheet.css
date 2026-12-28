@@ -4,8 +4,9 @@
     width: 100%;
     max-width: 1100px;
     background: #fff;
-    border: 1px solid #888;
-    box-shadow: 0 2px 8px #0003
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    box-shadow: var(--shadow-sheet)
 }
 
 .fcell {
@@ -255,10 +256,11 @@
     bottom: 13%;
     background: var(--surface);
     color: var(--text);
-    padding: 2px 6px;
+    padding: 3px 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    font-size: 12px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    font-size: 12.5px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -287,8 +289,9 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    padding: 2px
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    padding: 3px
 }
 
 .zoomctl button {
@@ -300,24 +303,26 @@
     left: 50%;
     bottom: 14%;
     transform: translateX(-50%);
-    background: #fffe;
-    border: 1px solid #0a6cff;
-    border-radius: 4px;
-    padding: 3px 6px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1.5px solid var(--focus);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    padding: 6px 10px;
     font-size: 13px
 }
 
 .dimbox input.bad {
-    outline: 2px solid #c62828
+    outline: 2px solid var(--danger)
 }
 
 .dimbox .dimerr {
-    color: #c62828
+    color: var(--danger)
 }
 
 .dimbox .dimhint {
-    color: #666;
-    font-size: 11px
+    color: var(--muted);
+    font-size: 12px
 }
 
 /* Situatieschema → Sjabloon: the templates as cards with a preview of every floor */
@@ -345,9 +350,9 @@
     gap: 6px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 14px;
-    box-shadow: 0 1px 2px rgba(31, 58, 95, .06)
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card)
 }
 
 .tplcard.blocked {
@@ -373,7 +378,7 @@
 
 .tplfloors figcaption {
     font-size: 12px;
-    color: #5a6b80;
+    color: var(--muted);
     text-align: center
 }
 
@@ -418,8 +423,9 @@
     align-self: flex-start;
     margin-top: auto;
     background: var(--accent);
+    color: var(--on-accent);
     border: 1px solid var(--accent-border);
-    border-radius: 4px;
+    border-radius: var(--radius);
     font: inherit;
     font-weight: 700;
     padding: 6px 16px;
@@ -434,22 +440,25 @@
 /* an empty sheet of the situatieschema: an invitation to start from a template */
 .sitempty {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px 12px;
     margin: 0 0 8px;
-    padding: 8px 12px;
+    padding: 10px 14px;
     background: var(--warn-bg);
-    border: 1px solid var(--accent-border);
-    border-radius: 6px
+    color: var(--text);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius-card)
 }
 
 /* an empty project: how to begin (features/start/StartCard.jsx) */
 .startcard {
     margin: 10px 10px 0;
-    padding: 12px 16px 14px;
+    padding: 16px 18px;
     background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 10px
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card)
 }
 
 /* the toggle of the panel at the right sits above that panel: not on this card */
@@ -603,7 +612,7 @@
 .genback {
     position: fixed;
     inset: 0;
-    z-index: 19;
+    z-index: 64;
     background: rgba(10, 20, 35, .45)
 }
 
@@ -619,7 +628,7 @@
     flex-direction: column;
     overflow: hidden;
     padding: 0;
-    border-radius: 10px
+    border-radius: var(--radius-card)
 }
 
 .genhead {
@@ -870,8 +879,8 @@
     padding: 4px;
     background: var(--rail-bg);
     border: 1px solid var(--rail-sep);
-    border-radius: 9px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .25)
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sheet)
 }
 
 .toolrail .railbtn {

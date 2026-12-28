@@ -60,8 +60,9 @@
     padding: 0 16px 14px;
     background: var(--surface);
     color: var(--text);
-    border-radius: 14px;
-    box-shadow: 0 12px 40px rgba(15, 28, 46, .35), 0 0 0 1px rgba(15, 28, 46, .08);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-float);
     pointer-events: auto;
     animation: tour-in .22s ease-out
 }

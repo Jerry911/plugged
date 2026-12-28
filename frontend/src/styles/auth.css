@@ -23,15 +23,16 @@
 
 .authcard {
     width: 100%;
-    max-width: 400px;
+    max-width: 420px;
     box-sizing: border-box;
     display: grid;
     gap: 12px;
-    padding: 24px 24px 20px;
+    padding: 24px 24px 22px;
     background: var(--surface);
-    border-top: 4px solid var(--head);
-    border-radius: 6px;
-    box-shadow: 0 1px 3px rgba(16, 32, 56, .12), 0 8px 24px rgba(16, 32, 56, .08)
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--primary);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sheet)
 }
 
 .authcard h1 {
@@ -170,26 +171,33 @@
 
 .admintabs {
     display: flex;
-    gap: 2px;
-    margin: 14px 0 12px;
-    border-bottom: 2px solid var(--head)
+    gap: 4px;
+    margin: 14px 0 16px;
+    border-bottom: 1px solid var(--border-strong);
+    padding-bottom: 8px
 }
 
 .admintabs button {
-    padding: 7px 16px;
-    border: 1px solid var(--border);
-    border-bottom: 0;
-    border-radius: 5px 5px 0 0;
-    background: var(--surface-2);
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-2);
     font: inherit;
+    font-weight: 550;
     cursor: pointer
+}
+
+.admintabs button:hover:not(.on) {
+    background: var(--hover);
+    color: var(--text)
 }
 
 .admintabs button.on {
     background: var(--primary);
-    border-color: var(--head);
+    border-color: var(--primary);
     color: var(--on-primary);
-    font-weight: 700
+    font-weight: 650
 }
 
 .admincount {
@@ -595,9 +603,9 @@
 .accountcard {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-card);
     padding: 16px 18px;
-    box-shadow: 0 1px 2px rgba(31, 58, 95, .06)
+    box-shadow: var(--shadow-card)
 }
 
 .accounthead {
@@ -828,9 +836,9 @@ button.presence.offline {
     margin: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 6px 14px 10px;
-    box-shadow: 0 1px 2px rgba(31, 58, 95, .06)
+    border-radius: var(--radius-card);
+    padding: 8px 16px 12px;
+    box-shadow: var(--shadow-card)
 }
 
 .rulesgroup legend {
@@ -1072,24 +1080,25 @@ button.presence.offline {
 }
 
 .preview-marine .tp-bar {
-    background: #1f3a5f
+    background: #fff;
+    border-bottom: 1px solid #e3e8ef
 }
 
 .preview-marine .tp-tab {
-    background: rgba(255, 255, 255, .25)
+    background: #e2e8f0
 }
 
 .preview-marine .tp-tab.on {
-    background: #ffd54a
+    background: #1d4ed8
 }
 
 .preview-marine .tp-body {
-    background: #eef1f5
+    background: #f4f6f9
 }
 
 .preview-marine .tp-panel {
     background: #fff;
-    border: 1px solid #d6dee8
+    border: 1px solid #e3e8ef
 }
 
 .preview-werkbank .tp-bar {

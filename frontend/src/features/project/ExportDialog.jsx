@@ -1,6 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import Icon from '../../components/Icon.jsx'
 
@@ -21,32 +21,40 @@ export const importKind = (fileName, text) => {
 export function ExportDialog({onExport, onClose}) {
     const {t} = useTranslation()
     const [type, setType] = useState(EXPORT_TYPES[0])
+    useEffect(() => {
+        const onKeyDown = (event) => event.key === 'Escape' && onClose()
+        addEventListener('keydown', onKeyDown)
+        return () => removeEventListener('keydown', onKeyDown)
+    }, [onClose])
     return (
-        <div id="export-dialog" className="dlg ui" role="dialog" aria-label={t('export.title')} onKeyDown={(event) => event.key === 'Escape' && onClose()}>
-            <div className="tb">
-                <b>{t('export.title')}</b>
-                <button id="export-close" className="sheetInfoBtn" title={t('common.close')} onClick={onClose}>
-                    <Icon name="close" />
-                </button>
+        <>
+            <div className="dlg-backdrop ui" aria-hidden="true" onClick={onClose} />
+            <div id="export-dialog" className="dlg dlg-modal ui" role="dialog" aria-modal="true" aria-label={t('export.title')}>
+                <div className="tb">
+                    <b>{t('export.title')}</b>
+                    <button id="export-close" className="sheetInfoBtn" title={t('common.close')} onClick={onClose}>
+                        <Icon name="close" />
+                    </button>
+                </div>
+                <p style={{margin: '6px 0'}}>{t('export.chooseType')}</p>
+                {EXPORT_TYPES.map((id) => (
+                    <label key={id} className={'exporttype' + (type === id ? ' on' : '')}>
+                        <input type="radio" name="export-type" id={'export-type-' + id} autoFocus={type === id} checked={type === id} onChange={() => setType(id)} />
+                        <span>
+                            <b>{t(`export.types.${id}.label`)}</b>
+                            <small>{t(`export.types.${id}.hint`)}</small>
+                        </span>
+                    </label>
+                ))}
+                <div className="tb" style={{marginTop: 10}}>
+                    <button id="export-confirm" className="accent" onClick={() => onExport(type)}>
+                        {t('export.confirm')}
+                    </button>{' '}
+                    <button id="export-cancel" onClick={onClose}>
+                        {t('common.cancel')}
+                    </button>
+                </div>
             </div>
-            <p style={{margin: '6px 0'}}>{t('export.chooseType')}</p>
-            {EXPORT_TYPES.map((id) => (
-                <label key={id} className={'exporttype' + (type === id ? ' on' : '')}>
-                    <input type="radio" name="export-type" id={'export-type-' + id} autoFocus={type === id} checked={type === id} onChange={() => setType(id)} />
-                    <span>
-                        <b>{t(`export.types.${id}.label`)}</b>
-                        <small>{t(`export.types.${id}.hint`)}</small>
-                    </span>
-                </label>
-            ))}
-            <div className="tb" style={{marginTop: 8}}>
-                <button id="export-confirm" className="accent" onClick={() => onExport(type)}>
-                    {t('export.confirm')}
-                </button>{' '}
-                <button id="export-cancel" onClick={onClose}>
-                    {t('common.cancel')}
-                </button>
-            </div>
-        </div>
+        </>
     )
 }

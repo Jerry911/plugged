@@ -16,7 +16,7 @@
 .schema-note {
     margin: 4px 0;
     font-size: 13px;
-    color: #555
+    color: var(--muted)
 }
 
 .schema-sheets {

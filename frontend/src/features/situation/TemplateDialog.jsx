@@ -58,57 +58,65 @@ export default function TemplateDialog({project, pageIndex, onChoose, onClose}) 
     const {t} = useTranslation()
     const dialog = useRef(null)
     useEffect(() => dialog.current?.querySelector('button.accent:not(:disabled)')?.focus(), [])
+    useEffect(() => {
+        const onKeyDown = (event) => event.key === 'Escape' && onClose()
+        addEventListener('keydown', onKeyDown)
+        return () => removeEventListener('keydown', onKeyDown)
+    }, [onClose])
     const currentScale = pageScaleOf(project, project.sit[pageIndex])
     return (
-        <div
-            id="template-dialog"
-            ref={dialog}
-            className="dlg ui templatedlg"
-            role="dialog"
-            aria-label={t('templates.title')}
-            onKeyDown={(event) => event.key === 'Escape' && onClose()}
-        >
-            <div className="tb">
-                <b>{t('templates.title')}</b>
-                <button id="template-close" className="sheetInfoBtn" title={t('templates.close')} onClick={onClose}>
-                    <Icon name="close" />
-                </button>
+        <>
+            <div className="dlg-backdrop ui" aria-hidden="true" onClick={onClose} />
+            <div
+                id="template-dialog"
+                ref={dialog}
+                className="dlg dlg-modal ui templatedlg"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('templates.title')}
+            >
+                <div className="tb">
+                    <b>{t('templates.title')}</b>
+                    <button id="template-close" className="sheetInfoBtn" title={t('templates.close')} onClick={onClose}>
+                        <Icon name="close" />
+                    </button>
+                </div>
+                <p className="tplintro">{t('templates.intro')}</p>
+                <div className="tplgrid">
+                    {PLAN_TEMPLATES.map((template) => {
+                        const choice = templateChoice(template, project, pageIndex, t)
+                        return (
+                            <section key={template.id} id={'template-' + template.id} className={'tplcard' + (choice.blocked ? ' blocked' : '')}>
+                                <h3>{t('templates.names.' + template.id)}</h3>
+                                <div className="tplfloors">
+                                    {template.floors.map((floor) => (
+                                        <figure key={floor.name}>
+                                            <FloorPreview floor={floor} template={template} />
+                                            {template.floors.length > 1 && <figcaption>{t('templates.floors.' + floor.name)}</figcaption>}
+                                        </figure>
+                                    ))}
+                                </div>
+                                <p className="tpldesc">{t('templates.descriptions.' + template.id)}</p>
+                                <p className="tplfacts">
+                                    {t('templates.size', {w: metres(template.w), h: metres(template.h)})} ·{' '}
+                                    {template.floors.length === 1 ? t('templates.floorOne') : t('templates.floorCount', {count: template.floors.length})}
+                                </p>
+                                <p className={'tplscale' + (choice.blocked ? ' error' : choice.changesScale ? ' warn' : '')} id={'template-' + template.id + '-scale'}>
+                                    {choice.blocked
+                                        ? t('templates.blocked', {scale: currentScale})
+                                        : choice.changesScale
+                                          ? t('templates.changesScale', {scale: choice.scale})
+                                          : t('templates.fits', {scale: choice.scale})}
+                                </p>
+                                {!choice.blocked && <p className="tplplace">{choice.placement}</p>}
+                                <button id={'template-' + template.id + '-use'} className="accent" disabled={choice.blocked} onClick={() => onChoose(template, choice.scale)}>
+                                    {t('templates.use')}
+                                </button>
+                            </section>
+                        )
+                    })}
+                </div>
             </div>
-            <p className="tplintro">{t('templates.intro')}</p>
-            <div className="tplgrid">
-                {PLAN_TEMPLATES.map((template) => {
-                    const choice = templateChoice(template, project, pageIndex, t)
-                    return (
-                        <section key={template.id} id={'template-' + template.id} className={'tplcard' + (choice.blocked ? ' blocked' : '')}>
-                            <h3>{t('templates.names.' + template.id)}</h3>
-                            <div className="tplfloors">
-                                {template.floors.map((floor) => (
-                                    <figure key={floor.name}>
-                                        <FloorPreview floor={floor} template={template} />
-                                        {template.floors.length > 1 && <figcaption>{t('templates.floors.' + floor.name)}</figcaption>}
-                                    </figure>
-                                ))}
-                            </div>
-                            <p className="tpldesc">{t('templates.descriptions.' + template.id)}</p>
-                            <p className="tplfacts">
-                                {t('templates.size', {w: metres(template.w), h: metres(template.h)})} ·{' '}
-                                {template.floors.length === 1 ? t('templates.floorOne') : t('templates.floorCount', {count: template.floors.length})}
-                            </p>
-                            <p className={'tplscale' + (choice.blocked ? ' error' : choice.changesScale ? ' warn' : '')} id={'template-' + template.id + '-scale'}>
-                                {choice.blocked
-                                    ? t('templates.blocked', {scale: currentScale})
-                                    : choice.changesScale
-                                      ? t('templates.changesScale', {scale: choice.scale})
-                                      : t('templates.fits', {scale: choice.scale})}
-                            </p>
-                            {!choice.blocked && <p className="tplplace">{choice.placement}</p>}
-                            <button id={'template-' + template.id + '-use'} className="accent" disabled={choice.blocked} onClick={() => onChoose(template, choice.scale)}>
-                                {t('templates.use')}
-                            </button>
-                        </section>
-                    )
-                })}
-            </div>
-        </div>
+        </>
     )
 }

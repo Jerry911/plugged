@@ -98,6 +98,11 @@
     color: var(--text-2)
 }
 
+/* Werkbank: bottom navigation active tab contrast on dark bar (ui.css uses --top-on-text which is dark) */
+[data-theme="werkbank"] .bottomnav .tab.on {
+    color: var(--accent)
+}
+
 [data-theme="werkbank"] .bar > .accent:not(:hover) {
     background: var(--top-btn-bg);
     border-color: var(--border-strong);
@@ -554,23 +559,45 @@
 
 /* Controleer: what to fill in before the inspection, then the issues per group with how many of its checks are in order */
 .verifylist {
-    margin: 4px 0 8px;
-    padding: 6px 8px;
+    margin: 8px 0 10px;
+    padding: 10px 12px;
     border: 1px solid var(--border);
-    background: var(--surface)
+    border-radius: var(--radius);
+    background: var(--surface-2)
 }
 
 .verifytodo {
-    margin-top: 3px
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    margin-top: 5px
 }
 
 .verifytodo.done {
     color: var(--muted)
 }
 
+.verifygroup {
+    border-top: 1px solid var(--border);
+    padding: 4px 0
+}
+
+.verifygroup:first-child {
+    border-top: 0
+}
+
 .verifygroup > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     cursor: pointer;
-    padding: 3px 0
+    padding: 5px 4px;
+    border-radius: var(--radius)
+}
+
+.verifygroup > summary:hover {
+    background: var(--hover)
 }
 
 .verifygroup.clean > summary {
@@ -578,21 +605,47 @@
 }
 
 .verifygroup ul {
-    margin: 2px 0 6px 18px
+    margin: 2px 0 6px 14px
 }
 
 .verify {
     /* stays in view while the drawing scrolls to the element of a clicked message; long lists scroll inside */
     position: sticky;
-    top: 0;
-    z-index: 20;
-    max-height: 35vh;
+    top: var(--topbar-height, 52px);
+    z-index: 25;
+    max-height: 38vh;
     overflow-y: auto;
     user-select: text;
     margin: 8px 10px;
-    padding: 8px;
+    padding: 12px 14px;
     border: 1px solid var(--border-strong);
-    background: var(--surface-2)
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-sheet)
+}
+
+.verify > .tb:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border)
+}
+
+.verify > .tb:first-child b {
+    font-size: 15px;
+    color: var(--head)
+}
+
+.verify #verify-summary {
+    margin: 4px 0 8px;
+    color: var(--text-2)
+}
+
+.verify small {
+    color: var(--muted)
 }
 /* language picker in the top bar */
 .bar .langsel {
@@ -1029,12 +1082,14 @@
     bottom: 16px;
     z-index: 1000;
     max-width: min(420px, calc(100vw - 32px));
-    padding: 8px 14px;
-    border-radius: 6px;
-    background: #1f3a5f;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--rail-tip-bg);
     color: #fff;
+    border: 1px solid rgba(255, 255, 255, .12);
     font-size: 14px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+    font-weight: 500;
+    box-shadow: var(--shadow-float);
     pointer-events: none;
     opacity: 0;
     transform: translateY(8px);

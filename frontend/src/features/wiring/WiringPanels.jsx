@@ -122,51 +122,59 @@ export function CopyPlanDialog({project, onCopy, onClose}) {
         [withSymbols, setWithSymbols] = useState(true),
         dialog = useRef(null)
     useEffect(() => dialog.current?.querySelector('select')?.focus(), [])
+    useEffect(() => {
+        const onKeyDown = (event) => event.key === 'Escape' && onClose()
+        addEventListener('keydown', onKeyDown)
+        return () => removeEventListener('keydown', onKeyDown)
+    }, [onClose])
     const page = pages[pageIndex],
         empty = !page.walls.length && !page.items.length
     return (
-        <div
-            id="copy-plan-dialog"
-            ref={dialog}
-            className="dlg ui copyplandlg"
-            role="dialog"
-            aria-label={t('wiring.copyPlan.title')}
-            onKeyDown={(event) => event.key === 'Escape' && onClose()}
-        >
-            <div className="tb">
-                <b>{t('wiring.copyPlan.title')}</b>
-                <button id="copy-plan-close" className="sheetInfoBtn" title={t('common.close')} onClick={onClose}>
-                    <Icon name="close" />
-                </button>
+        <>
+            <div className="dlg-backdrop ui" aria-hidden="true" onClick={onClose} />
+            <div
+                id="copy-plan-dialog"
+                ref={dialog}
+                className="dlg dlg-modal ui copyplandlg"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('wiring.copyPlan.title')}
+            >
+                <div className="tb">
+                    <b>{t('wiring.copyPlan.title')}</b>
+                    <button id="copy-plan-close" className="sheetInfoBtn" title={t('common.close')} onClick={onClose}>
+                        <Icon name="close" />
+                    </button>
+                </div>
+                <p>{t('wiring.copyPlan.intro')}</p>
+                <label style={{display: 'block', margin: '6px 0'}}>
+                    {t('wiring.copyPlan.page')}{' '}
+                    <select id="copy-plan-page" value={pageIndex} onChange={(event) => setPageIndex(+event.target.value)}>
+                        {pages.map((candidate, index) => (
+                            <option key={candidate.id} value={index}>
+                                {candidate.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label style={{display: 'block', margin: '6px 0'}}>
+                    <input id="copy-plan-symbols" type="checkbox" checked={withSymbols} onChange={(event) => setWithSymbols(event.target.checked)} />{' '}
+                    {t('wiring.copyPlan.withSymbols')}
+                </label>
+                {empty && (
+                    <p id="copy-plan-empty" className="dimerr">
+                        {t('wiring.copyPlan.emptyPage')}
+                    </p>
+                )}
+                <div className="tb" style={{justifyContent: 'flex-end'}}>
+                    <button id="copy-plan-cancel" onClick={onClose}>
+                        {t('common.cancel')}
+                    </button>
+                    <button id="copy-plan-ok" className="accent" disabled={empty} onClick={() => onCopy(pageIndex, withSymbols)}>
+                        {t('wiring.copyPlan.ok')}
+                    </button>
+                </div>
             </div>
-            <p>{t('wiring.copyPlan.intro')}</p>
-            <label style={{display: 'block', margin: '6px 0'}}>
-                {t('wiring.copyPlan.page')}{' '}
-                <select id="copy-plan-page" value={pageIndex} onChange={(event) => setPageIndex(+event.target.value)}>
-                    {pages.map((candidate, index) => (
-                        <option key={candidate.id} value={index}>
-                            {candidate.name}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label style={{display: 'block', margin: '6px 0'}}>
-                <input id="copy-plan-symbols" type="checkbox" checked={withSymbols} onChange={(event) => setWithSymbols(event.target.checked)} />{' '}
-                {t('wiring.copyPlan.withSymbols')}
-            </label>
-            {empty && (
-                <p id="copy-plan-empty" className="dimerr">
-                    {t('wiring.copyPlan.emptyPage')}
-                </p>
-            )}
-            <div className="tb" style={{justifyContent: 'flex-end'}}>
-                <button id="copy-plan-cancel" onClick={onClose}>
-                    {t('common.cancel')}
-                </button>
-                <button id="copy-plan-ok" className="accent" disabled={empty} onClick={() => onCopy(pageIndex, withSymbols)}>
-                    {t('wiring.copyPlan.ok')}
-                </button>
-            </div>
-        </div>
+        </>
     )
 }

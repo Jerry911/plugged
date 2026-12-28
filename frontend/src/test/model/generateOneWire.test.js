@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Eendraadschema maken: the loose symbols of the plans become circuits by their text (B4 = point 4 of circuit B).
 import {BREAKERS, CABLE_FOR_BREAKER, CABLES, generateOneWire, parseMark, planOneWire} from '../../model/generateOneWire.js'
-import {circuitMarks} from '../../model/project.js'
+import {circuitMarks, unplacedNodes} from '../../model/project.js'
 import {flatten} from '../../model/tree.js'
 import {typeOf} from '../../symbols/symbolLibrary.js'
 import {baseProject, node} from '../utils.jsx'
@@ -113,6 +113,24 @@ test('symbols without a circuit number are left out and named; furniture and the
     ])
     const {project: made} = generateOneWire(project, typeOf)
     expect(made.sit[0].items.map((item) => !!item.node)).toEqual([true, false, false, false, false])
+})
+
+test('the loose board symbol of the plans is linked to the board, so it is not missing on the situatieschema', () => {
+    const boardOf = (project) => flatten(project.een.flatMap((page) => page.tree)).find((element) => element.type === 'bord')
+    const {project: made} = generateOneWire(withPlan([sym('bord'), sym('stopcontact', 'A1')]), typeOf)
+    const [item] = made.sit[0].items
+    expect(item.node).toBe(boardOf(made).id)
+    expect(item.type).toBeUndefined()
+    expect(unplacedNodes(made)).toEqual([])
+    // two loose boards on the plans, or two boards on the eendraadschema: which one is meant is up to the user
+    const twoSymbols = generateOneWire(withPlan([sym('bord'), sym('bord'), sym('stopcontact', 'A1')]), typeOf).project
+    expect(twoSymbols.sit[0].items.map((symbol) => symbol.type)).toEqual(['bord', 'bord', undefined])
+    const twoBoards = [{id: 'e1', name: '1', tree: [node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('S', 'bord')], {label: 'A'})])])]}]
+    expect(generateOneWire(withPlan([sym('bord'), sym('stopcontact', 'B1')], twoBoards), typeOf).project.sit[0].items[0].type).toBe('bord')
+    // a board that is on a plan already keeps its own symbol
+    const placed = [{id: 'e1', name: '1', tree: [node('A', 'aansluiting', [node('B', 'bord')])]}]
+    const again = generateOneWire(withPlan([{...sym(undefined), node: 'B'}, sym('bord'), sym('stopcontact', 'A1')], placed), typeOf).project
+    expect(again.sit[0].items[1].type).toBe('bord')
 })
 
 test('an existing eendraadschema: new circuits under its board, new points at the end of a circuit that exists; nothing else changes', () => {

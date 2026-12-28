@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {render} from '@testing-library/react'
 import {AllSheets, makePdf, pdfFileName} from '../../../features/project/pdfExport.jsx'
+import {PDF_FONT} from '../../../features/project/pdfFonts.js'
 import {defaultTree} from '../../../model/boardLayout.js'
 import {t} from '../../../i18n/translate.js'
 import {baseProject as base, node} from '../../utils.jsx'
@@ -24,6 +25,8 @@ vi.mock('jspdf', () => ({
     },
 }))
 vi.mock('svg2pdf.js', () => ({svg2pdf: (...a) => s2p(...a)}))
+const addPdfFont = vi.fn(async () => {})
+vi.mock('../../../features/project/pdfFonts.js', async (original) => ({...(await original()), addPdfFont: (...a) => addPdfFont(...a)}))
 const P = () => {
     const p = base()
     p.een = [
@@ -44,6 +47,13 @@ test('makePdf adds pages, renders each svg and saves', async () => {
     expect(s2p).toHaveBeenCalledTimes(3)
     expect(s2p.mock.calls[0][2]).toEqual({x: 0, y: 0, width: 297, height: 210})
     expect(add).toHaveBeenCalledTimes(2)
+    expect(addPdfFont).toHaveBeenCalledWith(docs[0])
+    // drawn from copies in the font of the PDF; the sheets themselves keep theirs
+    const drawn = s2p.mock.calls.map(([sheet]) => sheet)
+    expect(drawn.map((sheet) => sheet.getAttribute('font-family'))).toEqual([PDF_FONT, PDF_FONT, PDF_FONT])
+    expect(drawn.flatMap((sheet) => [...sheet.querySelectorAll('[font-family]')])).toHaveLength(0)
+    expect(drawn.map((sheet) => sheet.textContent)).toEqual([...container.querySelectorAll('svg.sheet')].map((sheet) => sheet.textContent))
+    expect(container.querySelectorAll('svg.sheet [font-family]').length).toBeGreaterThan(0)
     expect(docs[0].o).toMatchObject({orientation: 'landscape', format: 'a4'})
     expect(save).toHaveBeenCalledWith('T.pdf')
 })

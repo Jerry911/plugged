@@ -42,8 +42,17 @@ export const LIMITS = {
 const socketOf = (project, node) => typeOf(project, node.type)?.sock || null
 const LIGHT_TYPES = new Set(['lichtpunt', 'wandlamp', 'tl', 'spot', 'led', 'noodlicht', 'lichtcircuit']),
     SWITCH_TYPES = new Set(['schakelaar', 'schakelaar2', 'schakelaar3', 'verklikker', 'wissel', 'wissel2', 'omschakelaar', 'kruis', 'dimmer', 'beweging'])
+// modules in the board that switch or regulate what hangs behind them (relay or contactor, impulse switch, dimmer, timer, any other module):
+// lights behind one are one group, as behind a switch, but it may just as well feed a socket (no 'operates no light' warning)
+const MODULE_TYPES = new Set(['relais', 'teleruptor', 'minuterie', 'dimmermodule', 'modulaire']),
+    OPERATING_TYPES = new Set([...SWITCH_TYPES, ...MODULE_TYPES])
 // a rolluik switch controls a motor, not a light: it is a control element but not a switch (no 'operates no light' warning)
-const CONTROL_TYPES = new Set([...SWITCH_TYPES, 'rolluik', 'drukknop', 'aftakdoos'])
+const CONTROL_TYPES = new Set([...OPERATING_TYPES, 'rolluik', 'drukknop', 'aftakdoos'])
+// these are an appliance on their own (a bell transformer, a clock), but not when something is drawn behind them; a clock is then a time switch
+const FEEDING_TYPES = new Set(['trafo', 'klok', 'domotica'])
+const operates = (node) => OPERATING_TYPES.has(node.type) || (node.type === 'klok' && node.children.length > 0)
+// only passes the current on to what hangs behind it, so it is no consumer itself
+const passesOn = (node) => CONTROL_TYPES.has(node.type) || (FEEDING_TYPES.has(node.type) && node.children.length > 0)
 // appliances that belong on a circuit of their own: by name in AREI 5.2.1.2 (and 7.22.3 for a charging station) ...
 const DEDICATED_TYPES = new Set(['kookplaat', 'oven', 'wasmachine', 'droogkast', 'vaatwas', 'laadpaal'])
 // ... and when their power is 2600 W or more (AREI 5.2.1.2), which the drawing does not tell: a warning, not an error
@@ -111,7 +120,8 @@ export const sensitiveDifferentialsAtOrigin = (nodes) =>
 
 /**
  * What a circuit feeds, counted as AREI 5.3.5.2 b counts it: every socket (single or multiple) is one, and so is a fixed appliance or a
- * group of lights operated by one switch; a light without a switch counts on its own. Does not look behind a nested breaker,
+ * group of lights operated by one switch (or relay, dimmer, ... in the board); a light without a switch counts on its own. What only passes
+ * the current on (a switch, a relay, a transformer) does not count itself. Does not look behind a nested breaker,
  * differential or (sub)board. `isSocket(node)` tells the sockets (verify passes the symbol's socket properties). Answers {sockets, fixed}.
  */
 export const circuitPoints = (nodes, isSocket) => {
@@ -121,12 +131,12 @@ export const circuitPoints = (nodes, isSocket) => {
         list.forEach((node) => {
             if (BOUNDARY_TYPES.has(node.type)) return
             if (isSocket(node)) points.sockets++
-            else if (SWITCH_TYPES.has(node.type)) {
+            else if (operates(node)) {
                 if (!underSwitch && hasLight(node)) points.fixed++
             } else if (LIGHT_TYPES.has(node.type)) {
                 if (!underSwitch) points.fixed++
-            } else if (!CONTROL_TYPES.has(node.type)) points.fixed++
-            visit(node.children, underSwitch || SWITCH_TYPES.has(node.type))
+            } else if (!passesOn(node)) points.fixed++
+            visit(node.children, underSwitch || operates(node))
         })
     visit(nodes, false)
     return points
@@ -548,7 +558,7 @@ export function verify(project, {disabled} = {}) {
             {mm2: ownSection} = parseSpecs(node.info),
             mm2 = ownSection ?? parseSpecs(cableOf(cableSource(node, ancestors))).mm2,
             ownElements = ownElementsOf(node.children), // only what this circuit feeds itself, not what hangs behind a nested breaker/differential/sub board
-            consumers = ownElements.filter((element) => !CONTROL_TYPES.has(element.type)),
+            consumers = ownElements.filter((element) => !passesOn(element)),
             {sockets, fixed} = pointsOf(node.children), // a multiple socket (stopcontact2/3, Aantal, an own symbol) counts as one
             lights = ownElements.filter((element) => LIGHT_TYPES.has(element.type)).reduce((sum, element) => sum + countOf(element), 0),
             dedicated = consumers.filter((element) => DEDICATED_TYPES.has(element.type)),

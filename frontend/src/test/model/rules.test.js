@@ -154,6 +154,42 @@ test('too many lichtpunten, including those behind a switch', () => {
     K.children[0].children.pop()
     expect(rule(p, 'kring.light')).toHaveLength(0)
 })
+test('a relay, dimmer or other module in the board only passes the current on: it does not count itself', () => {
+    const p = ok(),
+        K = get(p, 'K1'),
+        sockets = (count) => Array.from({length: count}, (_, i) => node('s' + i, 'stopcontact'))
+    // 8 sockets, two of them switchable: 8 points, not 10
+    K.children = [...sockets(6), node('r1', 'relais', [node('a', 'stopcontact')]), node('r2', 'relais', [node('b', 'stopcontact')])]
+    expect(rule(p, 'kring.stop')).toHaveLength(0)
+    K.children.push(node('c', 'stopcontact'))
+    expect(rule(p, 'kring.stop')[0].msg).toContain('9 stopcontacten')
+    // the lights behind one module are one group, whatever the module, also with a switch or a second module behind it
+    for (const type of ['relais', 'teleruptor', 'minuterie', 'dimmermodule', 'modulaire', 'klok']) {
+        K.children = [...sockets(7), node('m', type, [node('l1', 'lichtpunt'), node('sw', 'schakelaar', [node('l2', 'spot')]), node('m2', 'relais', [node('l3', 'led')])])]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+        K.children.push(node('l4', 'lichtpunt')) // without a switch: a point of its own
+        expect(rule(p, 'kring.stop')[0].msg, type).toContain('samen 9')
+    }
+    // a module may feed a socket: that is no switch without a light
+    K.children = [node('r', 'relais', [node('a', 'stopcontact')])]
+    expect(rule(p, 'switch.empty')).toHaveLength(0)
+    // and an oven behind a relay is alone on its circuit
+    K.children = [node('r', 'relais', [node('o', 'oven')])]
+    expect(rule(p, 'kring.dedicated')).toHaveLength(0)
+})
+test('a transformer, clock or domotics unit is an appliance on its own, not with something behind it', () => {
+    const p = ok(),
+        K = get(p, 'K1'),
+        sockets = Array.from({length: 7}, (_, i) => node('s' + i, 'stopcontact'))
+    for (const type of ['trafo', 'klok', 'domotica']) {
+        K.children = [...sockets, node('t', type)]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+        K.children = [...sockets, node('t', type), node('x', type)]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(1)
+        K.children = [...sockets, node('t', type, [node('l', 'led')])]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+    }
+})
 test('dedicated appliances should have their own kring', () => {
     const p = ok(),
         K = get(p, 'K1')

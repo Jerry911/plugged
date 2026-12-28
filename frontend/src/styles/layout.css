@@ -595,11 +595,11 @@
 
 /* the Eigenschappen of the eendraadschema in a column of their own; its toggle sits in the line of the page buttons, right of the button of
    side by side */
-#eds-pagebar:has(+ .row > .rightpanel) .duo-toggle {
+#eds-pagebar:has(+ .row > .rightpanel) .duo-close {
     margin-right: 42px
 }
 
-.duo-pane.drawing-only #eds-pagebar:has(+ .row > .rightpanel) .duo-toggle {
+.duo-pane.drawing-only #eds-pagebar:has(+ .row > .rightpanel) .duo-close {
     margin-right: 0
 }
 
@@ -729,7 +729,7 @@
     display: none
 }
 
-.duo-pane:has(.row.compact) .pagebar .duo-toggle-plan {
+.duo-pane:has(.row.compact) .pagebar .duo-close-plan {
     margin-right: 0
 }
 
@@ -742,17 +742,17 @@
     max-height: calc(100% - 20px)
 }
 
-/* the button that shows the other schema next to this one: at the right end of the sheet bar; on a plan left of the toggle of the panel
+/* the cross that hides this half of side by side: at the right end of the sheet bar; on a plan left of the toggle of the panel
    Nergens geplaatst, which sits in that corner (.paneltoggle) */
-.pagebar .duo-toggle {
+.pagebar .duo-close {
     margin-left: auto
 }
 
-.pagebar .duo-toggle-plan {
+.pagebar .duo-close-plan {
     margin-right: 42px
 }
 
 /* with its panel toggle hidden, the button of a plan shown as a drawing goes to the right end */
-.duo-pane.drawing-only .pagebar .duo-toggle-plan {
+.duo-pane.drawing-only .pagebar .duo-close-plan {
     margin-right: 0
 }

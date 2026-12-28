@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Against the real backend: the history of a project, duplicating, the trash, and Mijn account (a new password, a temporary one of the
 // administrator).
-import {expect, test, tourKey} from './fixtures.js'
+import {expect, test, tourKey, fromMenu} from './fixtures.js'
 import {REAL} from './mode.js'
 import {t} from './texts.js'
 
@@ -74,7 +74,7 @@ test('a temporary password of the administrator has to be replaced at the next s
     expect((await request.post(`/api/admin/users/${user.id}/approve`)).ok()).toBeTruthy()
     // the administrator gives him a temporary password under Account → Gebruikers
     await app.open(backend)
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#admin-tab-users').click()
     await page.locator('#users-password-' + user.id).click()
     const message = await page.locator('#admin-message').textContent()
@@ -93,9 +93,9 @@ test('a temporary password of the administrator has to be replaced at the next s
     await his.locator('#password-new').fill('mijneigen123')
     await his.locator('#password-repeat').fill('mijneigen123')
     await his.locator('#password-submit').click()
-    await expect(his.locator('#tab-comp')).toBeVisible()
+    await expect(his.locator('#top-bar')).toBeVisible()
     // Mijn account: his data to download
-    await his.locator('#tab-account').click()
+    await fromMenu(his, 'tab-account')
     const download = his.waitForEvent('download')
     await his.locator('#account-export').click()
     expect((await download).suggestedFilename()).toBe('plugged-mijn-gegevens.json')

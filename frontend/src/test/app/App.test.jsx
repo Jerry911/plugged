@@ -71,8 +71,14 @@ const importFile = (name, text) => fireEvent.change(byId('import-input'), {targe
 // the editor appears once the backend has delivered the symbols
 const mount = async () => {
     const r = render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('top-bar'))
     return r
+}
+// work that is under way opens with the overview; most tests start on the eendraadschema
+const mountSchema = async () => {
+    await mount()
+    await waitFor(() => expect(getById('tab-home')).toHaveClass('on'))
+    fireEvent.click(getById('tab-een'))
 }
 // the message in the top bar
 const status = () => getById('status-message')
@@ -118,7 +124,7 @@ test('save failure message', async () => {
 })
 test('migrates old format on load', async () => {
     setup(old)
-    await mount()
+    await mountSchema()
     await waitFor(() => expect(getById('eds-tree-n')).toHaveTextContent('Oud sc'))
     clickSave()
     await statusIs(t('app.saved'))
@@ -566,7 +572,7 @@ test('duplicating an eendraad page regenerates node ids', async () => {
         custom: [],
         footer: {},
     })
-    await mount()
+    await mountSchema()
     await treeRow('n1')
     fireEvent.click(getById('eds-page-duplicate'))
     clickSave()
@@ -633,7 +639,7 @@ const flawed = {
 }
 test('Controleer button shows counts, lists issues and navigates to the node', async () => {
     setup(flawed)
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     const btn = getById('btn-verify')
     // no earth, no differential at the origin, the circuit without differential; and warnings
@@ -660,7 +666,7 @@ test('the rules a user switched off are loaded and left out; Controleer links to
     setup(flawed)
     const answer = global.fetch.getMockImplementation()
     global.fetch = vi.fn(async (url, o) => (url === '/api/account/rules' ? {ok: true, json: async () => ({disabled: ['kring.noDiff', 'main.diff']})} : answer(url, o)))
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     // only the missing earth is left of the three errors
     await waitFor(() => expect(getById('btn-verify').querySelector('.count-error').textContent).toBe('1'))
@@ -677,7 +683,7 @@ test('with the rule plan.unplaced off the situatieschema shows its elements with
     setup(flawed)
     const answer = global.fetch.getMockImplementation()
     global.fetch = vi.fn(async (url, o) => (url === '/api/account/rules' ? {ok: true, json: async () => ({disabled: ['plan.unplaced']})} : answer(url, o)))
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     await waitFor(() => expect(byId('tab-sit-unplaced')).toBeNull())
     fireEvent.click(getById('tab-sit'))
@@ -686,27 +692,26 @@ test('with the rule plan.unplaced off the situatieschema shows its elements with
 })
 test('an installation from before a rule says so in Controleer, with a way to the date', async () => {
     setup({...flawed, footer: {installatiedatum: '2021'}})
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     fireEvent.click(getById('btn-verify'))
     expect(getById('verify-not-applicable')).toHaveTextContent('2021')
     fireEvent.click(getById('verify-not-applicable'))
     expect(getById('footer-installatiedatum')).toHaveValue('2021')
 })
-test('Controleer sits in the eendraadschema bar and the tab shows errors and warnings', async () => {
+test('Controleer sits in the eendraadschema bar and the tab shows the errors', async () => {
     setup(flawed)
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     expect(getById('tab-een')).toContainElement(getById('tab-een-errors'))
     expect(getById('tab-een-errors').textContent).toBe('3')
-    expect(getById('tab-een-warnings').textContent).toMatch(/^\d+$/)
     expect(getById('btn-verify').closest('.bar')).toBeNull() // not in the header
     fireEvent.click(getById('tab-sit'))
     expect(byId('btn-verify')).toBeNull() // only on the eendraadschema tab
 })
 test('footer issue goes to eendraad tab, plan issue to situatieschema, global issue without node', async () => {
     setup(flawed)
-    await mount()
+    await mountSchema()
     await pageNamed('Hoofd')
     fireEvent.click(getById('btn-verify'))
     fireEvent.click(getById('tab-sit'))

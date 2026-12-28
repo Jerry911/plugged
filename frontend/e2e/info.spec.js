@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The Info tab (about, how to, faq, contact, donate) and the combined import / export buttons of the top bar.
 import {readFileSync} from 'node:fs'
-import {test, expect, testInfo, t, REAL} from './fixtures.js'
+import {test, expect, testInfo, t, REAL, fromMenu} from './fixtures.js'
 import {edsFile, project, withCircuit} from './data.js'
 
 test.describe('Info page', () => {
     test('the Info tab shows the page and the other tabs bring the editor back', async ({page, app, backend}) => {
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await expect(page.locator('#info-page')).toBeVisible()
         await expect(page.locator('#info-functies h2')).toBeVisible()
         await page.locator('#tab-een').click()
@@ -17,7 +17,7 @@ test.describe('Info page', () => {
     })
     test('the donate button and the source code are at the top, visible without scrolling, and again at the bottom', async ({page, app, backend}) => {
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await expect(page.locator('#donate-button')).toBeInViewport()
         await expect(page.locator('#source-link')).toBeInViewport()
         await expect(page.locator('#source-link')).toHaveAttribute('href', 'https://github.com/Jerry911/plugged')
@@ -32,7 +32,7 @@ test.describe('Info page', () => {
         test(`every screenshot exists in ${language} and is shown in the language of the application`, async ({page, app, backend}) => {
             await page.addInitScript((lang) => localStorage.setItem('plugged.language', lang), language)
             await app.open(backend)
-            await page.locator('#tab-info').click()
+            await fromMenu(page, 'tab-info')
             // the info page is loaded when it is first shown
             await expect(page.locator('.shot img')).toHaveCount(14)
             const sources = await page.locator('.shot img').evaluateAll((images) => images.map((image) => image.getAttribute('src')))
@@ -51,7 +51,7 @@ test.describe('Info page', () => {
     }
     test('a screenshot opens large and closes again', async ({page, app, backend}) => {
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await page.locator('#shot-situatieschema').scrollIntoViewIfNeeded()
         await page.locator('#shot-situatieschema').click()
         await expect(page.locator('#info-lightbox img')).toBeVisible()
@@ -66,7 +66,7 @@ test.describe('Info page', () => {
     })
     test('faq entries fold open', async ({page, app, backend}) => {
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         const q = page.locator('details.faq').first()
         await expect(q).not.toHaveAttribute('open', '')
         await q.locator('summary').click()
@@ -74,14 +74,14 @@ test.describe('Info page', () => {
     })
     test('the donate button links to the configured PayPal page', async ({page, app, backend}) => {
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await expect(page.locator('#donate-button')).toHaveAttribute('href', testInfo.donateUrl)
     })
     test('the contact form opens the mail program and never sends anything itself', async ({page, app, backend}) => {
         const posted = []
         page.on('request', (r) => r.method() === 'POST' && r.url().includes('/api/contact') && posted.push(r.url()))
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await page.locator('#contact-name').fill('Jan')
         await page.locator('#contact-message').fill('Dit is een testbericht')
         // a click on a mailto: link is handed to the system; Playwright sees no navigation, so look at the link that is clicked
@@ -101,7 +101,7 @@ test.describe('Info page', () => {
     test('without a contact address there is no form', async ({page, app, backend}) => {
         backend.info = {donateUrl: '', contactEmail: ''}
         await app.open(backend)
-        await page.locator('#tab-info').click()
+        await fromMenu(page, 'tab-info')
         await expect(page.locator('#contact-form')).toHaveCount(0)
         await expect(page.locator('#contact-disabled')).toBeVisible()
         await expect(page.locator('#donate-button')).toBeDisabled()

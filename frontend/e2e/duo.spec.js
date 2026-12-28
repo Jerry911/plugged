@@ -13,7 +13,7 @@ test.use({viewport: {width: 1440, height: 900}})
 test('the plan next to the eendraadschema takes the width; its panels open one at a time', async ({page, app, backend}) => {
     await app.open(backend, plan())
     await app.tab('sit')
-    await page.locator('#btn-duo-een').click()
+    await page.locator('#btn-duo').click()
     expect(await width(page)).toBeGreaterThan(560)
     await expect(page.locator('#sit-palette')).toBeHidden()
     await expect(page.locator('#sit-unplaced-panel')).toHaveCount(0)
@@ -46,7 +46,7 @@ test('the bar that says what a click places stays small, goes with the plan, and
     doc.sit[0].items = []
     await app.open(backend, doc)
     await app.tab('sit')
-    await page.locator('#btn-duo-een').click()
+    await page.locator('#btn-duo').click()
     await page.locator('#sit-panel-right').click()
     await page.locator('#unplaced-L').click()
     await app.clickSheet(100, 80)
@@ -71,7 +71,7 @@ test.describe('a wide screen', () => {
     test('has room for the panels on both sides', async ({page, app, backend}) => {
         await app.open(backend, plan())
         await app.tab('sit')
-        await page.locator('#btn-duo-een').click()
+        await page.locator('#btn-duo').click()
         await expect(page.locator('#sit-palette')).toBeVisible()
         await expect(page.locator('#sit-unplaced-panel')).toBeVisible()
         await expect(page.locator('#sit-panels')).toHaveCount(0)
@@ -80,7 +80,7 @@ test.describe('a wide screen', () => {
 test('on a full HD screen the eendraadschema keeps its half for the drawing: the Eigenschappen stay at the left', async ({page, app, backend}) => {
     await page.setViewportSize({width: 1920, height: 1080})
     await app.open(backend, plan())
-    await page.locator('#btn-duo-plan').click()
+    await page.locator('#btn-duo').click()
     await expect(page.locator('#eds-right')).toHaveCount(0)
     expect((await page.locator('#eds-sheet-1').boundingBox()).width).toBeGreaterThan(640)
 })

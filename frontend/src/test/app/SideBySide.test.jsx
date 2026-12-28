@@ -1,7 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-// Side by side: a button at the end of the sheet bar shows the other schema next to this one (Toon situatieschema on the eendraadschema,
-// Toon eendraadschema on a plan) and hides it again; a divider that is dragged or moved with the arrows, the keyboard for the half last
+// Side by side: the switch in the top bar shows the two schemas next to each other; a cross on each half hides that half; a divider that is dragged or moved with the arrows, the keyboard for the half last
 // clicked, kept in this browser; not on a phone.
 import {act, fireEvent, render, waitFor} from '@testing-library/react'
 import App from '../../app/App.jsx'
@@ -31,9 +30,10 @@ const mount = async (project = PROJECT) => {
         return json(null, 404)
     })
     render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('top-bar'))
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/1', expect.anything()))
     await act(async () => {})
+    clickId('tab-een')
 }
 
 beforeEach(() => {
@@ -41,36 +41,36 @@ beforeEach(() => {
     window.innerWidth = 1600
 })
 
-test('Toon situatieschema on the eendraadschema puts the plan next to it; Verberg hides it again', async () => {
+test('the switch in the top bar puts the plan next to the eendraadschema; the cross on a half hides that half', async () => {
     await mount()
     expect(byId('duo')).toBeNull()
-    expect(byId('btn-duo')).toBeNull()
-    expect(getById('btn-duo-plan')).toHaveTextContent(t('app.showSituation'))
-    clickId('btn-duo-plan')
+    expect(byId('btn-duo-plan')).toBeNull()
+    expect(getById('btn-duo')).toHaveAttribute('aria-pressed', 'false')
+    clickId('btn-duo')
+    expect(getById('btn-duo')).toHaveAttribute('aria-pressed', 'true')
     expect(getById('duo-een').querySelector('[id^="eds-"]')).toBeTruthy()
     expect(getById('duo-plan').querySelector('#sit-sheet')).toBeTruthy()
     expect(getById('tab-een')).toHaveClass('on')
     expect(getById('tab-sit')).toHaveClass('on')
-    // each half has its button: hide the other one
-    expect(getById('btn-duo-plan')).toHaveTextContent(t('app.hideSituation'))
-    expect(getById('btn-duo-een')).toHaveTextContent(t('app.hideOneWire'))
-    // the bedradingsschema tab puts that plan next to the eendraadschema
+    // each half has its own cross
+    expect(getById('duo-plan').querySelector('#btn-duo-plan')).toHaveAttribute('title', t('app.hideSituation'))
+    expect(getById('duo-een').querySelector('#btn-duo-een')).toHaveAttribute('title', t('app.hideOneWire'))
+    // the bedradingsschema puts that plan next to the eendraadschema
     clickId('tab-wire')
     expect(getById('duo-plan').querySelector('#wire-sheet')).toBeTruthy()
     expect(getById('tab-sit')).not.toHaveClass('on')
-    expect(getById('btn-duo-plan')).toHaveTextContent(t('app.hideWiring'))
-    // hiding the plan from the eendraadschema: the eendraadschema takes the screen
+    expect(getById('btn-duo-plan')).toHaveAttribute('title', t('app.hideWiring'))
+    // the plan away: the eendraadschema takes the screen
     clickId('btn-duo-plan')
     expect(byId('duo')).toBeNull()
     expect(byId('wire-sheet')).toBeNull()
     expect(getById('tab-een')).toHaveClass('on')
 })
 
-test('Toon eendraadschema on the situatieschema puts it next to the plan; Verberg eendraadschema leaves the plan', async () => {
+test('from the situatieschema the switch puts the eendraadschema next to it; its cross leaves the plan', async () => {
     await mount()
     clickId('tab-sit')
-    expect(getById('btn-duo-een')).toHaveTextContent(t('app.showOneWire'))
-    clickId('btn-duo-een')
+    clickId('btn-duo')
     expect(getById('duo-plan').querySelector('#sit-sheet')).toBeTruthy()
     expect(getById('duo-een').querySelector('[id^="eds-"]')).toBeTruthy()
     clickId('btn-duo-een')
@@ -80,11 +80,20 @@ test('Toon eendraadschema on the situatieschema puts it next to the plan; Verber
     expect(getById('tab-een')).not.toHaveClass('on')
 })
 
+test('from a page that is no schema the switch opens both schemas', async () => {
+    await mount()
+    clickId('tab-home')
+    expect(byId('duo')).toBeNull()
+    clickId('btn-duo')
+    expect(getById('duo')).toBeTruthy()
+    expect(getById('tab-een')).toHaveClass('on')
+})
+
 test('the divider starts half and half, is dragged with the pointer or the arrows (20 to 80 percent), and starts half and half again', async () => {
     // a position left by an older version is not used
     localStorage.setItem('plugged.duoSplit', '30')
     await mount()
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     const divider = getById('duo-divider'),
         duo = getById('duo')
     expect(divider).toHaveAttribute('aria-valuenow', '50')
@@ -120,15 +129,15 @@ test('the divider starts half and half, is dragged with the pointer or the arrow
     clickId('tab-sit')
     expect(getById('duo-divider')).toHaveAttribute('aria-valuenow', '55')
     // hidden and shown again: half and half
-    clickId('btn-duo-een')
-    clickId('btn-duo-een')
+    clickId('btn-duo')
+    clickId('btn-duo')
     expect(getById('duo-divider')).toHaveAttribute('aria-valuenow', '50')
     expect(localStorage.getItem('plugged.duo')).toBe('1')
 })
 
 test('only the half last clicked has the keyboard: Delete removes the selection there and not on the other side', async () => {
     await mount()
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     // select the light point on the eendraadschema and the socket outlet on the plan
     fireEvent.pointerDown(getById('duo-plan'))
     fireEvent.pointerDown(getById('sit-item-i1'), {clientX: 100, clientY: 80})
@@ -149,16 +158,16 @@ test('on a phone there is no side by side: no button, one schema', async () => {
     window.innerWidth = 400
     localStorage.setItem('plugged.duo', '1')
     await mount()
-    expect(byId('btn-duo-plan')).toBeNull()
+    expect(byId('btn-duo')).toBeNull()
     expect(byId('duo')).toBeNull()
     clickId('tab-sit')
-    expect(byId('btn-duo-een')).toBeNull()
+    expect(byId('duo')).toBeNull()
 })
 
 test('the schema of the tab keeps its panels; the one opened next to it shows only its drawing; the other tab swaps them', async () => {
     await mount()
     // from the eendraadschema: the situatieschema next to it as a drawing
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     expect(getById('duo-een')).not.toHaveClass('drawing-only')
     expect(getById('duo-plan')).toHaveClass('drawing-only')
     // its sheets stay in reach
@@ -197,7 +206,7 @@ test('side by side the eendraadschema shows all sheets of its page under each ot
     const expected = sheetPlan(LARGE, true).filter((sheet) => sheet.kind === 'een' && sheet.page === LARGE.een[0]).length
     expect(expected).toBeGreaterThan(1)
     await mount(LARGE)
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     expect(eendraadSheets().map((sheet) => sheet.id)).toEqual(Array.from({length: expected}, (_, index) => `eds-sheet-${index + 1}`))
     // the half is a scroll container of its own (.duo-pane: overflow auto), the plan beside it stays where it is
     const half = getById('duo-een'),
@@ -219,7 +228,7 @@ test('side by side the eendraadschema shows all sheets of its page under each ot
 
 test('side by side the pages of the eendraadschema are changed with its own sheet tabs; the plan does not change', async () => {
     await mount(LARGE)
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     expect(getById('duo-een').querySelector('#eds-page-1')).toHaveClass('on')
     expect(eendraadSheets().length).toBeGreaterThan(1)
     clickId('eds-page-2')
@@ -236,7 +245,7 @@ test('side by side the pages of the eendraadschema are changed with its own shee
 
 test('side by side the sheets of the situatieschema are changed with its own sheet tabs, also while it shows only its drawing', async () => {
     await mount(LARGE)
-    clickId('btn-duo-plan')
+    clickId('btn-duo')
     // opened from the eendraadschema: the plan shows only its drawing, its sheet tabs stay
     expect(getById('duo-plan')).toHaveClass('drawing-only')
     expect(getById('duo-plan').querySelector('#sit-page-2')).toBeTruthy()

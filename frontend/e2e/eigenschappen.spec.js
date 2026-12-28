@@ -33,10 +33,6 @@ test('the Eigenschappen stand at the right of the drawing, which keeps its place
     await page.evaluate(() => scrollTo(0, 400))
     await expect(page.locator('#eds-props-title')).toBeInViewport()
     await page.evaluate(() => scrollTo(0, 0))
-    // the button of side by side and the toggle of the column do not cover each other
-    const toggle = await page.locator('#eds-right-toggle').boundingBox(),
-        duo = await page.locator('#btn-duo-plan').boundingBox()
-    expect(duo.x + duo.width).toBeLessThanOrEqual(toggle.x)
     await page.locator('#eds-right-toggle').click()
     expect((await page.locator('#eds-props').boundingBox()).x).toBeLessThan(100)
     expect((await page.locator('#eds-sheet-1').boundingBox()).width).toBeGreaterThan(before.width + 200)

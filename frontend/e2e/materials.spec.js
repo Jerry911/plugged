@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Project → Materiaallijst (the bill of materials, downloaded as Excel and CSV) and the measurements for the inspection in Kaderinfo.
 import {readFileSync} from 'node:fs'
-import {test, expect, t} from './fixtures.js'
+import {test, expect, t, fromMenu} from './fixtures.js'
 import {withCircuit} from './data.js'
 
 test('the bill of materials counts the eendraadschema and downloads as Excel and CSV', async ({page, app, backend}) => {
@@ -29,7 +29,7 @@ test('the measurements are always in the title block, to fill in by hand or in K
     const sheet = page.locator('svg.sheet').first()
     // nothing measured yet: three dotted lines to write on
     await expect(sheet.locator('.sheet-measurement-blank')).toHaveCount(3)
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await page.locator('#footer-aardingsweerstand').fill('45')
     await page.locator('#footer-isolatieweerstand').fill('250')
     await page.locator('#footer-meetdatum').fill('13/11/2026')

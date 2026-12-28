@@ -23,8 +23,6 @@ export default {
         retry: 'Réessayer',
         undo: 'Annuler',
         undoTitle: 'Annuler (Ctrl+Z)',
-        showSituation: 'Afficher le plan de position',
-        showOneWire: 'Afficher le schéma unifilaire',
         hideSituation: 'Masquer le plan de position',
         hideWiring: 'Masquer le schéma de câblage',
         hideOneWire: 'Masquer le schéma unifilaire',

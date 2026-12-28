@@ -24,8 +24,6 @@ export default {
         retry: 'Opnieuw proberen',
         undo: 'Ongedaan',
         undoTitle: 'Ongedaan maken (Ctrl+Z)',
-        showSituation: 'Toon situatieschema',
-        showOneWire: 'Toon eendraadschema',
         hideSituation: 'Verberg situatieschema',
         hideWiring: 'Verberg bedradingsschema',
         hideOneWire: 'Verberg eendraadschema',

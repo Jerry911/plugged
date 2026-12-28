@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Accounts against the real application: registering, waiting for approval, the administrator approving, signing in and out.
 // The administrator itself is created by the fixtures (first start) with the address of plugged.admin.email of the test profile.
-import {test, expect, REAL, t, ADMIN, tourKey} from './fixtures.js'
+import {test, expect, REAL, t, ADMIN, tourKey, fromMenu} from './fixtures.js'
 
 test.skip(!REAL, 'needs the real Spring Boot backend (E2E_REAL_BACKEND=1)')
 
@@ -28,27 +28,27 @@ test('a new user registers, cannot sign in until the administrator approves, the
     await visitor.locator('#auth-password').fill('geheim123')
     await visitor.locator('#auth-submit').click()
     await expect(visitor.locator('#auth-error')).toBeVisible()
-    await expect(visitor.locator('#tab-comp')).toHaveCount(0)
+    await expect(visitor.locator('#top-bar')).toHaveCount(0)
 
     // the administrator approves the account under Account → Gebruikers
     await app.open(backend)
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#admin-tab-users').click()
     const row = page.locator('#admin-users tr', {hasText: email})
     await row.locator('button.accent').click()
     await expect(page.locator('#admin-message')).toHaveText(t('users.approved', {name: 'Jan Peeters'}))
 
     await visitor.locator('#auth-submit').click()
-    await expect(visitor.locator('#tab-comp')).toBeVisible()
+    await expect(visitor.locator('#top-bar')).toBeVisible()
     await expect(visitor.locator('#tour-card')).toHaveAttribute('data-step', 'kort-welkom')
     await visitor.locator('#tour-close').click()
     await expect(visitor.locator('#tour-card')).toHaveCount(0)
     // his Account page has only his own account
-    await visitor.locator('#tab-account').click()
+    await fromMenu(visitor, 'tab-account')
     await expect(visitor.locator('#account-panel')).toBeVisible()
     await expect(visitor.locator('#admin-tab-users')).toHaveCount(0)
     await expect(visitor.locator('#admin-tab-symbols')).toHaveCount(0)
-    await visitor.locator('#btn-logout').click()
+    await fromMenu(visitor, 'btn-logout')
     await expect(visitor.locator('#auth-notice')).toHaveText(t('auth.signedOut'))
     await visitor.context().close()
 })
@@ -85,7 +85,7 @@ const coworker = async ({browser, playwright, baseURL, request}, name) => {
     await page.locator('#auth-email').fill(email)
     await page.locator('#auth-password').fill('geheim123')
     await page.locator('#auth-submit').click()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#top-bar')).toBeVisible()
     return {user, page}
 }
 
@@ -96,7 +96,7 @@ test('a project is private until its owner shares it with a group; members can o
         bob = await coworker({browser, playwright, baseURL, request}, 'Bob')
     // the administrator makes a group with both of them, under Account → Groepen
     await app.open(backend)
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#admin-tab-groups').click()
     const name = 'Team ' + Date.now()
     await page.locator('#groups-new-name').fill(name)
@@ -164,7 +164,7 @@ test('educational mode: the teacher switches it on, the student can no longer va
 
     // the teacher: Mijn groepen → educational mode on
     await teacher.page.reload()
-    await teacher.page.locator('#tab-teacher').click()
+    await fromMenu(teacher.page, 'tab-teacher')
     await teacher.page.locator(`#group-${group.id}-educational`).check()
     await expect(teacher.page.locator('#teacher-message')).toHaveText(t('educational.switchedOn', {group: group.name}))
 

@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdirSync, rmSync} from 'node:fs'
 import {dirname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {test, expect, FAKE_USER} from './fixtures.js'
+import {test, expect, FAKE_USER, fromMenu} from './fixtures.js'
 import {node} from './data.js'
 import {PLAN_TEMPLATES, TEMPLATE_AREA, templatePages} from '../src/model/planTemplates.js'
 import {translation} from '../src/i18n/translate.js'
@@ -528,7 +528,7 @@ for (const language of LANGUAGES) {
         )
         await page.route('**/api/groups/owned', (route) => route.fulfill(json([groups[0]])))
         await app.open(backend, house(language))
-        await page.locator('#tab-teacher').click()
+        await fromMenu(page, 'tab-teacher')
         await expect(page.locator('body')).toContainText('6 Elektriciteit A')
         await page.waitForTimeout(200)
         await shootArea(page, language, 'educatief', {height: 300})

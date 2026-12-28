@@ -16,6 +16,18 @@ import {REAL, testInfo, testProperties} from './mode.js'
 const API_REQUEST = (url) => url.pathname.startsWith('/api/')
 import {t} from './texts.js'
 
+// what is in the menu at the right of the top bar
+const IN_MENU = new Set(['tab-wire', 'tab-comp', 'tab-info', 'tab-account', 'tab-teacher', 'btn-footer', 'btn-logout'])
+/** Opens the menu at the right of the top bar (it stays open when it is). */
+export const openMenu = async (page) => {
+    if (!(await page.locator('#more-menu').isVisible())) await page.locator('#btn-more').click()
+}
+/** Clicks an entry of that menu. */
+export const fromMenu = async (page, id) => {
+    await openMenu(page)
+    await page.locator('#' + id).click()
+}
+
 export {REAL, testInfo}
 // the standard symbols of the backend catalog (generated from StandardSymbols.java), the same ones the unit tests use
 // the catalog that ships with the application (made with Beheer → Symbolen), as the stored copies of a new installation
@@ -460,12 +472,14 @@ export class App {
         // subscribe before navigating: the project is fetched right after the page has started
         const loaded = doc ? this.page.waitForResponse((r) => r.url().endsWith('/api/projects/' + backend.id(id)) && r.request().method() === 'GET') : null
         await this.page.goto('/')
-        await expect(this.page.locator('#tab-comp')).toBeVisible()
+        await expect(this.page.locator('#top-bar')).toBeVisible()
         await loaded
+        // work that is under way opens with the overview; the tests start on the eendraadschema
+        if (doc) await this.page.locator('#tab-een').click()
     }
-    /** opens a tab of the top bar: 'een' (eendraadschema), 'sit' (situatieschema), 'comp' (componenten) or 'info' */
+    /** opens a place: 'home', 'circuits', 'een' (eendraadschema), 'sit' (situatieschema), 'inspect', or from the menu 'wire', 'comp' (componenten), 'info' */
     tab(id) {
-        return this.page.locator('#tab-' + id).click()
+        return IN_MENU.has('tab-' + id) ? fromMenu(this.page, 'tab-' + id) : this.page.locator('#tab-' + id).click()
     }
     /** the message in the top bar */
     status() {
@@ -556,4 +570,4 @@ export class App {
         await this.page.mouse.move(b.x, b.y, {steps: 4})
         await this.page.mouse.up()
     }
-}
+}

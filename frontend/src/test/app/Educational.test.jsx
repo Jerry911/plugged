@@ -30,9 +30,10 @@ const backend = (status, owned = []) => {
 }
 const mount = async () => {
     render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('top-bar'))
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/1', expect.anything()))
     await act(async () => {})
+    fireEvent.click(getById('tab-een'))
 }
 
 test('a student: no validation, import and export switched off, a badge that says why', async () => {
@@ -44,7 +45,6 @@ test('a student: no validation, import and export switched off, a badge that say
     expect(getById('educational-badge')).toHaveAttribute('title', t('educational.badge'))
     expect(byId('btn-verify')).toBeNull()
     expect(byId('tab-een-errors')).toBeNull()
-    expect(byId('tab-een-warnings')).toBeNull()
     fireEvent.click(getById('tab-project'))
     expect(getById('btn-import')).toBeDisabled()
     expect(getById('btn-export')).toBeDisabled()

@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // The "kader" (title block) at the bottom of every sheet and the Kaderinfo dialog.
-import {test, expect, t} from './fixtures.js'
+import {test, expect, t, fromMenu} from './fixtures.js'
 import {project, withCircuit} from './data.js'
 
 const dialog = (page) => page.locator('#footer-dialog')
@@ -10,7 +10,7 @@ const field = (page, key) => page.locator('#footer-' + key)
 
 test('the Kaderinfo dialog edits the footer of the sheets and the info is saved', async ({page, app, backend}) => {
     await app.open(backend, project({footer: {}}))
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await expect(dialog(page)).toBeVisible()
     await field(page, 'ean').fill('541448820012345678')
     await field(page, 'straat').fill('Dorpstraat')
@@ -33,10 +33,10 @@ test('the Kaderinfo dialog edits the footer of the sheets and the info is saved'
 
 test('the dialog closes with the cross and with Escape', async ({page, app, backend}) => {
     await app.open(backend)
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await page.locator('#footer-close').click()
     await expect(dialog(page)).toHaveCount(0)
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await dialog(page).locator('input').first().press('Escape')
     await expect(dialog(page)).toHaveCount(0)
 })

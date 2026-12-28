@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // An empty project: how to begin (the start card), no counts of what is missing yet, and saving and the PDF without a menu.
-import {test, expect, t} from './fixtures.js'
+import {test, expect, t, fromMenu} from './fixtures.js'
 import {project, withCircuit} from './data.js'
 
 test('an empty project asks how to begin and shows no warnings; with the plan: the templates open at once', async ({page, app, backend}) => {
@@ -58,14 +58,14 @@ test('the cross puts the card away until the next new project; saving and the PD
 })
 test('Kaderinfo marks what the inspection asks', async ({page, app, backend}) => {
     await app.open(backend)
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await expect(page.locator('label[for="footer-straat"] .required')).toBeVisible()
     await expect(page.locator('label[for="footer-dossier"] .required')).toHaveCount(0)
     await expect(page.locator('#footer-required')).toContainText(t('footer.required'))
 })
 test('the simple view shows only what the inspection needs, and is switched off again in the account', async ({page, app, backend}) => {
     await app.open(backend)
-    await expect(page.locator('#tab-wire')).toBeVisible()
+    await expect(page.locator('#tab-wire')).toHaveCount(1)
     await page.locator('#start-simple').check()
     for (const id of ['tab-wire', 'tab-comp', 'eds-free-hierarchy']) await expect(page.locator('#' + id)).toHaveCount(0)
     await page.locator('#start-board').click()
@@ -75,16 +75,16 @@ test('the simple view shows only what the inspection needs, and is switched off 
     await page.reload()
     await expect(page.locator('#tab-sit')).toBeVisible()
     await expect(page.locator('#tab-wire')).toHaveCount(0)
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#account-simple-on').uncheck()
-    await expect(page.locator('#tab-wire')).toBeVisible()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#tab-wire')).toHaveCount(1)
+    await expect(page.locator('#tab-comp')).toHaveCount(1)
 })
 test('a project with a bedradingsschema keeps that tab in the simple view', async ({page, app, backend}) => {
     await app.open(backend, project({wire: [{id: 'w1', name: 'Bedrading', walls: [], items: [{id: 'x', kind: 'text', x: 50, y: 50, txt: 'Motor', s: 4, r: 0}], wires: [], boxes: []}]}))
     await page.evaluate(() => localStorage.setItem('plugged.simpleView', '1'))
     await page.reload()
-    await expect(page.locator('#tab-wire')).toBeVisible()
+    await expect(page.locator('#tab-wire')).toHaveCount(1)
     await expect(page.locator('#tab-comp')).toHaveCount(0)
 })
 test('a stored project that is still loading shows no start card', async ({page, app, backend}) => {
@@ -95,7 +95,7 @@ test('a stored project that is still loading shows no start card', async ({page,
         await route.fallback()
     })
     const opened = app.open(backend, withCircuit())
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#tab-comp')).toHaveCount(1)
     await page.waitForTimeout(300)
     await expect(page.locator('#start-card')).toHaveCount(0)
     release()

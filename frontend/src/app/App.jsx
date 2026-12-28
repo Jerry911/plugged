@@ -941,33 +941,23 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         een: errorCount > 0 ? {id: 'tab-een-errors', kind: 'error', count: errorCount, title: t('tabs.errorsTitle')} : null,
         sit: restricted ? null : {id: 'tab-sit-unplaced', kind: 'warning', count: unplacedCount, title: t('tabs.unplacedTitle')},
     }
-    // The button at the right end of the sheet bar of each schema: shows the other schema next to it (the eendraadschema shows the
-    // situatieschema, a plan the eendraadschema), and side by side hides it again. Not on a phone: no room for two.
-    const duoButton = (side) => {
-        // shown with the switch in the top bar; here each half can hide the other one
+    // side by side each half has a cross at the right end of its sheet bar: it goes, the other one takes the whole screen
+    const closeHalf = (side) => {
         if (!duoShown) return null
-        const shown = duoShown,
-            planName = (shown ? duoPlanTab : tab) === WIRING_TAB ? 'Wiring' : 'Situation',
-            key = side === 'een' ? (shown ? 'app.hide' + planName : 'app.showSituation') : shown ? 'app.hideOneWire' : 'app.showOneWire'
+        const label = t(side === 'een' ? 'app.hideOneWire' : duoPlanTab === WIRING_TAB ? 'app.hideWiring' : 'app.hideSituation')
         return (
             <button
-                id={side === 'een' ? 'btn-duo-plan' : 'btn-duo-een'}
-                className={'duo-toggle' + (side === 'plan' ? ' duo-toggle-plan' : '') + (shown ? ' on' : '')}
-                aria-pressed={shown}
-                title={t('app.duoTitle')}
+                id={'btn-duo-' + side}
+                type="button"
+                className={'pageact duo-close' + (side === 'plan' ? ' duo-close-plan' : '')}
+                title={label}
+                aria-label={label}
                 onClick={() => {
-                    if (!shown) {
-                        // the eendraadschema shows the situatieschema; a plan the eendraadschema next to itself
-                        if (side === 'een') setDuoPlanTab(SITUATION_TAB)
-                        setDuo(true)
-                        return
-                    }
-                    // hidden again: this half takes the whole screen
                     setDuo(false)
-                    setTab(side === 'een' ? ONE_WIRE_TAB : duoPlanTab)
+                    setTab(side === 'een' ? duoPlanTab : ONE_WIRE_TAB)
                 }}
             >
-                <Icon name="split" size={16} /> {t(key)}
+                <Icon name="close" />
             </button>
         )
     }
@@ -982,7 +972,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 setPageIndex={setOneWirePage}
                 onStatus={setStatusMessage}
                 verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
-                extra={duoButton('een')}
+                extra={closeHalf('een')}
             />
             {projectEmpty && firstLoaded && !startHidden && !duoShown && (
                 <StartCard
@@ -1027,7 +1017,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 pageIndex={shownSituationPage}
                 setPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
-                extra={duoButton('plan')}
+                extra={closeHalf('plan')}
             />
             <SituationSchema
                 key={opened + ':' + project.sit[shownSituationPage].id}
@@ -1049,7 +1039,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     )
     const wiringView = (keyboard = true) => (
         <>
-            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} onStatus={setStatusMessage} extra={duoButton('plan')} />
+            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} onStatus={setStatusMessage} extra={closeHalf('plan')} />
             <SituationSchema
                 key={'wire:' + opened + ':' + project.wire[shownWiringPage].id}
                 listKey="wire"

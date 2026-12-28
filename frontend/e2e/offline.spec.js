@@ -19,7 +19,7 @@ test('without a connection a save is kept on the device, survives a reload and r
     await expect(page.locator('#offline-status')).toHaveText(t('offline.pending', {count: 1}))
     // the page is closed and opened again, still without a connection to save: the work of the device opens, not the server copy
     await page.reload()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#top-bar')).toBeVisible()
     await expect(app.status()).toHaveText(t('offline.restored'))
     await expect(page.locator('#eds-tree')).not.toContainText('Gang licht')
     await goOnline(page, backend)
@@ -47,7 +47,7 @@ test.describe('the installed application', () => {
         await expect(page.locator('#eds-tree')).toContainText('Keuken stopcontact')
         await context.setOffline(true)
         await page.reload()
-        await expect(page.locator('#tab-comp')).toBeVisible()
+        await expect(page.locator('#top-bar')).toBeVisible()
         await expect(page.locator('#eds-tree')).toContainText('Keuken stopcontact')
         await expect(page.locator('#offline-status')).toBeVisible()
         await context.setOffline(false)

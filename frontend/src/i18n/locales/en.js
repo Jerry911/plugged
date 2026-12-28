@@ -23,8 +23,6 @@ export default {
         retry: 'Try again',
         undo: 'Undo',
         undoTitle: 'Undo (Ctrl+Z)',
-        showSituation: 'Show site plan',
-        showOneWire: 'Show single-line diagram',
         hideSituation: 'Hide site plan',
         hideWiring: 'Hide wiring diagram',
         hideOneWire: 'Hide single-line diagram',

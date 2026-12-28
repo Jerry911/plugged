@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Account → Mijn account → Thema: the colours of the interface, stored on the server for every device. The drawings never change colour.
-import {test, expect} from './fixtures.js'
+import {test, expect, fromMenu} from './fixtures.js'
 import {withCircuit} from './data.js'
 
 const background = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -11,7 +11,7 @@ test('a theme chosen on Mijn account shows at once, comes back from the server o
     // Marine: the navy top bar
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'marine')
     expect(await background(page.locator('#top-bar'))).toBe('rgb(31, 58, 95)')
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#account-tab-account').click()
     await expect(page.locator('#account-theme-marine')).toBeChecked()
     // Werkbank: dark at once
@@ -27,10 +27,10 @@ test('a theme chosen on Mijn account shows at once, comes back from the server o
     // another browser (nothing remembered here): the theme comes from the server after signing in
     await page.evaluate(() => localStorage.removeItem('plugged.theme'))
     await page.reload()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#top-bar')).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'werkbank')
     // Helder: a white top bar
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#account-tab-account').click()
     await page.locator('#account-theme-helder').check()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'helder')

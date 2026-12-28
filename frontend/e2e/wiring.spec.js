@@ -25,10 +25,9 @@ const placeSymbol = async (page, app, key, x, y) => {
 }
 
 test.describe('the tab', () => {
-    test('comes after the situatieschema, with its own tools and the symbols of the wiring in its palette', async ({page, app, backend}) => {
+    test('is in the menu, with its own tools and the symbols of the wiring in its palette', async ({page, app, backend}) => {
         await app.open(backend, project())
-        const tabs = await page.locator('#tab-een, #tab-sit, #tab-wire, #tab-comp').evaluateAll((elements) => elements.map((element) => element.id))
-        expect(tabs).toEqual(['tab-een', 'tab-sit', 'tab-wire', 'tab-comp'])
+        await expect(page.locator('#more-menu #tab-wire')).toHaveCount(1)
         await app.tab('wire')
         await expect(page.locator('#tab-wire')).toHaveText('Bedradingsschema')
         await expect(tool(page, 'wire')).toBeVisible()

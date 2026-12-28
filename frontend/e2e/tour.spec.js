@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // The guided tour: starts on a first visit, waits for the person to do the steps, is remembered and can be started again from Info.
-import {test, expect, t, tourKey} from './fixtures.js'
+import {test, expect, t, tourKey, fromMenu} from './fixtures.js'
 import {withCircuit} from './data.js'
 
 const card = (page) => page.locator('#tour-card')
@@ -40,14 +40,14 @@ test('a first visit starts the short tour: how to begin and where everything is;
     await expect(card(page)).toHaveCount(0)
     expect((await storedTour(page, backend)).how).toBe('done')
     await page.reload()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#top-bar')).toBeVisible()
     await expect(card(page)).toHaveCount(0)
 })
 
 test('Info starts the tour again', async ({page, app, backend}) => {
     await app.open(backend)
     await expect(card(page)).toHaveCount(0)
-    await page.locator('#tab-info').click()
+    await fromMenu(page, 'tab-info')
     await page.locator('#btn-tour').click()
     await showsStep(page, 'welkom')
     await page.keyboard.press('Escape')
@@ -277,7 +277,7 @@ test('skipping the Kaderinfo step does not finish the next one; opening and clos
     await expect(page.locator('#tour-hint')).toHaveText(t('tour.steps.kaderinfo-schaal.missing'))
     await page.waitForTimeout(1500)
     await showsStep(page, 'kaderinfo-schaal') // still here: nothing was opened and closed
-    await page.locator('#btn-footer').click()
+    await fromMenu(page, 'btn-footer')
     await expect(page.locator('[data-tour="footer-schaal"]')).toHaveValue('1:50')
     await expect(card(page).locator('.tour-hint')).toHaveCount(0)
     await page.locator('#footer-close').click()
@@ -303,7 +303,7 @@ test('Nu niet on the first card closes the tour for good', async ({page, app, ba
     await expect(card(page)).toHaveCount(0)
     expect((await storedTour(page, backend)).how).toBe('skip')
     await page.reload()
-    await expect(page.locator('#tab-comp')).toBeVisible()
+    await expect(page.locator('#top-bar')).toBeVisible()
     await page.waitForTimeout(600)
     await expect(card(page)).toHaveCount(0)
 })
@@ -311,10 +311,10 @@ test('Nu niet on the first card closes the tour for good', async ({page, app, ba
 test('an explaining step blocks the page behind it; an interactive step does not', async ({page, app, backend}) => {
     await startTour(page, app, backend)
     await advanceTo(page, 'palet')
-    // a click on the page behind the card (the Components tab) does nothing
-    const tab = await box(page.locator('#tab-comp'))
+    // a click on the page behind the card (the Situatieschema tab) does nothing
+    const tab = await box(page.locator('#tab-sit'))
     await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2)
-    await expect(page.locator('#tab-comp')).not.toHaveClass(/on/)
+    await expect(page.locator('#tab-sit')).not.toHaveClass(/on/)
     await expect(page.locator('#tab-een')).toHaveClass(/on/)
     await primary(page).click()
     // the kring step is interactive: the page itself is clickable (the highlighted button), and Escape belongs to the page
@@ -367,7 +367,7 @@ test('a new browser that finds real work on the server does not get the tour by 
     await page.waitForTimeout(700)
     await expect(card(page)).toHaveCount(0)
     // not marked as seen either: it can still be started on purpose
-    await page.locator('#tab-info').click()
+    await fromMenu(page, 'tab-info')
     dialogs.confirm = false
     await page.locator('#btn-tour').click()
     await expect(card(page)).toHaveCount(0)

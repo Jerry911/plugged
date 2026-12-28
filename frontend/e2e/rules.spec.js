@@ -1,14 +1,14 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Account → Controleregels: a user switches rules of Controleer off for himself; it is saved on the server and stays after a reload.
-import {test, expect, t} from './fixtures.js'
+import {test, expect, t, fromMenu} from './fixtures.js'
 import {flawed} from './data.js'
 
 test('rules switched off on the Account page leave Controleer, also after a reload, until they are switched on again', async ({page, app, backend}) => {
     await app.open(backend, flawed())
     // no earth, no differential at the origin, the circuit without differential
     await expect(page.locator('#btn-verify .count-error')).toHaveText('3')
-    await page.locator('#tab-account').click()
+    await fromMenu(page, 'tab-account')
     await page.locator('#account-tab-rules').click()
     // all on: nothing to switch on
     await expect(page.locator('#rules-all')).toBeDisabled()

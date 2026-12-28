@@ -296,7 +296,7 @@ Everything under `/api/` needs a signed-in user (401 otherwise), except `/api/au
 | At most 8 final circuits per differential of at most 30 mA | 4.2.4.3 b | error |
 | Earth resistance above 30 Ω: at least two 30 mA differentials right after the main one, at most 16 sockets / fixed appliances behind each, every other circuit behind at most 100 mA | 4.2.4.3 b | warn / error |
 | Earth resistance lower than 100 Ω (100 Ω itself is too high); not filled in yet is an info | 5.4.1 | error |
-| At most 8 sockets per circuit; with sockets on it, a fixed appliance or a group of lights under one switch (or relay, dimmer, ... in the board) counts as one socket; what only passes the current on does not count (`circuitPoints`) | 5.3.5.2 b | error |
+| At most 8 sockets per circuit; with sockets on it, a fixed appliance or a group of lights under one switch (or relay, dimmer, ... in the board) counts as one socket; what only passes the current on does not count, and neither does an appliance that is one with its socket (*Telt samen met het stopcontact*, `p.samen`: a USB charger in the same frame, or an appliance plugged into it) (`circuitPoints`) | 5.3.5.2 b | error |
 | A circuit with only lights above 8 lights: a guideline, not an AREI requirement | – | info |
 | At least 2.5 mm², 1.5 mm² only without sockets | 5.2.1.2, table 5.1 | error |
 | Breaker and fuse rating for the section (table 4.11: 1.5 mm² 16 A / 10 A, 2.5 mm² 20 A / 16 A, 4 mm² 25 A / 20 A, 6 mm² 40 A / 32 A, 10 mm² 63 A / 50 A, 16 mm² 80 A / 63 A, 25 mm² 100 A / 80 A) | 4.4.1.4 | error |

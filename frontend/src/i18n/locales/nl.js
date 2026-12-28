@@ -290,6 +290,8 @@ export default {
         inConduit: 'in buis',
         horizontal: 'Horizontaal',
         waterproof: 'Waterdicht',
+        withSocket: 'Telt samen met het stopcontact',
+        withSocketHint: 'Het toestel zit in hetzelfde kader als het stopcontact (een usb-lader) of wordt erin gestoken: Controleer telt ze samen als één van de 8 op een kring',
         details: 'Details (onder het symbool)',
         detailsShort: 'Details',
         detailsPlaceholder: 'Eén regel per gegeven, bv.\nMerk: Huawei\nType: SUN2000-6KTL\nS/N: HV1234\nPmax: 6 kW',

@@ -289,6 +289,8 @@ export default {
         inConduit: 'in conduit',
         horizontal: 'Horizontal',
         waterproof: 'Waterproof',
+        withSocket: 'Counts together with the socket',
+        withSocketHint: 'The appliance is in the same frame as the socket (a USB charger) or is plugged into it: the check counts them together as one of the 8 on a circuit',
         details: 'Details (below the symbol)',
         detailsShort: 'Details',
         detailsPlaceholder: 'One line per item, e.g.\nBrand: Huawei\nType: SUN2000-6KTL\nS/N: HV1234\nPmax: 6 kW',

@@ -121,16 +121,21 @@ export const sensitiveDifferentialsAtOrigin = (nodes) =>
         return count + sensitiveDifferentialsAtOrigin(node.children)
     }, 0)
 
+/** An element that is a fixed appliance to the count of a circuit: not a light, and not something that only passes the current on. */
+export const isFixedAppliance = (node) => !BOUNDARY_TYPES.has(node.type) && !LIGHT_TYPES.has(node.type) && !operates(node) && !passesOn(node)
+
 /**
  * What a circuit feeds, counted as AREI 5.3.5.2 b counts it: every socket (single or multiple) is one, and so is a fixed appliance or a
  * group of lights operated by one switch (or relay, dimmer, ... in the board); a light without a switch counts on its own. What only passes
  * the current on (a switch, a relay, a transformer) does not count itself. Does not look behind a nested breaker,
- * differential or (sub)board. `isSocket(node)` tells the sockets (verify passes the symbol's socket properties). Answers {sockets, fixed}.
+ * differential or (sub)board. An appliance behind a socket with `p.samen` is one with that socket: a USB charger in the same frame (together
+ * one multiple socket) or an appliance that is plugged into it. `isSocket(node)` tells the sockets (verify passes the symbol's socket
+ * properties). Answers {sockets, fixed}.
  */
 export const circuitPoints = (nodes, isSocket) => {
     const points = {sockets: 0, fixed: 0}
     const hasLight = (node) => node.children.some((child) => !BOUNDARY_TYPES.has(child.type) && (LIGHT_TYPES.has(child.type) || hasLight(child)))
-    const visit = (list, underSwitch) =>
+    const visit = (list, underSwitch, withSocket) =>
         list.forEach((node) => {
             if (BOUNDARY_TYPES.has(node.type)) return
             if (isSocket(node)) points.sockets++
@@ -138,10 +143,10 @@ export const circuitPoints = (nodes, isSocket) => {
                 if (!underSwitch && hasLight(node)) points.fixed++
             } else if (LIGHT_TYPES.has(node.type)) {
                 if (!underSwitch) points.fixed++
-            } else if (!passesOn(node)) points.fixed++
-            visit(node.children, underSwitch || operates(node))
+            } else if (isFixedAppliance(node) && !(withSocket && node.p?.samen)) points.fixed++
+            visit(node.children, underSwitch || operates(node), isSocket(node) || (withSocket && !!node.p?.samen))
         })
-    visit(nodes, false)
+    visit(nodes, false, false)
     return points
 }
 

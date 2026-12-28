@@ -289,6 +289,8 @@ export default {
         inConduit: 'sous tube',
         horizontal: 'Horizontal',
         waterproof: 'Étanche',
+        withSocket: 'Compte avec la prise',
+        withSocketHint: 'L’appareil est dans le même cadre que la prise (un chargeur USB) ou y est branché : la vérification les compte ensemble comme une seule des 8 d’un circuit',
         details: 'Détails (sous le symbole)',
         detailsShort: 'Détails',
         detailsPlaceholder: 'Une ligne par donnée, p. ex.\nMarque : Huawei\nType : SUN2000-6KTL\nN° de série : HV1234\nPmax : 6 kW',

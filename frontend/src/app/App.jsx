@@ -44,6 +44,8 @@ import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
 import {isSound, mergeProjects} from '../model/merge.js'
+import {circuitRows} from '../model/circuitRows.js'
+import {readiness} from '../model/workList.js'
 import MergeDialog from '../features/merge/MergeDialog.jsx'
 import {readSetting, writeSetting} from '../hooks/settings.js'
 import {setSimpleView, useSimpleView} from '../hooks/useSimpleView.js'
@@ -1403,7 +1405,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 )}
                 {tab === HOME_TAB && <OverviewPage {...pageProps} />}
                 {tab === CIRCUITS_TAB && <CircuitsPage {...pageProps} />}
-                {tab === INSPECT_TAB && <InspectionPage {...pageProps} onFooter={openFooter} onPdf={() => setPrintJob('pdf')} onPrint={() => setPrintJob('print')} onQr={desktop || projectId == null ? undefined : () => openQr()} />}
+                {tab === INSPECT_TAB && <InspectionPage {...pageProps} readiness={restricted ? undefined : readiness(circuitRows(project), issues)} onFooter={openFooter} onPdf={() => setPrintJob('pdf')} onPrint={() => setPrintJob('print')} onQr={desktop || projectId == null ? undefined : () => openQr()} />}
                 {tab === INFO_TAB && <InfoPage onTour={startTour} />}
                 {tab === ACCOUNT_TAB && (
                     <AccountPage

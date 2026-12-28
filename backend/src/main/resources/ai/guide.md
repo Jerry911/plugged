@@ -77,4 +77,7 @@ JSON, owned by the editor: keep what you do not understand exactly as it is.
   eendraadschema. A page may have `symScale` (default 1.5): the plan draws its symbols at `s` times that, so keep `s` at 7.
 - `planStyle`: how the plans are drawn, `{colours: false}` = all symbols black (default: a colour per kind); `paper` =
   `duplex` (A4, sockets and appliances on the front, lighting and controls on the back) or `a3` (default: A4). Only for printing.
+- `checks`: what the user knows for certain about the circuits, by the id of the circuit: `{status, date, by, sure, ask, fix, off, on,
+  empty}`. `tested` means that the user switched the breaker off and looked: never set it yourself unless the user tells you that a
+  circuit was tested. `sure`, `ask` and `fix` are notes (certain, still to look up, still to put right); add to them, do not replace them.
 - `wire`: pages of the bedradingsschema.

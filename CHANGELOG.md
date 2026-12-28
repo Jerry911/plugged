@@ -38,6 +38,11 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: a double, triple, ... socket is the symbol of the AREI for it, one arch per socket on one line, with arches as large as the one of a single socket, so on a plan you see how many there are. The eendraadschema and the bedradingsschema keep the smaller arches.
 - A symbol for a quadruple socket (*Viervoudig stopcontact*), next to the double and the triple one: in the palettes, the price list and the .eds export. Any other number is still *Aantal* of a socket.
 - The double, triple and quadruple socket are drawn with child protection. Since 01/03/2025 every new socket up to 16 A has it (IPXX-D, AREI 5.3.5.2 a), so *Controleer* now counts them too when a symbol of your own has none.
+- *Overzicht*: a project that is under way opens with what comes next: one job for in the house and one for at the desk, how far the testing, the cables and the plan are, and everything that is left until the inspection, grouped by where it is done (look up in the house, change in the board, fill in here, just before the inspection). The same remark about many circuits of a board is one line; each line leads to its place. The wording of the AREI is behind *Waarom?*.
+- *Kringen*: every circuit of the house in one list, with what hangs on it, in which rooms, its breaker and cable, and whether it was tested. Search and filters (to test, without a cable, an open question, to put right); one circuit opens with everything about it, and three notes: what is certain, what to look up, what to put right.
+- *Kringen* › *Testen*: a test round for a phone. Choose a board, switch one breaker off, and tap on the plan or in the list what has no power any more. What went off without being drawn on that circuit is added there and then: a loose symbol of the plan, a point of another circuit, or something new. Every tap is kept, the round goes on where it was. A circuit counts as tested only when you say so and every point on it was seen, with the date; what is drawn on it afterwards is pointed out.
+- *Kringen* › *Kabels*: the cable, its placement and conduit of all circuits in one table, for many circuits at once. The cable that usually goes with a breaker is offered in grey and counts only when you take it over; one that is too thin says so. The sensitivity and type of every differentieel are there too.
+- Two people on the same project, or one on two devices: what both changed is put together, also when one of them worked without a connection. Only where both changed the same thing in different ways you choose which one stays.
 
 ### Changed
 
@@ -48,6 +53,9 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Eendraadschema: on a wide screen (from 1200 px) the Eigenschappen stand in a column at the right, so they stay in view with categories of the palette open and next to a long *Opbouw*. The toggle above the column puts them back at the left.
 - Situatieschema: easier to read. Walls are a light grey band instead of thick black lines, doors, windows, names and furniture are grey, and the symbols have heavier lines (lights, spots and leds are a bit larger). The white around a marking keeps lines behind it from running through it, in the PDF too.
 - Situatieschema and bedradingsschema: the grid is only visible while you draw, place or move something, and for a moment after a step with the arrow keys or another *Raster*.
+- One bar for the places to work: *Overzicht*, *Kringen*, *Eendraadschema*, *Situatieschema* and *Naar keuring*; on a phone it is at the bottom, within reach of a thumb. *Naast elkaar* is a switch in it, and a cross on each half hides that half. *Kaderinfo*, the bedradingsschema, the components, Info, Account, the language and signing out are in the menu at the right.
+- The standard colours are light. *Werkbank* (dark) and *Helder* are still in Account.
+- The rooms of a circuit: in an open space with several names (kitchen, dining and living room without a wall between them) a symbol belongs to the nearest name instead of to the largest one.
 
 ### Fixed
 

@@ -74,8 +74,23 @@
 }
 
 .viewbar select {
-    max-width: 220px;
+    max-width: 170px;
     padding: 0 8px
+}
+
+.viewbar > .viewbar-circuit-select {
+    flex: 0 1 170px;
+    min-width: 110px
+}
+
+.duo .viewbar > .viewbar-paper .viewbar-paper-label {
+    display: none
+}
+
+@media (max-width: 1650px) {
+    .viewbar > .viewbar-paper .viewbar-paper-label {
+        display: none
+    }
 }
 
 .viewbar-compact .viewbar-circuit-select,

@@ -103,6 +103,13 @@
     color: var(--accent)
 }
 
+/* keep active top-bar tabs readable on hover in all themes (ui.css :hover has higher specificity than .tab.on) */
+.topbar .topnav .tab.on:hover:not(:disabled),
+.topbar .topnav .duo-switch.on:hover:not(:disabled) {
+    background: var(--top-on-bg);
+    color: var(--top-on-text)
+}
+
 [data-theme="werkbank"] .bar > .accent:not(:hover) {
     background: var(--top-btn-bg);
     border-color: var(--border-strong);
@@ -470,7 +477,7 @@
     overscroll-behavior: contain
 }
 
-.main {
+.row > .main {
     flex: 1;
     min-width: 0
 }
@@ -736,15 +743,45 @@
         min-width: 0
     }
 
-    /* narrow PageBar: single line with >= 44px touch targets */
+    /* narrow PageBar: single line with >= 44px touch targets, never wider than 390px even with 3-digit counts */
     .pagebar.narrow {
         min-height: 52px;
-        padding: 4px 8px;
-        gap: 6px
+        padding: 4px 6px;
+        gap: 4px;
+        max-width: 100vw
     }
 
     .pagebar.narrow .pagebar-picker-wrap {
-        margin-right: auto
+        flex: 1 1 auto;
+        min-width: 0;
+        margin-right: 0
+    }
+
+    .pagebar.narrow .pagebar-chip {
+        width: 100%;
+        max-width: 100%;
+        justify-content: space-between;
+        padding: 0 8px
+    }
+
+    .pagebar.narrow .pagebar-verify {
+        padding: 0 7px;
+        gap: 3px
+    }
+
+    .pagebar.narrow .pagebar-verify:has(.count) > .ico {
+        display: none
+    }
+
+    @media (max-width: 430px) {
+        .pagebar.narrow:has(.pagebar-verify) .pagebar-chip-count {
+            display: none
+        }
+    }
+
+    .pagebar.narrow .pagebar-edit {
+        padding: 0 10px;
+        gap: 4px
     }
 
     .pagebar.narrow > button,
@@ -840,7 +877,7 @@
         max-height: 40vh
     }
 
-    .main {
+    .row > .main {
         width: 100%
     }
 
@@ -926,8 +963,7 @@
         color: var(--text);
         border-top: 1px solid var(--border-strong);
         border-radius: 16px 16px 0 0;
-        box-shadow: 0 -8px 28px rgba(15, 23, 42, .22);
-        animation: drawer-up .14s ease-out
+        box-shadow: 0 -8px 28px rgba(15, 23, 42, .22)
     }
 
     .mobile-editing .bottom-drawer {
@@ -941,18 +977,6 @@
 
     .mobile-editing .bottom-drawer.modal {
         max-height: calc(66dvh - 56px)
-    }
-
-    @keyframes drawer-up {
-        from {
-            opacity: .75
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .bottom-drawer {
-            animation: none
-        }
     }
 
     .drawer-handle {

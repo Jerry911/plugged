@@ -55,6 +55,10 @@
     font-weight: 700
 }
 
+.infonav .navdonate .ico {
+    color: #111
+}
+
 .infonav .navdonate:hover {
     background: #ffb703;
     color: #111

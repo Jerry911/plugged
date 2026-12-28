@@ -11,7 +11,7 @@ import {fetchRuleSettings, fetchUsers, fetchTheme} from '../api/authApi.js'
 import {ExportDialog, IMPORT_ACCEPT, importKind} from '../features/project/ExportDialog.jsx'
 import ProjectMenu from '../features/project/ProjectMenu.jsx'
 import {FooterDialog} from '../features/footer/FooterDialog.jsx'
-import Icon, {CountBadge} from '../components/Icon.jsx'
+import Icon from '../components/Icon.jsx'
 import {applyTheme} from './theme.js'
 import VerifyPanel from '../features/verify/VerifyPanel.jsx'
 import {AllSheets, makePdf} from '../features/project/pdfExport.jsx'
@@ -52,6 +52,7 @@ import {embedSymbols, OWN_CATEGORY, setLibrary, symbolName} from '../symbols/sym
 import {I18nProvider, useTranslation} from '../i18n/I18nProvider.jsx'
 import LanguageSelect from '../i18n/LanguageSelect.jsx'
 import PageBar from './PageBar.jsx'
+import TopBar from './TopBar.jsx'
 import {lazyComponent, preloadAll} from '../components/lazy.jsx'
 import {loadAllLanguages} from '../i18n/translate.js'
 
@@ -64,6 +65,9 @@ const SymbolEditor = lazyComponent(() => import('../features/symbolEditor/Symbol
     MaterialsDialog = lazyComponent(() => import('../features/project/MaterialsDialog.jsx').then((module) => module.default)),
     QuoteDialog = lazyComponent(() => import('../features/quote/QuoteDialog.jsx').then((module) => module.default)),
     InvoiceDialog = lazyComponent(() => import('../features/invoice/InvoiceDialog.jsx').then((module) => module.default)),
+    OverviewPage = lazyComponent(() => import('../features/overview/OverviewPage.jsx').then((module) => module.default)),
+    CircuitsPage = lazyComponent(() => import('../features/circuits/CircuitsPage.jsx').then((module) => module.default)),
+    InspectionPage = lazyComponent(() => import('../features/inspection/InspectionPage.jsx').then((module) => module.default)),
     SignPage = lazyComponent(() => import('../features/quote/SignPage.jsx').then((module) => module.default)),
     QrDialog = lazyComponent(() => import('../features/project/QrDialog.jsx').then((module) => module.QrDialog)),
     SchemaPdfPage = lazyComponent(() => import('../features/project/SchemaPdfPage.jsx').then((module) => module.default))
@@ -71,19 +75,24 @@ import {isProjectEmpty, newProject, normalizeProject, withFirstCircuit} from './
 import StartCard from '../features/start/StartCard.jsx'
 import {exportStamp, isNewerVersion, PLUGGED_VERSION} from './version.js'
 
-const TABS = [
-    {id: 'een', label: 'tabs.oneWire', short: 'tabs.oneWireShort'},
-    {id: 'sit', label: 'tabs.situation', short: 'tabs.situationShort'},
-    {id: 'wire', label: 'tabs.wiring', short: 'tabs.wiringShort'},
-    {id: 'comp', label: 'tabs.components'},
-]
 const ONE_WIRE_TAB = 0,
     SITUATION_TAB = 1,
     WIRING_TAB = 2,
     COMPONENTS_TAB = 3,
     INFO_TAB = 4,
     ACCOUNT_TAB = 5,
-    TEACHER_TAB = 6
+    TEACHER_TAB = 6,
+    HOME_TAB = 7,
+    CIRCUITS_TAB = 8,
+    INSPECT_TAB = 9
+// the places of the navigation, in the order of the work; the others are in the menu at the right (TopBar)
+const PLACES = [
+    {id: 'home', tab: HOME_TAB, icon: 'home', label: 'nav.home', short: 'nav.home'},
+    {id: 'circuits', tab: CIRCUITS_TAB, icon: 'list', label: 'nav.circuits', short: 'nav.circuits'},
+    {id: 'een', tab: ONE_WIRE_TAB, icon: 'schema', label: 'tabs.oneWire', short: 'tabs.oneWireShort'},
+    {id: 'sit', tab: SITUATION_TAB, icon: 'plan', label: 'tabs.situation', short: 'tabs.situationShort'},
+    {id: 'inspect', tab: INSPECT_TAB, icon: 'clipboard', label: 'nav.inspect', short: 'nav.inspectShort'},
+]
 
 // Side by side: the eendraadschema and a plan on one screen. Whether it is on is kept in this browser; the divider (percent of the width for
 // the eendraadschema) starts half and half every time.
@@ -223,6 +232,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [opened, setOpened] = useState(0),
         // what the plans show on the screen (model/planView.js): the same on every floor, all of it again for another project
         [planView, setPlanView] = useState(WHOLE_PLAN),
+        // where a step of the work list leads (navigate): the page that opens shows it
+        [target, setTarget] = useState(null),
         [ownProject, setOwnProject] = useState(true), // false: a project of somebody else (shared with a group, or seen by the admin)
         [projectListKey, setProjectListKey] = useState(0), // bumped after a save or delete so an open project list reloads
         [loadMenuRequest, setLoadMenuRequest] = useState(0), // bumped by Alt+L: the Project menu opens with its list of projects
@@ -378,7 +389,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setWiringPage(0)
         // drawn by an AI assistant: the situatieschema opens and offers to make the eendraadschema (SituationSchema, project.pending)
         if (loaded.pending?.generateOneWire) setTab(SITUATION_TAB)
-        else if (!keepTab) setTab(ONE_WIRE_TAB)
+        // work that is under way opens with what comes next; an empty project with how to begin (StartCard)
+        else setTab((shown) => (keepTab && shown !== ONE_WIRE_TAB ? shown : isProjectEmpty(loaded) ? ONE_WIRE_TAB : HOME_TAB))
     }
     // opens unsaved work that was left behind on this device (offline/drafts.js), as unsaved changes of its project. `stored`: the project as the
     // server has it (null: not known, or it has none)
@@ -895,10 +907,45 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         divider.addEventListener('pointerup', stop)
         divider.addEventListener('pointercancel', stop)
     }
+    // the switch in the top bar: from a page that is no schema it opens both
+    const toggleDuo = () => {
+        if (duoShown) return setDuo(false)
+        if (![ONE_WIRE_TAB, SITUATION_TAB, WIRING_TAB].includes(tab)) setTab(ONE_WIRE_TAB)
+        else if (tab === ONE_WIRE_TAB) setDuoPlanTab(SITUATION_TAB)
+        setDuo(true)
+    }
+    const goToTab = (next) => {
+        setTab(next)
+        scrollTo?.(0, 0)
+    }
+    // A step of the work list or a circuit leads somewhere: {to: 'circuits' | 'schema' | 'plan' | 'inspect' | 'footer' | 'verify', circuit, filter,
+    // view, node, page, field, section}. The pages read what is for them from `target`.
+    const navigate = (next) => {
+        setTarget({...next, at: Date.now()})
+        if (next.to === 'footer') return openFooter(next.field)
+        if (next.to === 'verify') {
+            setTab(ONE_WIRE_TAB)
+            return setVerifyOpen(true)
+        }
+        if (next.to === 'plan') {
+            if (next.page != null) setSituationPage(next.page)
+            if (next.circuit !== undefined) setPlanView({...WHOLE_PLAN, circuit: next.circuit || ''})
+        }
+        if (next.to === 'schema') {
+            if (next.page != null) setOneWirePage(next.page)
+            if (next.node) setFocus({id: next.node, requestedAt: Date.now()})
+        }
+        goToTab({circuits: CIRCUITS_TAB, schema: ONE_WIRE_TAB, plan: SITUATION_TAB, inspect: INSPECT_TAB, home: HOME_TAB}[next.to])
+    }
+    const placeBadges = {
+        een: errorCount > 0 ? {id: 'tab-een-errors', kind: 'error', count: errorCount, title: t('tabs.errorsTitle')} : null,
+        sit: restricted ? null : {id: 'tab-sit-unplaced', kind: 'warning', count: unplacedCount, title: t('tabs.unplacedTitle')},
+    }
     // The button at the right end of the sheet bar of each schema: shows the other schema next to it (the eendraadschema shows the
     // situatieschema, a plan the eendraadschema), and side by side hides it again. Not on a phone: no room for two.
     const duoButton = (side) => {
-        if (narrowScreen) return null
+        // shown with the switch in the top bar; here each half can hide the other one
+        if (!duoShown) return null
         const shown = duoShown,
             planName = (shown ? duoPlanTab : tab) === WIRING_TAB ? 'Wiring' : 'Situation',
             key = side === 'een' ? (shown ? 'app.hide' + planName : 'app.showSituation') : shown ? 'app.hideOneWire' : 'app.showOneWire'
@@ -1018,146 +1065,122 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         </>
     )
 
+    // what the pages of the work (Overzicht, Kringen, Naar keuring) get
+    const pageProps = {project, setProject, issues, narrow: narrowScreen, restricted, target, onNavigate: navigate, onStatus: setStatusMessage, onSave: save, userName: user.name}
+
     return (
         <>
-            <div className="bar ui" id="top-bar">
-                <ProjectMenu
-                    name={project.name}
-                    onNameChange={(name) => setProject((current) => ({...current, name}))}
-                    projectId={projectId}
-                    refreshKey={projectListKey}
-                    loadMenuRequest={loadMenuRequest}
-                    onSave={save}
-                    onSaveAs={saveAs}
-                    onNew={startNewProject}
-                    onLoad={loadProject}
-                    onDelete={removeProject}
-                    onCopy={duplicateProject}
-                    onRestoreVersion={restoreProjectVersion}
-                    onTrashChanged={onTrashChanged}
-                    restricted={restricted}
-                    onMaterials={() => setMaterialsOpen(true)}
-                    onQuote={professional ? () => setQuoteOpen(true) : undefined}
-                    onInvoice={professional ? () => setInvoiceOpen(true) : undefined}
-                    onPdf={() => setPrintJob('pdf')}
-                    onPrint={() => setPrintJob('print')}
-                    onQr={desktop ? undefined : openQr}
-                    locked={restricted}
-                    onImport={openImport}
-                    onExport={openExport}
-                />
-                <span className="sep" />
-                {TABS.map((entry, index) => tabShown(index) && (
-                    <button
-                        key={entry.id}
-                        id={'tab-' + entry.id}
-                        // side by side both schemas shown are lit
-                        className={'tab' + (tab === index || (duoShown && (index === ONE_WIRE_TAB || index === duoPlanTab)) ? ' on' : '')}
-                        title={narrowScreen && entry.short ? t(entry.label) : undefined}
-                        onClick={() => setTab(index)}
-                    >
-                        {/* on a narrow screen the schemas have a short name (the full one is the hover text): the bar keeps to three lines */}
-                        {narrowScreen && entry.short ? t(entry.short) : t(entry.label)}
-                        {index === SITUATION_TAB && unplacedCount > 0 && !restricted && (
-                            <CountBadge id="tab-sit-unplaced" kind="warning" count={unplacedCount} title={t('tabs.unplacedTitle')} />
-                        )}
-                        {index === ONE_WIRE_TAB && errorCount > 0 && <CountBadge id="tab-een-errors" kind="error" count={errorCount} title={t('tabs.errorsTitle')} />}
-                        {index === ONE_WIRE_TAB && warningCount > 0 && (
-                            <CountBadge id="tab-een-warnings" kind="warning" count={warningCount} title={t('tabs.warningsTitle')} />
-                        )}
-                    </button>
-                ))}
-                <span className="sep" />
-                <button id="btn-undo" title={t('app.undoTitle')} disabled={!canUndo} onClick={undo}>
-                    <Icon name="undo" size={18} /> <span className="bar-text minor">{t('app.undo')}</span>
-                </button>
-                <button id="btn-redo" title={t('app.redoTitle')} disabled={!canRedo} onClick={redo}>
-                    <Icon name="redo" size={18} /> <span className="bar-text minor">{t('app.redo')}</span>
-                </button>
-                <button id="btn-footer" title={t('app.footer')} onClick={() => openFooter()}>
-                    <Icon name="footer" size={18} /> <span className="bar-text">{t('app.footer')}</span>
-                </button>
-                {/* what everybody needs, without opening the Project menu (on a phone there is no room: they are in the menu) */}
-                {!narrowScreen && (
+            <TopBar
+                narrow={narrowScreen}
+                projectMenu={
+                    <ProjectMenu
+                        name={project.name}
+                        onNameChange={(name) => setProject((current) => ({...current, name}))}
+                        projectId={projectId}
+                        refreshKey={projectListKey}
+                        loadMenuRequest={loadMenuRequest}
+                        onSave={save}
+                        onSaveAs={saveAs}
+                        onNew={startNewProject}
+                        onLoad={loadProject}
+                        onDelete={removeProject}
+                        onCopy={duplicateProject}
+                        onRestoreVersion={restoreProjectVersion}
+                        onTrashChanged={onTrashChanged}
+                        restricted={restricted}
+                        onMaterials={() => setMaterialsOpen(true)}
+                        onQuote={professional ? () => setQuoteOpen(true) : undefined}
+                        onInvoice={professional ? () => setInvoiceOpen(true) : undefined}
+                        onPdf={() => setPrintJob('pdf')}
+                        onPrint={() => setPrintJob('print')}
+                        onQr={desktop ? undefined : openQr}
+                        locked={restricted}
+                        onImport={openImport}
+                        onExport={openExport}
+                    />
+                }
+                places={PLACES.map((place) => ({
+                    ...place,
+                    label: t(place.label),
+                    short: t(place.short),
+                    // side by side both schemas shown are lit
+                    on: tab === place.tab || (duoShown && (place.tab === ONE_WIRE_TAB || place.tab === duoPlanTab)),
+                    badge: placeBadges[place.id],
+                }))}
+                onTab={goToTab}
+                duo={narrowScreen ? null : {on: duoShown, onToggle: toggleDuo}}
+                undo={{disabled: !canUndo, onClick: undo}}
+                redo={{disabled: !canRedo, onClick: redo}}
+                saved={{dirty: hasUnsavedChanges(), onSave: save}}
+                onPdf={() => setPrintJob('pdf')}
+                status={
                     <>
-                        <button id="bar-save" className="bar-direct" title={t('app.saveTitle')} onClick={save}>
-                            <Icon name="save" size={18} /> <span className="bar-text">{t('common.save')}</span>
-                        </button>
-                        <button id="bar-pdf" className="bar-direct" title={t('app.pdfTitle')} onClick={() => setPrintJob('pdf')}>
-                            <Icon name="pdf" size={18} /> <span className="bar-text">PDF</span>
-                        </button>
+                        {(!offline.online || offline.pending > 0) && (
+                            <button
+                                id="offline-status"
+                                className={'presence offline' + (offline.online ? '' : ' editing')}
+                                title={offline.pending ? t('offline.pendingTitle', {count: offline.pending}) : t('offline.offlineTitle')}
+                                onClick={() => offline.sync()}
+                            >
+                                <Icon name={offline.online ? 'cloudUp' : 'cloudOff'} size={16} />{' '}
+                                {offline.pending ? t('offline.pending', {count: offline.pending}) : t('offline.offline')}
+                            </button>
+                        )}
+                        {others.length > 0 && (
+                            <span
+                                id="presence"
+                                className={'presence' + (others.some((other) => other.editing) ? ' editing' : '')}
+                                title={others
+                                    .map((other) => (other.me ? t('presence.youElsewhere') : other.name) + (other.editing ? ' (' + t('presence.unsaved') + ')' : ''))
+                                    .join('\n')}
+                            >
+                                <Icon name="users" size={16} /> {others.length === 1 ? (others[0].me ? t('presence.youElsewhere') : others[0].name) : t('presence.count', {count: others.length})}
+                            </span>
+                        )}
+                        {newerVersion && (
+                            <span id="newer-version" className="presence editing">
+                                {newerVersion.savedByMe ? t('presence.newerMine') : newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}{' '}
+                                <button id="newer-version-load" title={t('presence.loadTitle')} onClick={() => confirmDiscard() && loadNewerVersion(newerVersion, true)}>
+                                    {t('presence.load')}
+                                </button>
+                            </span>
+                        )}
+                        {restricted && (
+                            <span id="educational-badge" className="edubadge" role="img" title={t('educational.badge')} aria-label={t('educational.badge')}>
+                                <Icon name="educational" size={18} />
+                            </span>
+                        )}
                     </>
-                )}
-                <span className="bar-spacer" />
-                {(!offline.online || offline.pending > 0) && (
-                    <button
-                        id="offline-status"
-                        className={'presence offline' + (offline.online ? '' : ' editing')}
-                        title={offline.pending ? t('offline.pendingTitle', {count: offline.pending}) : t('offline.offlineTitle')}
-                        onClick={() => offline.sync()}
-                    >
-                        <Icon name={offline.online ? 'cloudUp' : 'cloudOff'} size={16} />{' '}
-                        {offline.pending ? t('offline.pending', {count: offline.pending}) : t('offline.offline')}
-                    </button>
-                )}
-                {others.length > 0 && (
-                    <span
-                        id="presence"
-                        className={'presence' + (others.some((other) => other.editing) ? ' editing' : '')}
-                        title={others
-                            .map((other) => (other.me ? t('presence.youElsewhere') : other.name) + (other.editing ? ' (' + t('presence.unsaved') + ')' : ''))
-                            .join('\n')}
-                    >
-                        <Icon name="users" size={16} /> {others.length === 1 ? (others[0].me ? t('presence.youElsewhere') : others[0].name) : t('presence.count', {count: others.length})}
-                    </span>
-                )}
-                {newerVersion && (
-                    <span id="newer-version" className="presence editing">
-                        {newerVersion.savedByMe ? t('presence.newerMine') : newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}{' '}
-                        <button id="newer-version-load" title={t('presence.loadTitle')} onClick={() => confirmDiscard() && loadNewerVersion(newerVersion, true)}>
-                            {t('presence.load')}
-                        </button>
-                    </span>
-                )}
-                <input id="import-input" type="file" accept={IMPORT_ACCEPT} hidden onChange={importFile} />
-                <span className="sep" />
-                <LanguageSelect />
-                <button id="tab-info" className={tab === INFO_TAB ? 'on' : ''} title={t('tabs.infoTitle')} onClick={() => setTab(INFO_TAB)}>
-                    <Icon name="info" size={18} /> <span className="bar-text minor">{t('tabs.info')}</span>
-                </button>
-                {restricted && (
-                    <span id="educational-badge" className="edubadge" role="img" title={t('educational.badge')} aria-label={t('educational.badge')}>
-                        <Icon name="educational" size={18} />
-                    </span>
-                )}
-                {!user.admin && user.ownedGroups?.length > 0 && (
-                    <button id="tab-teacher" className={tab === TEACHER_TAB ? 'on' : ''} title={t('teacher.tabTitle')} onClick={() => setTab(TEACHER_TAB)}>
-                        <Icon name="educational" size={18} /> <span className="bar-text minor">{t('teacher.tab')}</span>
-                    </button>
-                )}
-                {/* Account: a page for every user (his own account); an administrator also manages the users, groups and symbols there */}
-                <button
-                    id="tab-account"
-                    className={tab === ACCOUNT_TAB ? 'on' : ''}
-                    title={t(user.admin ? 'account.buttonTitleAdmin' : 'account.buttonTitle')}
-                    onClick={() => (setAccountSection(null), setTab(ACCOUNT_TAB))}
-                >
-                    <Icon name="user" size={18} />
-                    <span className="bar-text minor">{t('account.button')}</span>
-                    {user.admin && waitingUsers > 0 && (
-                        <span id="tab-account-waiting" className="badge" title={t('users.pending', {count: waitingUsers})}>
-                            {waitingUsers}
-                        </span>
-                    )}
-                </button>
-                {/* as a program on this computer there is nobody else to sign in: no signing out */}
-                {!desktop && (
-                    <button id="btn-logout" title={t('auth.logoutTitle', {name: `${user.name} ${user.surname}`})} onClick={signOut}>
-                        <Icon name="power" size={18} />
-                        <span className="bar-text minor">{t('auth.logout')}</span>
-                    </button>
-                )}
-            </div>
+                }
+                language={<LanguageSelect />}
+                more={[
+                    {id: 'btn-footer', icon: 'footer', label: t('app.footer'), onClick: () => openFooter()},
+                    ...(tabShown(WIRING_TAB) ? [{id: 'tab-wire', icon: 'cable', label: t('tabs.wiring'), on: tab === WIRING_TAB, onClick: () => setTab(WIRING_TAB)}] : []),
+                    ...(tabShown(COMPONENTS_TAB) ? [{id: 'tab-comp', icon: 'palette', label: t('tabs.components'), on: tab === COMPONENTS_TAB, onClick: () => setTab(COMPONENTS_TAB)}] : []),
+                    null,
+                    {id: 'tab-info', icon: 'info', label: t('tabs.info'), title: t('tabs.infoTitle'), on: tab === INFO_TAB, onClick: () => setTab(INFO_TAB)},
+                    ...(!user.admin && user.ownedGroups?.length > 0
+                        ? [{id: 'tab-teacher', icon: 'educational', label: t('teacher.tab'), title: t('teacher.tabTitle'), on: tab === TEACHER_TAB, onClick: () => setTab(TEACHER_TAB)}]
+                        : []),
+                    // Account: a page for every user (his own account); an administrator also manages the users, groups and symbols there
+                    {
+                        id: 'tab-account',
+                        icon: 'user',
+                        label: t('account.button'),
+                        title: t(user.admin ? 'account.buttonTitleAdmin' : 'account.buttonTitle'),
+                        on: tab === ACCOUNT_TAB,
+                        onClick: () => (setAccountSection(null), setTab(ACCOUNT_TAB)),
+                        badge: user.admin && waitingUsers > 0 && (
+                            <span id="tab-account-waiting" className="badge" title={t('users.pending', {count: waitingUsers})}>
+                                {waitingUsers}
+                            </span>
+                        ),
+                    },
+                    // as a program on this computer there is nobody else to sign in: no signing out
+                    ...(desktop ? [] : [{id: 'btn-logout', icon: 'power', label: t('auth.logout'), title: t('auth.logoutTitle', {name: `${user.name} ${user.surname}`}), onClick: signOut}]),
+                ]}
+            />
+            <input id="import-input" type="file" accept={IMPORT_ACCEPT} hidden onChange={importFile} />
             <Toast toast={toast} />
             {materialsOpen && <MaterialsDialog project={project} projectId={projectId} onClose={() => setMaterialsOpen(false)} />}
             {quoteOpen && (
@@ -1263,6 +1286,9 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                         {tab === WIRING_TAB && wiringView()}
                     </>
                 )}
+                {tab === HOME_TAB && <OverviewPage {...pageProps} />}
+                {tab === CIRCUITS_TAB && <CircuitsPage {...pageProps} />}
+                {tab === INSPECT_TAB && <InspectionPage {...pageProps} onFooter={openFooter} onPdf={() => setPrintJob('pdf')} onPrint={() => setPrintJob('print')} onQr={desktop || projectId == null ? undefined : () => openQr()} />}
                 {tab === INFO_TAB && <InfoPage onTour={startTour} />}
                 {tab === ACCOUNT_TAB && (
                     <AccountPage

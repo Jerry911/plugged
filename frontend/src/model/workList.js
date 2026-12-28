@@ -98,11 +98,12 @@ export const jobsOf = (jobs, group) => jobs.filter((job) => job.group === group)
 
 /**
  * What to go on with: {house, desk}: the first job for somebody who walks through the house, and the first one for behind the computer. In the
- * house it is the board where the testing already started; at the desk first what is wrong in the drawing, then the cables.
+ * house it is the board where most was tested already; at the desk first what is wrong in the drawing, then the cables.
  */
 export const nextJobs = (jobs, rows) => {
     const tests = jobs.filter((job) => job.kind === 'test'),
-        begun = tests.find((job) => rows.some((row) => row.page === job.boardIndex && row.status === 'tested' && !row.feeder)),
+        done = (job) => rows.filter((row) => row.page === job.boardIndex && row.status === 'tested' && !row.feeder).length,
+        begun = tests.reduce((best, job) => (done(job) > (best ? done(best) : 0) ? job : best), null),
         fill = jobsOf(jobs, 'fill')
     return {
         house: begun || tests[0] || jobsOf(jobs, 'look').find((job) => job.kind !== 'questions') || null,

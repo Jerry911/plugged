@@ -91,6 +91,36 @@ test.describe('a phone in the hand', () => {
     })
 })
 
+test.describe('the plan on a phone', () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true})
+    test('opens as high as the screen, and on the circuit that was asked for', async ({page, app, backend}) => {
+        await app.open(backend, house())
+        await app.tab('sit')
+        const sheet = page.locator('#sit-sheet'),
+            size = await sheet.boundingBox()
+        expect(size.width).toBeGreaterThan(700)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+        await app.tab('circuits')
+        await page.locator('#circuit-K2').tap()
+        await page.locator('#circuit-to-plan').tap()
+        await expect(page.locator('#sit-view-circuit')).toHaveValue('K2')
+        // the oven is in sight, above the bar with the places
+        const oven = await page.locator('#sit-item-i3').boundingBox(),
+            bar = await page.locator('.bottomnav').boundingBox()
+        expect(oven.x).toBeGreaterThan(0)
+        expect(oven.x + oven.width).toBeLessThan(390)
+        expect(oven.y + oven.height).toBeLessThan(bar.y)
+        // one finger moves it
+        const before = await sheet.boundingBox(),
+            cdp = await page.context().newCDPSession(page),
+            touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1}]})
+        await touch('touchStart', 300, 500)
+        for (const x of [260, 220, 180]) await touch('touchMove', x, 500)
+        await touch('touchEnd')
+        await expect.poll(async () => (await sheet.boundingBox()).x).toBeLessThan(before.x - 60)
+    })
+})
+
 test('the cables of a whole board at once, and one step back', async ({page, app, backend}) => {
     await app.open(backend, house())
     await app.tab('home')

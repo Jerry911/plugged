@@ -26,7 +26,7 @@ test('a first visit starts the short tour: how to begin and where everything is;
         ['kort-tabs', '#tab-sit'],
         ['kort-controleer', '#btn-verify'],
         ['kort-bewaren', '#bar-pdf'],
-        ['kort-klaar', '#tab-info'],
+        ['kort-klaar', '#btn-more'],
     ]) {
         await page.locator('#tour-next').click()
         await showsStep(page, id)

@@ -45,7 +45,7 @@ export const shortTourSteps = () => {
         {id: 'kort-tabs', tab: 0, target: ['#tab-een', '#tab-sit'], place: 'bottom', ...textsOf('kort-tabs')},
         {id: 'kort-controleer', tab: 0, target: '#btn-verify', place: 'bottom', ...textsOf('kort-controleer')},
         {id: 'kort-bewaren', target: ['#bar-save', '#bar-pdf'], fallback: '#tab-project', place: 'bottom', ...textsOf('kort-bewaren')},
-        {id: 'kort-klaar', target: '#tab-info', place: 'bottom', extra: full, ...textsOf('kort-klaar')},
+        {id: 'kort-klaar', target: '#btn-more', place: 'bottom', extra: full, ...textsOf('kort-klaar')},
     ]
 }
 
@@ -183,7 +183,7 @@ export const tourSteps = () => [
     })(),
     {
         id: 'klaar',
-        target: '#tab-info',
+        target: '#btn-more',
         place: 'bottom',
         extra: {label: translation('tour.steps.klaar.extra'), run: (context) => context.onNew?.()},
         ...textsOf('klaar'),

@@ -21,6 +21,7 @@ test('rules switched off on the Account page leave Controleer, also after a relo
     await expect(page.locator('#btn-verify .count-error')).toHaveText('1')
     // stored for this user: after a reload they are still off
     await page.reload()
+    await page.locator('#tab-een').click()
     await expect(page.locator('#btn-verify .count-error')).toHaveText('1')
     // Controleer says so and leads back to them
     await page.locator('#btn-verify').click()

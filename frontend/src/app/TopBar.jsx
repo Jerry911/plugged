@@ -109,7 +109,9 @@ export default function TopBar({projectMenu, places, onTab, duo, undo, redo, sav
                                 <span key={'line-' + index} className="moremenu-line" />
                             ),
                         )}
-                        <div className="moremenu-language">{language}</div>
+                        <div className="moremenu-language" onChange={() => setOpen(false)}>
+                            {language}
+                        </div>
                     </div>
                 </div>
             </header>

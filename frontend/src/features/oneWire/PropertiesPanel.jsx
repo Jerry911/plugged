@@ -131,7 +131,7 @@ export default function PropertiesPanel({
                 value={properties[key] ?? ''}
                 maxLength={maxLength}
                 onChange={(event) => onPropertyChange(key, event.target.value)}
-                style={{width: maxLength + 2 + 'ch', boxSizing: 'border-box', textAlign: 'center'}}
+                style={{width: `calc(${maxLength + 1}ch + 28px)`, boxSizing: 'border-box', textAlign: 'center'}}
             />
         </label>
     )

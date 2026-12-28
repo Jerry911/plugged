@@ -1240,7 +1240,7 @@ export default {
             'kort-klaar': {
                 title: 'Klaar om te beginnen',
                 body: [
-                    'Bij **Info** vind je uitleg, antwoorden op veelgestelde vragen en de volledige rondleiding.',
+                    'In het menu rechtsboven staat **Info**, met uitleg, antwoorden op veelgestelde vragen en de volledige rondleiding.',
                 ],
             },
             welkom: {
@@ -1395,7 +1395,7 @@ export default {
                 example: 'Voorbeeld van een afgedrukte code',
             },
             klaar: {
-                title: 'Klaar! Hulp vind je onder Info',
+                title: 'Klaar! Hulp vind je onder Info, in dit menu',
                 body: [
                     'Daar staan de uitleg, de sneltoetsen en de veelgestelde vragen, en kan je deze rondleiding opnieuw starten.',
                     'De kring, muren en deur die je net tekende staan nog in je project. Wil je ze liever niet, begin dan met een leeg project.',
@@ -3109,18 +3109,18 @@ export default {
     },
     letters: {
         title: 'Letters voor de kringen',
-        lateNote: 'Geef kringen best pas op het einde hun vaste letters. Voeg je later nog een kring toe, dan verschuiven de letters erachter.',
+        lateNote: 'Doe dit pas als er geen kringen meer bijkomen. Een kring die later komt, krijgt de eerstvolgende vrije letter en staat dan niet meer op volgorde.',
         summary: '{assigned} van {total} kringen hebben al een letter; {missing} nog zonder letter.',
         allAssigned: 'Alle {total} kringen hebben een letter.',
         none: 'Er zijn nog geen kringen in het eendraadschema.',
         previewButton: 'Voorstel bekijken',
         hidePreview: 'Voorstel verbergen',
-        proposalIntro: '{count} kring(en) krijgen een letter in de volgorde van de kasten. {kept} bestaande letter(s) blijven staan.',
+        proposalIntro: 'Nieuwe letters: {count}, in de volgorde van de kasten. Letters die blijven zoals ze zijn: {kept}.',
         skippedNote: 'Bestaande letters blijven behouden en worden overgeslagen: {letters}.',
-        duplicatesWarn: 'Let op: deze letter(s) komen meer dan eens voor: {letters}. Bestaande letters worden niet overschreven; pas dubbels aan in het eendraadschema.',
+        duplicatesWarn: 'Let op, meer dan eens gebruikt: {letters}. Bestaande letters worden niet overschreven; pas dubbels aan in het eendraadschema.',
         invalidWarn: 'Let op: volgens AREI 3.1.2.1 a begint elke kringletter met een hoofdletter.',
         applyButton: 'Letters invullen ({count})',
-        applied: '{count} kringletter(s) ingevuld (ongedaan te maken met Ctrl+Z).',
+        applied: 'Letters ingevuld: {count}. Met Ctrl+Z maak je het ongedaan.',
         nothingToAssign: 'Alle kringen hebben al een letter.',
         stateAssign: 'nieuw',
         stateKeep: 'blijft',
@@ -3137,8 +3137,8 @@ export default {
         open: {
             title: 'Nog openstaand',
             tested: '{tested} van {total} kringen getest',
-            errors: '{count} fout(en)',
-            warnings: '{count} waarschuwing(en)',
+            errors: 'Fouten: {count}',
+            warnings: 'Waarschuwingen: {count}',
             allClear: 'Alle kringen zijn getest en Controleer vindt geen fouten.',
             goCircuits: 'Naar Kringen',
             goVerify: 'Open Controleer',
@@ -3165,8 +3165,8 @@ export default {
         labels: {
             title: 'Kastlabels',
             lead: 'Kleefetiketten per verdeelbord met letter, naam, ampère en plaats, zodat elke automaat in de kast overeenkomt met het schema.',
-            count: '{boards} kast(en) · {circuits} etiket(ten)',
-            missingLetters: '{count} kring(en) hebben nog geen letter — vul eerst de letters in.',
+            count: 'Kasten: {boards} · etiketten: {circuits}',
+            missingLetters: 'Kringen zonder letter: {count}. Vul eerst de letters in.',
             empty: 'Nog geen kringen om etiketten voor te maken.',
             downloadCsv: 'Etiketten downloaden (CSV)',
             downloaded: '{file} gedownload ✓',
@@ -3178,7 +3178,7 @@ export default {
         print: {
             title: 'Bekijken en afdrukken',
             lead: 'Download alle bladen als één PDF voor de keurder, druk rechtstreeks af of maak een QR-code om op de kast te kleven.',
-            sheets: '{een} blad(en) eendraadschema · {sit} blad(en) situatieschema',
+            sheets: 'Bladen eendraadschema: {een} · bladen situatieschema: {sit}',
             pdf: 'PDF downloaden',
             print: 'Afdrukken',
             qr: 'QR-code voor de kast',

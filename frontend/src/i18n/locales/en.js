@@ -1238,7 +1238,7 @@ export default {
             'kort-klaar': {
                 title: 'Ready to begin',
                 body: [
-                    'Under **Info** you find explanations, answers to frequent questions and the full tour.',
+                    'The menu at the top right has **Info**, with explanations, answers to frequent questions and the full tour.',
                 ],
             },
             welkom: {
@@ -1393,7 +1393,7 @@ export default {
                 example: 'Example of a printed code',
             },
             klaar: {
-                title: 'Done! Help is under Info',
+                title: 'Done! Help is under Info, in this menu',
                 body: [
                     'There you find the explanation, the keyboard shortcuts and the frequently asked questions, and you can start this tour again.',
                     'The circuit, walls and door you just drew are still in your project. Rather not keep them? Then start with an empty project.',
@@ -3104,18 +3104,18 @@ export default {
     },
     letters: {
         title: 'Circuit letters',
-        lateNote: 'It is best to assign final circuit letters at the very end. Adding circuits later would shift the letters after them.',
+        lateNote: 'Only do this when no more circuits will be added. A circuit that comes later gets the next free letter, so it is no longer in order.',
         summary: '{assigned} of {total} circuits already have a letter; {missing} still without one.',
         allAssigned: 'All {total} circuits have a letter.',
         none: 'There are no circuits in the one-line diagram yet.',
         previewButton: 'Review proposal',
         hidePreview: 'Hide proposal',
-        proposalIntro: '{count} circuit(s) will receive a letter in board order. {kept} existing letter(s) stay untouched.',
+        proposalIntro: 'New letters: {count}, in the order of the boards. Letters that stay as they are: {kept}.',
         skippedNote: 'Existing letters are kept and skipped over: {letters}.',
-        duplicatesWarn: 'Note: these letter(s) appear more than once: {letters}. Existing letters are never overwritten; fix duplicates in the one-line diagram.',
+        duplicatesWarn: 'Note, used more than once: {letters}. Existing letters are not overwritten; correct doubles in the single-line diagram.',
         invalidWarn: 'Note: under AREI 3.1.2.1 a, every circuit mark starts with an uppercase letter.',
         applyButton: 'Fill in letters ({count})',
-        applied: '{count} circuit letter(s) filled in (undo with Ctrl+Z).',
+        applied: 'Letters filled in: {count}. Ctrl+Z undoes it.',
         nothingToAssign: 'All circuits already have a letter.',
         stateAssign: 'new',
         stateKeep: 'kept',
@@ -3132,8 +3132,8 @@ export default {
         open: {
             title: 'Still open',
             tested: '{tested} of {total} circuits tested',
-            errors: '{count} error(s)',
-            warnings: '{count} warning(s)',
+            errors: 'Errors: {count}',
+            warnings: 'Warnings: {count}',
             allClear: 'All circuits are tested and Check finds no errors.',
             goCircuits: 'Go to Circuits',
             goVerify: 'Open Check',
@@ -3160,8 +3160,8 @@ export default {
         labels: {
             title: 'Board labels',
             lead: 'Sticker labels per distribution board with letter, name, amps and room so every breaker matches the diagram.',
-            count: '{boards} board(s) · {circuits} label(s)',
-            missingLetters: '{count} circuit(s) still lack a letter — assign letters first.',
+            count: 'Boards: {boards} · labels: {circuits}',
+            missingLetters: 'Circuits without a letter: {count}. Fill in the letters first.',
             empty: 'No circuits yet to create labels for.',
             downloadCsv: 'Download labels (CSV)',
             downloaded: '{file} downloaded ✓',
@@ -3173,7 +3173,7 @@ export default {
         print: {
             title: 'Review and print',
             lead: 'Download all sheets as one PDF for the inspector, print directly, or create a QR code sticker for the distribution board.',
-            sheets: '{een} one-line sheet(s) · {sit} floor plan sheet(s)',
+            sheets: 'Sheets of the single-line diagram: {een} · of the site plan: {sit}',
             pdf: 'Download PDF',
             print: 'Print',
             qr: 'Board QR code',

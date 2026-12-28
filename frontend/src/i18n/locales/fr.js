@@ -1435,7 +1435,7 @@ export default {
             'kort-klaar': {
                 title: 'Prêt à commencer',
                 body: [
-                    'Sous **Info** vous trouvez des explications, des réponses aux questions fréquentes et la visite complète.',
+                    'Le menu en haut à droite contient **Info**, avec des explications, des réponses aux questions fréquentes et la visite complète.',
                 ],
             },
             welkom: {
@@ -1590,7 +1590,7 @@ export default {
                 example: 'Exemple de code imprimé',
             },
             klaar: {
-                title: 'Terminé ! L’aide se trouve sous Info',
+                title: 'Terminé ! L’aide se trouve sous Info, dans ce menu',
                 body: [
                     'Vous y trouverez les explications, les raccourcis clavier et les questions fréquentes, et vous pourrez relancer cette visite.',
                     'Le circuit, les murs et la porte que vous venez de dessiner sont toujours dans votre projet. Vous préférez vous en passer ? Commencez alors un projet vide.',
@@ -3301,18 +3301,18 @@ export default {
     },
     letters: {
         title: 'Lettres des circuits',
-        lateNote: 'Attribuez de préférence les lettres définitives à la fin. Si vous ajoutez un circuit plus tard, les lettres suivantes se décalent.',
+        lateNote: 'Ne le faites que lorsque plus aucun circuit ne s’ajoute. Un circuit ajouté plus tard reçoit la première lettre libre et n’est donc plus dans l’ordre.',
         summary: '{assigned} circuit(s) sur {total} ont déjà une lettre ; {missing} encore sans lettre.',
         allAssigned: 'Tous les {total} circuits ont une lettre.',
         none: 'Il n’y a pas encore de circuits dans le schéma unifilaire.',
         previewButton: 'Voir la proposition',
         hidePreview: 'Masquer la proposition',
-        proposalIntro: '{count} circuit(s) recevront une lettre dans l’ordre des tableaux. {kept} lettre(s) existante(s) restent inchangées.',
+        proposalIntro: 'Nouvelles lettres : {count}, dans l’ordre des tableaux. Lettres inchangées : {kept}.',
         skippedNote: 'Les lettres existantes sont conservées et sautées : {letters}.',
-        duplicatesWarn: 'Attention : ces lettres apparaissent plusieurs fois : {letters}. Les lettres existantes ne sont pas écrasées ; corrigez les doublons dans le schéma unifilaire.',
+        duplicatesWarn: 'Attention, utilisées plusieurs fois : {letters}. Les lettres existantes ne sont pas écrasées ; corrigez les doublons dans le schéma unifilaire.',
         invalidWarn: 'Attention : selon le RGIE 3.1.2.1 a, chaque lettre de circuit commence par une majuscule.',
         applyButton: 'Appliquer les lettres ({count})',
-        applied: '{count} lettre(s) de circuit appliquée(s) (annulable avec Ctrl+Z).',
+        applied: 'Lettres complétées : {count}. Ctrl+Z annule.',
         nothingToAssign: 'Tous les circuits ont déjà une lettre.',
         stateAssign: 'nouveau',
         stateKeep: 'conservé',
@@ -3329,8 +3329,8 @@ export default {
         open: {
             title: 'Points ouverts',
             tested: '{tested} circuit(s) sur {total} testé(s)',
-            errors: '{count} erreur(s)',
-            warnings: '{count} avertissement(s)',
+            errors: 'Erreurs : {count}',
+            warnings: 'Avertissements : {count}',
             allClear: 'Tous les circuits sont testés et Vérifier ne trouve aucune erreur.',
             goCircuits: 'Vers Circuits',
             goVerify: 'Ouvrir Vérifier',
@@ -3357,8 +3357,8 @@ export default {
         labels: {
             title: 'Étiquettes de tableau',
             lead: 'Étiquettes par tableau avec lettre, nom, ampérage et local, pour que chaque disjoncteur corresponde au schéma.',
-            count: '{boards} tableau(x) · {circuits} étiquette(s)',
-            missingLetters: '{count} circuit(s) n’ont pas encore de lettre — attribuez d’abord les lettres.',
+            count: 'Tableaux : {boards} · étiquettes : {circuits}',
+            missingLetters: 'Circuits sans lettre : {count}. Complétez d’abord les lettres.',
             empty: 'Aucun circuit pour générer des étiquettes.',
             downloadCsv: 'Télécharger les étiquettes (CSV)',
             downloaded: '{file} téléchargé ✓',
@@ -3370,7 +3370,7 @@ export default {
         print: {
             title: 'Vérifier et imprimer',
             lead: 'Téléchargez toutes les feuilles en un seul PDF pour le contrôleur, imprimez directement ou créez un code QR à coller sur le tableau.',
-            sheets: '{een} feuille(s) unifilaire · {sit} feuille(s) position',
+            sheets: 'Feuilles du schéma unifilaire : {een} · du plan de position : {sit}',
             pdf: 'Télécharger en PDF',
             print: 'Imprimer',
             qr: 'Code QR pour le tableau',

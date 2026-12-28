@@ -40,6 +40,7 @@ import BottomDrawer from '../../components/BottomDrawer.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
 import {useFillHeight, useNarrowScreen} from '../../hooks/useFillHeight.js'
 import {useSelectionReport} from '../../hooks/useSelectionReport.js'
+import {usePhoneView} from './usePhoneView.js'
 import {ComponentPalette, matchesSearch, UnplacedPanel} from './SituationPanels.jsx'
 import {pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
 import PlanViewBar from './PlanViewBar.jsx'
@@ -368,6 +369,7 @@ export default function SituationSchema({
         ),
         // the items that can be seen, as large as they are drawn
         visibleItems = () => itemsOfKinds(project, shownItems(page), kinds, nodes, selection.map((entry) => entry.id))
+    usePhoneView({on: narrow && !mobileEdit && !wiring, svgRef, places: focused ? items.filter((item) => focused.has(item.id)) : [], circuit: view.circuit, zoom, setZoom})
     // one symbol of the eendraadschema chosen: side by side that schema shows it too
     useSelectionReport((selection.length === 1 && items.find((item) => item.id === selection[0].id)?.node) || null, onSelect)
     const lingerGrid = () => {
@@ -2228,7 +2230,7 @@ export default function SituationSchema({
                             onBlur={(event) => setWallLength(event.target.value)}
                         />
                     </label>
-                    <MoreFields key={selectedWall.id} id={P + '-wall-more'} label={t('editorUi.moreFields')} defaultOpen={isCurved(selectedWall)}>
+                    <MoreFields key={selectedWall.id + (isCurved(selectedWall) ? '-curved' : '')} id={P + '-wall-more'} label={t('editorUi.moreFields')} defaultOpen={isCurved(selectedWall)}>
                         <label title={t('situation.bendTitle')}>
                             {t('situation.bend')}
                             <input

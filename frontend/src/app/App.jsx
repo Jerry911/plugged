@@ -107,7 +107,7 @@ const MAX_BASE = 4_000_000
 const DUO_KEY = 'plugged.duo',
     DUO_LIMITS = [20, 80],
     // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema, OneWireDiagram: compact)
-    HALF_WITH_PANELS = 900,
+    HALF_WITH_PANELS = 1060,
     DUO_HALF = 50
 const clampSplit = (value) => Math.min(DUO_LIMITS[1], Math.max(DUO_LIMITS[0], Math.round(value * 10) / 10))
 // /?project=<number>: the project the link points at, when the user may open it (else null)

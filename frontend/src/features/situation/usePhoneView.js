@@ -21,26 +21,25 @@ export const phoneView = (places, width, height) => {
     }
 }
 
-/** on: a phone, not editing; svgRef: the drawing; places: [{x, y}] of the circuit that stands out; key: changes when it is another one. */
+/** on: a phone, not editing; svgRef: the drawing; places: [{x, y}] of the circuit that stands out; circuit: which one. */
 export function usePhoneView({on, svgRef, places, circuit, zoom, setZoom}) {
-    const middle = useRef(null)
+    // what to show once the drawing has this zoom: {x, y, zoom}
+    const wanted = useRef(null)
     useLayoutEffect(() => {
         const pane = svgRef.current?.closest('.zoomscroll')
         if (!on || !pane) return
         const box = pane.getBoundingClientRect(),
             view = phoneView(places, pane.clientWidth || innerWidth, innerHeight - Math.max(0, box.top) - BELOW)
-        middle.current = view.middle
-        if (view.zoom === zoom) scrollTo(pane, view.middle, middle)
-        else setZoom(view.zoom)
+        wanted.current = {...view.middle, zoom: view.zoom}
+        if (view.zoom !== zoom) setZoom(view.zoom)
         // only when another circuit stands out, or the phone goes back to looking: not when the user zooms
     }, [on, circuit])
     useLayoutEffect(() => {
         const pane = svgRef.current?.closest('.zoomscroll')
-        if (on && pane && middle.current) scrollTo(pane, middle.current, middle)
-    }, [on, zoom])
-}
-const scrollTo = (pane, {x, y}, middle) => {
-    middle.current = null
-    pane.scrollLeft = (x / WIDTH) * pane.scrollWidth - pane.clientWidth / 2
-    pane.scrollTop = (y / HEIGHT) * pane.scrollHeight - pane.clientHeight / 2
+        if (!on || !pane || wanted.current?.zoom !== zoom) return
+        const {x, y} = wanted.current
+        wanted.current = null
+        pane.scrollLeft = (x / WIDTH) * pane.scrollWidth - pane.clientWidth / 2
+        pane.scrollTop = (y / HEIGHT) * pane.scrollHeight - pane.clientHeight / 2
+    }, [on, circuit, zoom])
 }

@@ -1257,6 +1257,7 @@
 }
 
 .row.compact > .viewbar-compact {
+    box-sizing: border-box;
     flex: 0 0 100%;
     margin: 0
 }

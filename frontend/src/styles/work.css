@@ -1187,3 +1187,10 @@
         transition: none
     }
 }
+
+/* ---- looking at a drawing on a phone: it ends above the bar with the places (top bar, sheet, circuit: 170px; that bar: 60px) ---- */
+@media (max-width: 900px) {
+    .row.mobile-viewing .zoomscroll {
+        max-height: calc(100dvh - 238px - env(safe-area-inset-bottom)) !important
+    }
+}

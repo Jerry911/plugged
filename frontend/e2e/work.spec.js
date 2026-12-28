@@ -28,7 +28,7 @@ const house = () =>
                 id: 's1',
                 name: 'Gelijkvloers',
                 walls: [wall('w1', 20, 20, 140, 20), wall('w2', 140, 20, 140, 110), wall('w3', 140, 110, 20, 110), wall('w4', 20, 110, 20, 20)],
-                items: [{id: 't', kind: 'text', txt: 'Keuken', x: 70, y: 60, s: 4}, sym('i1', 40, 24, {node: 'S1'}), sym('i2', 110, 70, {node: 'S2'}), sym('i3', 90, 24, {node: 'O'})],
+                items: [{id: 't', kind: 'text', txt: 'Keuken', x: 70, y: 60, s: 4}, sym('i1', 40, 24, {node: 'S1'}), sym('i2', 60, 150, {node: 'S2'}), sym('i3', 90, 24, {node: 'O'})],
             },
         ],
     })
@@ -104,12 +104,22 @@ test.describe('the plan on a phone', () => {
         await page.locator('#circuit-K2').tap()
         await page.locator('#circuit-to-plan').tap()
         await expect(page.locator('#sit-view-circuit')).toHaveValue('K2')
-        // the oven is in sight, above the bar with the places
+        // the oven, at the top of the plan, is in sight
         const oven = await page.locator('#sit-item-i3').boundingBox(),
             bar = await page.locator('.bottomnav').boundingBox()
         expect(oven.x).toBeGreaterThan(0)
         expect(oven.x + oven.width).toBeLessThan(390)
         expect(oven.y + oven.height).toBeLessThan(bar.y)
+        // a circuit further down: every point of it, above the bar with the places
+        await app.tab('circuits')
+        await page.locator('#circuit-K1').tap()
+        await page.locator('#circuit-to-plan').tap()
+        await expect(page.locator('#sit-view-circuit')).toHaveValue('K1')
+        for (const id of ['i1', 'i2']) {
+            const point = await page.locator('#sit-item-' + id).boundingBox()
+            expect(point.y).toBeGreaterThan(110)
+            expect(point.y + point.height).toBeLessThan(bar.y)
+        }
         // one finger moves it
         const before = await sheet.boundingBox(),
             cdp = await page.context().newCDPSession(page),

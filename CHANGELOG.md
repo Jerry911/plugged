@@ -54,6 +54,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Controleer: with an earth resistance above 30 Ω, the points behind the 30 mA protection of a circuit or of the connection are counted too.
 - *Eendraadschema maken* finds circuits with any name: LAADPAAL2 is point 2 of LAADPAAL, and K1-2 is point 2 of K1 (it became point 12 of K).
 - EDS import: a differential circuit with a board without a name or an earth becomes a differentieel that groups its circuits, as it was drawn, instead of one with a sub board *Verdeelbord*.
+- Eendraadschema: a *Differentieel* that groups circuits is drawn on the sheet, with its specs (Δ30mA, 4P - 40A, Type A) and its circuits on a rail of its own. It was only in *Opbouw*, so the printed schema missed a protection the AREI asks for (3.1.2.2 a). Existing projects with such a differentieel look different and may take more sheets. A circuit dropped on the rail joins the group.
 
 ## [1.2.0] - 2026-12-11
 

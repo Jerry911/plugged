@@ -248,10 +248,11 @@ body:has(.bottomnav) {
     }
 
     .presence {
-        max-width: 34vw;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap
+        max-width: 34vw
+    }
+
+    .topbar:has(#newer-version) .presence.offline .presence-text {
+        display: none
     }
 }
 

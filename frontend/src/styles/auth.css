@@ -724,7 +724,29 @@
     background: var(--hover);
     color: var(--head);
     font-size: .85em;
-    white-space: nowrap
+    white-space: nowrap;
+    /* the words give way before a button of the bar falls off the screen */
+    flex-shrink: 1000;
+    min-width: 36px;
+    overflow: hidden
+}
+
+.presence > .ico, .presence > button {
+    flex: none
+}
+
+/* no connection says more than who else is there, so it gives way last; and the button to load stays in reach */
+.presence.offline {
+    flex-shrink: 1
+}
+
+#newer-version {
+    min-width: 96px
+}
+
+.presence-text {
+    overflow: hidden;
+    text-overflow: ellipsis
 }
 
 .presence.editing {

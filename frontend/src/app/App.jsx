@@ -1140,6 +1140,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     // the switch in the top bar: from a page that is no schema it opens both
     const toggleDuo = () => {
         if (duoShown) return setDuo(false)
+        // also while the first project is still loading
+        placeChosen.current = true
         if (![ONE_WIRE_TAB, SITUATION_TAB, WIRING_TAB].includes(tab)) setTab(ONE_WIRE_TAB)
         else if (tab === ONE_WIRE_TAB) setDuoPlanTab(SITUATION_TAB)
         setDuo(true)
@@ -1397,7 +1399,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                                 onClick={() => offline.sync()}
                             >
                                 <Icon name={offline.online ? 'cloudUp' : 'cloudOff'} size={16} />{' '}
-                                {offline.pending ? t('offline.pending', {count: offline.pending}) : t('offline.offline')}
+                                <span className="presence-text">{offline.pending ? t('offline.pending', {count: offline.pending}) : t('offline.offline')}</span>
                             </button>
                         )}
                         {others.length > 0 && (
@@ -1407,13 +1409,20 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                                 title={others
                                     .map((other) => (other.me ? t('presence.youElsewhere') : other.name) + (other.editing ? ' (' + t('presence.unsaved') + ')' : ''))
                                     .join('\n')}
+                                // a phone has no room for the words: the number
+                                {...(narrowScreen && others.length > 1 ? {role: 'img', 'aria-label': t('presence.count', {count: others.length})} : {})}
                             >
-                                <Icon name="users" size={16} /> {others.length === 1 ? (others[0].me ? t('presence.youElsewhere') : others[0].name) : t('presence.count', {count: others.length})}
+                                <Icon name="users" size={16} />{' '}
+                                <span className="presence-text">
+                                    {others.length > 1 ? (narrowScreen ? others.length : t('presence.count', {count: others.length})) : others[0].me ? t('presence.youElsewhere') : others[0].name}
+                                </span>
                             </span>
                         )}
                         {newerVersion && (
                             <span id="newer-version" className="presence editing">
-                                {newerVersion.savedByMe ? t('presence.newerMine') : newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}{' '}
+                                <span className="presence-text">
+                                    {newerVersion.savedByMe ? t('presence.newerMine') : newerVersion.savedBy ? t('presence.newer', {name: newerVersion.savedBy}) : t('presence.newerAnonymous')}
+                                </span>{' '}
                                 <button id="newer-version-load" title={t('presence.loadTitle')} onClick={() => confirmDiscard() && loadNewerVersion(newerVersion, true)}>
                                     {t('presence.load')}
                                 </button>

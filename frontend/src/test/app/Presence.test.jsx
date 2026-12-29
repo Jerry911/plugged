@@ -84,6 +84,20 @@ test('the count, with more than one other', async () => {
     expect(getById('presence').title).toContain('Carol Test')
 })
 
+test('on a phone the count is only the number; what it means stays for who asks', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    try {
+        backend({document: project('Blad 1'), version: 1, presence: () => ({others: [{name: 'Bob Test', editing: false}, {name: 'Carol Test', editing: false}], version: 1})})
+        await mount()
+        await waitFor(() => expect(getById('presence').textContent.trim()).toBe('2'))
+        expect(getById('presence')).toHaveAttribute('aria-label', t('presence.count', {count: 2}))
+        expect(getById('presence').title).toContain('Carol Test')
+    } finally {
+        window.innerWidth = width
+    }
+})
+
 test('the Account page opens from the top bar, and the drawing comes back with its tab', async () => {
     backend({document: project('Blad 1'), version: 1, presence: () => ({others: [], version: 1})})
     await mount()

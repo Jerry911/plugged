@@ -21,19 +21,19 @@ const PROJECT = {
     wire: [{id: 'w1', name: 'Bedrading 1', walls: [], items: [], wires: [], boxes: []}],
     footer: {},
 }
-const mount = async (project = PROJECT) => {
+const mount = async (project = PROJECT, waiting = null) => {
     global.fetch = vi.fn(async (url) => {
         if (url === '/api/auth/status') return json({setupRequired: false, adminEmail: 'admin@example.be', user})
         if (url === '/api/symbols') return json(standard)
         if (url === '/api/projects/summaries') return json([{id: 1, name: null, updated: '2026-12-10T10:00:00Z', mine: true, canManage: true, groups: []}])
-        if (url === '/api/projects/1') return json(project)
+        if (url === '/api/projects/1') return (await waiting, json(project))
         return json(null, 404)
     })
     render(<App />)
     await waitFor(() => getById('top-bar'))
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/1', expect.anything()))
     await act(async () => {})
-    clickId('tab-een')
+    if (!waiting) clickId('tab-een')
 }
 
 beforeEach(() => {
@@ -155,6 +155,17 @@ test('only the half last clicked has the keyboard: Delete removes the selection 
     fireEvent.pointerDown(getById('duo-een'))
     expect(getById('duo-een')).toHaveClass('active')
     expect(getById('duo-plan')).not.toHaveClass('active')
+})
+
+test('the switch pressed while the first project loads: both schemas are there when it is open', async () => {
+    let arrive
+    const waiting = new Promise((resolve) => (arrive = resolve))
+    await mount(PROJECT, waiting)
+    clickId('btn-duo')
+    await act(async () => arrive())
+    await waitFor(() => expect(getById('tab-een-errors')).toBeTruthy())
+    expect(getById('btn-duo')).toHaveAttribute('aria-pressed', 'true')
+    expect(byId('duo')).toBeTruthy()
 })
 
 test('on a phone there is no side by side: no button, one schema', async () => {

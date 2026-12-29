@@ -187,3 +187,25 @@ test.describe('a phone', () => {
         await page.screenshot({path: run.outputPath('users-phone.png')})
     })
 })
+
+// without a connection, while others have the project open too: the words give way, never a button
+test('the top bar keeps every button on the screen with all its labels, from a phone to a wide screen', async ({page, app, backend}) => {
+    await page.route('**/api/projects/*/presence**', (route) =>
+        route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({others: [{name: 'Bob Voorbeeld', me: false}, {name: 'Carol Voorbeeld', me: false}], version: 0})}),
+    )
+    await page.setViewportSize({width: 1600, height: 800})
+    await app.open(backend, withCircuit())
+    await expect(page.locator('#presence')).toBeVisible()
+    await app.treeRow('Gang licht').click()
+    await page.locator('#eds-delete').click()
+    backend.offline = true
+    await page.keyboard.press('Alt+s')
+    await expect(page.locator('#offline-status')).toHaveText(t('offline.pending', {count: 1}))
+    for (const width of [390, 768, 1024, 1100, 1141, 1280, 1321, 1440, 1600]) {
+        await page.setViewportSize({width, height: 800})
+        for (const id of ['#btn-undo', '#btn-redo', '#btn-more']) {
+            await expect.poll(async () => page.locator(id).evaluate((button) => button.getBoundingClientRect().right), {message: id + ' ' + width, timeout: 3000}).toBeLessThanOrEqual(width)
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'width ' + width).toBeLessThanOrEqual(width)
+    }
+})

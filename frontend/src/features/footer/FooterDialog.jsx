@@ -9,7 +9,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {pageScaleOf, scaleOf} from '../../model/geometry.js'
 import {PAGE_SCALES, pageHasDrawing, rescaledPage} from '../../model/pageScale.js'
 import {formatDate, parseInstallationDate} from '../../model/installationDate.js'
-import {rulesNotApplicable} from '../../model/rules.js'
+import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable} from '../../model/rules.js'
 import Icon from '../../components/Icon.jsx'
 
 /** The footer fields in the order of the form; the labels are in the translations (footer.fields.<key>). */
@@ -59,6 +59,11 @@ export const FooterForm = ({project, setProject, focus, page}) => {
         <div key={field}>
             <label htmlFor={'footer-' + field}>
                 {t('footer.fields.' + field)}
+                {REQUIRED_FOOTER_FIELDS.includes(field) && (
+                    <span className="required" title={t('footer.required')}>
+                        {' '}*
+                    </span>
+                )}
                 {field === 'schaal' && pages.length > 1 && <small id="footer-schaal-all"> {t('situation.pageScale.allPages')}</small>}
             </label>
             <input
@@ -73,6 +78,9 @@ export const FooterForm = ({project, setProject, focus, page}) => {
     )
     return (
         <>
+            <p id="footer-required" className="props-note">
+                <span className="required">*</span> {t('footer.required')}
+            </p>
             <div className="form">{FOOTER_FIELDS.map(input)}</div>
             {page && <PageScaleFields project={project} setProject={setProject} listKey={page.listKey} pageIndex={page.pageIndex} focused={pageScaleMeant} />}
             <p className="footer-group" style={{margin: '10px 0 4px'}}>

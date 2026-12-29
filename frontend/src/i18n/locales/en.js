@@ -35,6 +35,7 @@ export default {
         footer: 'Title block',
         print: 'Print',
         pdf: 'Download PDF',
+        saveTitle: 'Save the project (Alt+S)',
         pdfTitle: 'All sheets as one PDF file (A4 landscape), named after the title in the title block',
         printTitle: 'Print all sheets (A4 landscape)',
         exportFailed: 'Export failed: {reason}',
@@ -177,6 +178,7 @@ export default {
         wiringFile: 'Wiring diagram',
     },
     footer: {
+        required: 'needed for the inspection',
         installation: 'Installation',
         installationHint: 'when the work on site started: decides which rules of Check apply (not printed)',
         installationEmpty: 'Empty: all rules apply, as for a new installation.',
@@ -268,6 +270,19 @@ export default {
         feedGone: 'a link that is not valid (any more)',
         feedOption: '{board} (sheet {page})',
         feedTitle: 'Is this sheet a board that is fed by a board on another sheet? Then choose the sub board it is there. The check then knows which differential comes before it.',
+        nextQuestion: 'Next ? ({count})',
+        nextQuestionTitle: 'To the next element that still has a question mark in it, on all sheets',
+        rightOpen: 'Show the properties at the right',
+        rightClose: 'Fold the properties away (they are then at the left, above Structure)',
+        rightHint: 'Click an element in the diagram or in Structure: its properties show here.',
+        behind: 'Behind differential',
+        note: 'Note (e.g. S for selective)',
+        behindTitle: 'The differential of the board this circuit is behind. Sockets and lighting go behind 30 mA, with at most 8 circuits per differential.',
+        behindNone: 'none: straight on the board',
+        behindNew: 'a new one, of 30 mA',
+        behindCount: 'circuits {circuits}',
+        addGroup: 'Add a group of 30 mA',
+        addGroupTitle: 'A differential of 30 mA on this board, with a first circuit behind it',
         roomsFromPlan: 'Name = rooms on the site plan: {rooms}',
         roomsTitle: 'The rooms the points of this circuit are in on the site plan, as the name of the circuit.',
         protection: 'Protection',
@@ -348,12 +363,15 @@ export default {
         },
         circuitsTitle: 'Circuits',
         changeHint: 'You can still change the breaker and cable of a new circuit here; the cable follows the breaker unless you chose a cable yourself.',
+        board: 'New circuits under:',
+        sensitiveHint: 'Circuits ticked 30 mA come together behind a differential of 30 mA, at most 8 for each; a car charger gets one for itself.',
+        sensitiveOf: 'Circuit {letter} behind a differential of 30 mA',
         pointsOf: 'Points of circuit {letter}',
         breakerOf: 'Breaker of circuit {letter}',
         cableOf: 'Cable of circuit {letter}',
         expandAll: 'Show all points',
         collapseAll: 'Hide points',
-        columns: {circuit: 'Circuit', state: 'What', breaker: 'Breaker', cable: 'Cable', points: 'Points'},
+        columns: {circuit: 'Circuit', state: 'What', breaker: 'Breaker', cable: 'Cable', points: 'Points', sensitive: '30 mA'},
         state: {new: 'new', existing: 'exists, points added'},
         breaker: '{amp} A',
         pointsOne: '1 point',
@@ -542,6 +560,34 @@ export default {
         elementsOpen: 'Show the elements of the single-line diagram',
         placeAllNeutral: 'Place all on this sheet',
         nothingToPlace: 'No elements to place.',
+    },
+    simple: {
+        title: 'Simple view',
+        text: 'Only the two diagrams for the inspection, without the wiring diagram, own components and special settings.',
+        accountText: 'Hides the wiring diagram (while nothing is on it), the components and settings hardly anybody needs, such as free hierarchy, empty symbols and turning symbols. Your projects do not change. Applies in this browser.',
+        on: 'Use the simple view',
+    },
+    start: {
+        title: 'How do you want to begin?',
+        recommended: 'recommended',
+        close: 'Hide: I will start by myself',
+        plan: {
+            title: 'With the floor plan',
+            text: 'Put your sockets, lamps and appliances on the plan of your home. Plugged makes the single-line diagram from it.',
+            template: 'Choose an example home',
+            underlay: 'Your own plan (PDF or photo)',
+            draw: 'Draw it myself',
+        },
+        board: {
+            title: 'With the distribution board',
+            text: 'You know your breakers already. You begin with a differential of 300 mA, one of 30 mA and a first circuit.',
+            button: 'Begin with the board',
+        },
+        file: {
+            title: 'With a file',
+            text: 'A project of Plugged (.json) or a diagram of eendraadschema.goethals-jacobs.be (.eds).',
+            button: 'Open a file',
+        },
     },
     placing: {
         circuit: 'Circuit',
@@ -897,6 +943,46 @@ export default {
         confirmStart:
             'The tour draws in your current project (a circuit, walls and a door). Start it anyway? You can start a new project afterwards.',
         steps: {
+            'kort-welkom': {
+                title: 'Welcome to Plugged 👋',
+                body: [
+                    'Plugged makes the two diagrams you need for the **inspection**: the **site plan** (the floor plan with all the points) and the **single-line diagram** (the board with the circuits).',
+                    'In a minute you know where everything is. Want to draw along right away? Take the full tour.',
+                ],
+                next: 'Show me',
+                extra: 'Full tour',
+            },
+            'kort-start': {
+                title: 'Choose how to begin',
+                body: [
+                    'The easiest is the **floor plan**: you put the points on it and Plugged makes the single-line diagram. If you know your breakers already, begin with the **distribution board**.',
+                ],
+            },
+            'kort-tabs': {
+                title: 'Your two diagrams',
+                body: [
+                    'Here you switch between them. What is in the single-line diagram belongs on the plan too: the list beside the plan shows what is not on it yet.',
+                    'For an inspection you do not need the **wiring diagram** or the **components**.',
+                ],
+            },
+            'kort-controleer': {
+                title: 'Check',
+                body: [
+                    'Checks your diagram against the AREI and says what is still missing. Click a message to go to the element.',
+                ],
+            },
+            'kort-bewaren': {
+                title: 'Save and PDF',
+                body: [
+                    'Save your work yourself the first time; after that it goes by itself. **PDF** puts all the sheets for the inspector in one file.',
+                ],
+            },
+            'kort-klaar': {
+                title: 'Ready to begin',
+                body: [
+                    'Under **Info** you find explanations, answers to frequent questions and the full tour.',
+                ],
+            },
             welkom: {
                 title: 'Welcome to Plugged 👋',
                 body: [
@@ -1001,7 +1087,7 @@ export default {
                     'The **Scale** field holds what you just chose. Want another scale, e.g. [[1:100]] for a larger house? Type it here: all the lengths of the walls follow.',
                     'Close the window with [icon:close] to carry on.',
                 ],
-                missing: 'First open the title block with the yellow button at the top.',
+                missing: 'First open the title block with the button at the top.',
                 done: 'Nice, the scale is set.',
             },
             deur: {

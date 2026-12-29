@@ -1380,7 +1380,7 @@ test('Eendraadschema maken: the symbols with a circuit number become circuits af
     const marks = marksOf(spy.project)
     expect(sit(spy).items.slice(0, 6).map((item) => marks.get(item.node))).toEqual(['B3', 'B3', 'B4', 'B4', 'B4', 'A1'])
     expect(onStatus).toHaveBeenCalledWith(t('generate.done', {summary: '2 kringen · 1 × 10 A · 1 × 25 A · 6 symbolen'}))
-    const circuits = Object.fromEntries(spy.project.een[0].tree[0].children[0].children.map((circuit) => [circuit.label, circuit.p]))
+    const circuits = Object.fromEntries(spy.project.een[0].tree[0].children[0].children[0].children.map((circuit) => [circuit.label, circuit.p]))
     expect([circuits.A.amp, circuits.A.kabel, circuits.B.amp, circuits.B.kabel]).toEqual([25, 'XVB Cca 3G4', 10, 'VOB 3G1,5 in buis'])
     // the three without a number are still there to label
     expect(getById('sit-generate-box')).toHaveTextContent(t('generate.panelText', {count: 3}))

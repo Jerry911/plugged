@@ -212,7 +212,104 @@
     border-radius: 6px
 }
 
+/* an empty project: how to begin (features/start/StartCard.jsx) */
+.startcard {
+    margin: 10px 10px 0;
+    padding: 12px 16px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px
+}
+
+/* the toggle of the panel at the right sits above that panel: not on this card */
+.startcard + .row > .rightpanel .paneltoggle {
+    display: none
+}
+
+.starthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between
+}
+
+.startcard h2, .startcard h3 {
+    margin: 0;
+    color: var(--head)
+}
+
+.startcard h2 {
+    font-size: 18px
+}
+
+.startcard h3 {
+    font-size: 15px
+}
+
+.startcard p {
+    margin: 4px 0 10px;
+    font-size: 13px;
+    color: var(--text-2)
+}
+
+.startways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px
+}
+
+.startway {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 240px;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px
+}
+
+.startway.first {
+    flex: 2 1 420px;
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border)
+}
+
+.startway .tb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto
+}
+
+.startsimple {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-2)
+}
+
+.startbadge {
+    margin-left: 6px;
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: 9px
+}
+
+.required {
+    color: var(--danger);
+    font-weight: 700
+}
+
 @media print {
+    .startcard {
+        display: none
+    }
+
     .sitempty {
         display: none
     }
@@ -352,7 +449,7 @@
 /* a row per circuit: the chevron, letter, what happens, breaker, cable, number of points */
 .genrow {
     display: grid;
-    grid-template-columns: 22px 3em minmax(0, .9fr) 6.5em minmax(0, 1.5fr) 6em;
+    grid-template-columns: 22px 3em minmax(0, .8fr) 6.5em minmax(0, 1.5fr) 3.6em 5.2em;
     align-items: center;
     gap: 8px;
     padding: 5px 8px
@@ -367,6 +464,20 @@
 
 .genrow .num {
     text-align: right
+}
+
+.genrow .gensens {
+    text-align: center
+}
+
+.genrow .gensens input {
+    width: auto
+}
+
+.genboard {
+    display: block;
+    margin: 0 0 8px;
+    font-size: 13px
 }
 
 .genitem {
@@ -498,10 +609,10 @@
 @media (max-width: 600px) {
     /* a phone: the letter, breaker and cable; what happens and the number of points show when the row is opened */
     .genrow {
-        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr)
+        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr) 3.4em
     }
 
-    .genrow > :nth-child(3), .genrow > :nth-child(6) {
+    .genrow > :nth-child(3), .genrow > :nth-child(7) {
         display: none
     }
 

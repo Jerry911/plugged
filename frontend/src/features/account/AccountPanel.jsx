@@ -9,13 +9,15 @@ import {saveProfessional} from '../../api/businessApi.js'
 import {applyTheme, DEFAULT_THEME, THEMES} from '../../app/theme.js'
 import {ChangePasswordForm, Field, Message, useSubmit} from '../auth/AuthScreens.jsx'
 import Icon from '../../components/Icon.jsx'
+import {setSimpleView, useSimpleView} from '../../hooks/useSimpleView.js'
 
 /**
  * `user` the signed-in user ({primary}: the primary administrator cannot remove his account); `onDeleted()` after the account
  * was removed (the editor then signs out).
  */
 export default function AccountPanel({user, onDeleted, professional = !!user.professional, onProfessionalChange = () => {}}) {
-    const {t} = useTranslation()
+    const {t} = useTranslation(),
+        simple = useSimpleView()
     const [exportResult, setExportResult] = useState(null),
         [exporting, setExporting] = useState(false),
         [confirmPassword, setConfirmPassword] = useState(''),
@@ -66,6 +68,15 @@ export default function AccountPanel({user, onDeleted, professional = !!user.pro
                     {t(role)}
                 </span>
             </div>
+            <section id="account-simple" className="accountcard">
+                <h3>
+                    <Icon name="home" size={18} /> {t('simple.title')}
+                </h3>
+                <p>{t('simple.accountText')}</p>
+                <label className="check">
+                    <input id="account-simple-on" type="checkbox" checked={simple} onChange={(event) => setSimpleView(event.target.checked)} /> {t('simple.on')}
+                </label>
+            </section>
             <section id="account-professional" className="accountcard">
                 <h3>
                     <Icon name="star" size={18} /> {t('account.professional.title')}

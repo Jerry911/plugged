@@ -99,8 +99,10 @@ test('only lighting: 16 A with 3G1,5; anything else (an outlet, an appliance, li
     })
     // the circuits in alphabetical order under the board of the new project, with its usual defaults (2 poles, curve B, automaat)
     const board = flatten(made.een[0].tree).find((element) => element.type === 'bord')
-    expect(board.children.map((circuit) => circuit.label)).toEqual(['A', 'C', 'D', 'E'])
-    expect(board.children[0].p).toMatchObject({polen: 2, curve: 'B', bescherming: 'automatisch'})
+    // (all of them ask for 30 mA: together behind one differential)
+    expect(board.children.map((element) => [element.type, element.info])).toEqual([['diff', '2P 40A 30mA type A']])
+    expect(board.children[0].children.map((circuit) => circuit.label)).toEqual(['A', 'C', 'D', 'E'])
+    expect(board.children[0].children[0].p).toMatchObject({polen: 2, curve: 'B', bescherming: 'automatisch'})
 })
 
 test('symbols without a circuit number are left out and named; furniture and the board are not part of a circuit', () => {
@@ -157,7 +159,7 @@ test('an existing eendraadschema: new circuits under its board, new points at th
     expect(a.children.slice(2).map((point) => point.p?.nr)).toEqual([undefined, '5'])
     expect(a.p).toBeUndefined()
     expect(b.label).toBe('B')
-    expect(flatten(made.een[0].tree).find((element) => element.id === 'BRD').children.map((circuit) => circuit.id)).toEqual(['K', b.id])
+    expect(flatten(made.een[0].tree).find((element) => element.id === 'BRD').children.map((element) => (element.type === 'diff' ? element.children[0].id : element.id))).toEqual(['K', b.id])
     const marks = circuitMarks(made)
     expect(made.sit[0].items.filter((item) => item.node).map((item) => marks.get(item.node))).toEqual(['A3', 'A5', 'B1', 'B1'])
 })
@@ -181,7 +183,7 @@ test('the waterproof property and the size and turn of a symbol stay; symbols on
 test('a project without a board gets the connection and board of a new project; nothing to make leaves the project as it is', () => {
     const {project: made} = generateOneWire(withPlan([sym('stopcontact', 'A1')]), typeOf)
     expect(made.een[0].tree.map((element) => element.type)).toEqual(['aansluiting'])
-    expect(shape(made.een[0].tree)).toEqual([{aansluiting: [{bord: [{kring: ['stopcontact']}]}]}])
+    expect(shape(made.een[0].tree)).toEqual([{aansluiting: [{bord: [{diff: [{kring: ['stopcontact']}]}]}]}])
     const empty = withPlan([sym('stopcontact')])
     expect(generateOneWire(empty, typeOf).project).toBe(empty)
 })
@@ -223,11 +225,11 @@ describe('the aansluiting net is always there and complete', () => {
 
     test('a board without an aansluiting above it gets one', () => {
         const tree = made([node('BRD', 'bord')])
-        expect(shape(tree)).toEqual([{aansluiting: [{bord: [{kring: ['stopcontact']}]}]}])
+        expect(shape(tree)).toEqual([{aansluiting: [{bord: [{diff: [{kring: ['stopcontact']}]}]}]}])
         expect(tree[0].p).toMatchObject(DEFAULTS)
         expect(tree[0].children[0].id).toBe('BRD')
         // also when the board hangs under a meter of its own
-        expect(shape(made([node('T', 'teller', [node('BRD', 'bord')])]))).toEqual([{aansluiting: [{teller: [{bord: [{kring: ['stopcontact']}]}]}]}])
+        expect(shape(made([node('T', 'teller', [node('BRD', 'bord')])]))).toEqual([{aansluiting: [{teller: [{bord: [{diff: [{kring: ['stopcontact']}]}]}]}]}])
     })
 
     test('a complete aansluiting, or an older one with its meter and main switch as elements, stays as it is', () => {

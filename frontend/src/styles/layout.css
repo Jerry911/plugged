@@ -372,6 +372,29 @@
     .bar .minor {
         display: none
     }
+
+    /* the code of the language is enough here; the list shows the names */
+    .bar .langsel {
+        width: 4.2em;
+        min-width: 0
+    }
+}
+
+/* less room still: the buttons to save and for the PDF show only their icon */
+@media (max-width: 1380px) {
+    .bar .bar-direct .bar-text {
+        display: none
+    }
+}
+
+@media (max-width: 1320px) {
+    .bar #btn-footer .bar-text {
+        display: none
+    }
+
+    .bar .tab {
+        padding-inline: 8px
+    }
 }
 
 /* ---- narrow screens (tablet upright, phone): the panels stand above and below the drawing instead of beside it ---- */
@@ -568,6 +591,46 @@
     .toast {
         display: none
     }
+}
+
+/* the Eigenschappen of the eendraadschema in a column of their own; its toggle sits in the line of the page buttons, right of the button of
+   side by side */
+#eds-pagebar:has(+ .row > .rightpanel) .duo-toggle {
+    margin-right: 42px
+}
+
+.duo-pane.drawing-only #eds-pagebar:has(+ .row > .rightpanel) .duo-toggle {
+    margin-right: 0
+}
+
+#eds-right .side {
+    width: auto
+}
+
+#eds-right .props {
+    margin: 0
+}
+
+.righthint {
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--muted);
+    font-size: 13px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 8px
+}
+
+/* Opbouw, with the button to the next element with a question mark */
+.treehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px
+}
+
+.pal .treehead button {
+    width: auto;
+    margin: 0
 }
 
 /* the drawing of a plan with what floats on it. On a wide screen the tool rail stands beside it, so it never hides a part of the plan; folded

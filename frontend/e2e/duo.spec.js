@@ -77,3 +77,10 @@ test.describe('a wide screen', () => {
         await expect(page.locator('#sit-panels')).toHaveCount(0)
     })
 })
+test('on a full HD screen the eendraadschema keeps its half for the drawing: the Eigenschappen stay at the left', async ({page, app, backend}) => {
+    await page.setViewportSize({width: 1920, height: 1080})
+    await app.open(backend, plan())
+    await page.locator('#btn-duo-plan').click()
+    await expect(page.locator('#eds-right')).toHaveCount(0)
+    expect((await page.locator('#eds-sheet-1').boundingBox()).width).toBeGreaterThan(640)
+})

@@ -3,7 +3,7 @@
 // The application: signing in first (AuthGate), then the top bar (project menu, tabs, undo/redo, Kaderinfo, PDF, print, language, Info,
 // Account (own account; users, groups and symbols for an administrator), Afmelden) and the tab that is open.
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import OneWireDiagram from '../features/oneWire/OneWireDiagram.jsx'
+import OneWireDiagram, {BESIDE_WIDTH} from '../features/oneWire/OneWireDiagram.jsx'
 import SituationSchema from '../features/situation/SituationSchema.jsx'
 import AuthGate from '../features/auth/AuthGate.jsx'
 import {fetchRuleSettings, fetchUsers, fetchTheme} from '../api/authApi.js'
@@ -15,7 +15,7 @@ import {applyTheme} from './theme.js'
 import VerifyPanel from '../features/verify/VerifyPanel.jsx'
 import {AllSheets, makePdf} from '../features/project/pdfExport.jsx'
 import Tour, {markTourSeen, tourSeen} from '../features/tour/Tour.jsx'
-import {tourSteps} from '../features/tour/tourSteps.jsx'
+import {shortTourSteps, tourSteps} from '../features/tour/tourSteps.jsx'
 import {useSymbolLibrary} from '../api/useSymbolLibrary.js'
 import {copyProject, createProject, deleteProject, fetchProject, fetchProjectSummaries, knownVersion, restoreVersion, saveProject} from '../api/projectApi.js'
 import {useOffline} from '../hooks/useOffline.js'
@@ -26,6 +26,8 @@ import {signTokenFromSearch} from '../api/businessApi.js'
 import Toast, {useToast} from '../components/Toast.jsx'
 import {useHistory} from '../hooks/useHistory.js'
 import {useAutoSave} from '../hooks/useAutoSave.js'
+import {readSetting, writeSetting} from '../hooks/settings.js'
+import {setSimpleView, useSimpleView} from '../hooks/useSimpleView.js'
 import {useFillHeight, useNarrowScreen, useWindowWidth} from '../hooks/useFillHeight.js'
 import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable, verify} from '../model/rules.js'
 import {keepOrphanSymbols, unplacedNodes} from '../model/project.js'
@@ -48,7 +50,8 @@ const SymbolEditor = lazyComponent(() => import('../features/symbolEditor/Symbol
     SignPage = lazyComponent(() => import('../features/quote/SignPage.jsx').then((module) => module.default)),
     QrDialog = lazyComponent(() => import('../features/project/QrDialog.jsx').then((module) => module.QrDialog)),
     SchemaPdfPage = lazyComponent(() => import('../features/project/SchemaPdfPage.jsx').then((module) => module.default))
-import {isProjectEmpty, newProject, normalizeProject} from './projectDocument.js'
+import {isProjectEmpty, newProject, normalizeProject, withFirstCircuit} from './projectDocument.js'
+import StartCard from '../features/start/StartCard.jsx'
 import {exportStamp, isNewerVersion, PLUGGED_VERSION} from './version.js'
 
 const TABS = [
@@ -69,24 +72,10 @@ const ONE_WIRE_TAB = 0,
 // the eendraadschema) starts half and half every time.
 const DUO_KEY = 'plugged.duo',
     DUO_LIMITS = [20, 80],
-    // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema: compact)
+    // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema, OneWireDiagram: compact)
     HALF_WITH_PANELS = 900,
     DUO_HALF = 50
 const clampSplit = (value) => Math.min(DUO_LIMITS[1], Math.max(DUO_LIMITS[0], Math.round(value * 10) / 10))
-const readSetting = (key, fallback) => {
-    try {
-        return localStorage.getItem(key) ?? fallback
-    } catch {
-        return fallback
-    }
-}
-const writeSetting = (key, value) => {
-    try {
-        localStorage.setItem(key, String(value))
-    } catch {
-        // private mode or storage full: it is only not remembered
-    }
-}
 // /?project=<number>: the project the link points at, when the user may open it (else null)
 const linkedProject = (summaries) => {
     const id = Number(new URLSearchParams(window.location.search).get('project'))
@@ -169,7 +158,8 @@ function LibraryGate({user, desktop, onLogout, onAccountDeleted}) {
 
 function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const {t, language} = useTranslation()
-    const narrowScreen = useNarrowScreen(),
+    const simple = useSimpleView(),
+        narrowScreen = useNarrowScreen(),
         windowWidth = useWindowWidth()
     const [initialProject] = useState(newProject)
     // the parts that are not on the first screen, in the background once the editor is shown (lazyComponent), and the other languages (a
@@ -221,7 +211,13 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [verifyOpen, setVerifyOpen] = useState(false),
         [exportOpen, setExportOpen] = useState(false),
         [focus, setFocus] = useState(null),
+        // the guided tour: false, 'short' (a first visit: where everything is) or 'full' (drawing along, from Info)
         [tourOpen, setTourOpen] = useState(false),
+        // an empty project shows how to begin (StartCard) until it is put away; what the plan opens with when it was chosen there
+        [startHidden, setStartHidden] = useState(false),
+        // the project of the last time is still on its way: not empty, only not there yet
+        [firstLoaded, setFirstLoaded] = useState(false),
+        [planStart, setPlanStart] = useState(null),
         [tourAllowed, setTourAllowed] = useState(false), // the project has been fetched and the tour may draw in it
         [waitingUsers, setWaitingUsers] = useState(0), // accounts the administrator has not approved yet
         printArea = useRef()
@@ -243,8 +239,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         }
     }, [user.id])
     const issues = useMemo(() => (restricted ? [] : verify(project, {disabled: disabledRules})), [project, symbols, language, restricted, disabledRules]),
-        errorCount = issues.filter((issue) => issue.level === 'error').length,
-        warningCount = issues.filter((issue) => issue.level === 'warn').length
+        // nothing drawn yet: no counts of what is missing (Controleer itself lists it when asked)
+        projectEmpty = useMemo(() => isProjectEmpty(project), [project]),
+        errorCount = projectEmpty ? 0 : issues.filter((issue) => issue.level === 'error').length,
+        warningCount = projectEmpty ? 0 : issues.filter((issue) => issue.level === 'warn').length
     const openFooter = (field) => {
         setExportOpen(false)
         setFooterDialog({field, openedAt: Date.now()})
@@ -313,7 +311,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     const openProject = (loaded, id, own = true, {keepTab = false} = {}) => {
         localId.current = newLocalId()
         reset(loaded)
-        setOpened((count) => count + 1)
+        // (not for the project the page starts with: what was unfolded or typed meanwhile stays)
+        if (firstLoaded) setOpened((count) => count + 1)
         markSaved(loaded)
         setProjectId(id)
         setOwnProject(own)
@@ -353,12 +352,14 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 } else setTourAllowed(true)
             } catch {
                 setTourAllowed(true)
+            } finally {
+                setFirstLoaded(true)
             }
         })()
     }, [])
     // first visit: this user has not seen the tour in this browser yet (see Tour.jsx) and the project is fetched, so the tour does not jump around
     useEffect(() => {
-        if (tourAllowed && !tourSeen(user.id)) setTourOpen(true)
+        if (tourAllowed && !tourSeen(user.id)) setTourOpen('short')
     }, [tourAllowed, user.id])
     const closeTour = (how) => {
         markTourSeen(how, user.id)
@@ -366,7 +367,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     }
     // started from Info: the tour draws in the open project, so ask first when there is work in it
     const startTour = () => {
-        if (isProjectEmpty(project) || window.confirm(t('tour.confirmStart'))) setTourOpen(true)
+        if (isProjectEmpty(project) || window.confirm(t('tour.confirmStart'))) setTourOpen('full')
     }
     useEffect(() => {
         if (!printJob) return
@@ -505,6 +506,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         if (!confirmDiscard()) return
         localId.current = newLocalId()
         openProject(newProject(), null)
+        setStartHidden(false)
         setStatusMessage(t('app.newProject'))
     }
     const loadProject = async (id, summary) => {
@@ -689,10 +691,13 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     }
     // components still to place on the situatieschema: a warning only while the rule plan.unplaced is on (Account → Controleregels)
     const unplacedRuleOff = disabledRules.includes('plan.unplaced'),
-        unplacedCount = unplacedRuleOff ? 0 : unplacedNodes(project).length,
+        unplacedCount = unplacedRuleOff || projectEmpty ? 0 : unplacedNodes(project).length,
         shownOneWirePage = Math.min(oneWirePage, project.een.length - 1),
         shownSituationPage = Math.min(situationPage, project.sit.length - 1),
         shownWiringPage = Math.min(wiringPage, project.wire.length - 1)
+    // the simple view: the two schemas of the inspection, and what has something drawn on it or is open
+    const wiringDrawn = (project.wire || []).some((page) => page.walls.length || page.items.length || page.wires.length || page.boxes.length),
+        tabShown = (index) => !simple || tab === index || (index === WIRING_TAB ? wiringDrawn : index !== COMPONENTS_TAB)
     // side by side: only on the tabs of the schemas and on a wide screen (a phone has no room for two)
     const duoShown = duo && !narrowScreen && [ONE_WIRE_TAB, SITUATION_TAB, WIRING_TAB].includes(tab)
     useEffect(() => writeSetting(DUO_KEY, duo ? '1' : '0'), [duo])
@@ -765,6 +770,23 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
                 extra={duoButton('een')}
             />
+            {projectEmpty && firstLoaded && !startHidden && !duoShown && (
+                <StartCard
+                    onPlan={(way) => {
+                        setPlanStart(way)
+                        setTab(SITUATION_TAB)
+                    }}
+                    onBoard={() => {
+                        const {project: started, circuitId} = withFirstCircuit(project)
+                        setProject(started)
+                        setFocus({id: circuitId, requestedAt: Date.now()})
+                    }}
+                    onImport={restricted ? undefined : openImport}
+                    simple={simple}
+                    onSimple={setSimpleView}
+                    onClose={() => setStartHidden(true)}
+                />
+            )}
             <OneWireDiagram
                 key={opened + ':' + project.een[shownOneWirePage].id}
                 project={project}
@@ -773,7 +795,12 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 focus={focus}
                 onFocused={() => setFocus(null)}
                 onFooter={openFooter}
+                onGoTo={(page, id) => {
+                    setOneWirePage(page)
+                    setFocus({id, requestedAt: Date.now()})
+                }}
                 keyboard={keyboard}
+                compact={duoShown && (windowWidth * duoSplit) / 100 < BESIDE_WIDTH}
             />
         </>
     )
@@ -794,6 +821,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 pageIndex={shownSituationPage}
                 onFooter={openFooter}
                 neutral={restricted || unplacedRuleOff}
+                startWith={planStart}
+                onStarted={() => setPlanStart(null)}
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
@@ -848,7 +877,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     onExport={openExport}
                 />
                 <span className="sep" />
-                {TABS.map((entry, index) => (
+                {TABS.map((entry, index) => tabShown(index) && (
                     <button
                         key={entry.id}
                         id={'tab-' + entry.id}
@@ -875,9 +904,20 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 <button id="btn-redo" title={t('app.redoTitle')} disabled={!canRedo} onClick={redo}>
                     <Icon name="redo" size={18} /> <span className="bar-text minor">{t('app.redo')}</span>
                 </button>
-                <button id="btn-footer" className="accent" title={t('app.footer')} onClick={() => openFooter()}>
+                <button id="btn-footer" title={t('app.footer')} onClick={() => openFooter()}>
                     <Icon name="footer" size={18} /> <span className="bar-text">{t('app.footer')}</span>
                 </button>
+                {/* what everybody needs, without opening the Project menu (on a phone there is no room: they are in the menu) */}
+                {!narrowScreen && (
+                    <>
+                        <button id="bar-save" className="bar-direct" title={t('app.saveTitle')} onClick={save}>
+                            <Icon name="save" size={18} /> <span className="bar-text">{t('common.save')}</span>
+                        </button>
+                        <button id="bar-pdf" className="bar-direct" title={t('app.pdfTitle')} onClick={() => setPrintJob('pdf')}>
+                            <Icon name="pdf" size={18} /> <span className="bar-text">PDF</span>
+                        </button>
+                    </>
+                )}
                 <span className="bar-spacer" />
                 {(!offline.online || offline.pending > 0) && (
                     <button
@@ -1084,7 +1124,14 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     />
                 )}
             </div>
-            {tourOpen && <Tour steps={tourSteps().filter((step) => !(desktop && step.id === 'qr'))} context={{project, tab, setTab, onNew: startNewProject}} onClose={closeTour} />}
+            {tourOpen && (
+                <Tour
+                    key={tourOpen}
+                    steps={tourOpen === 'short' ? shortTourSteps().filter((step) => !(restricted && step.id === 'kort-controleer')) : tourSteps().filter((step) => !(desktop && step.id === 'qr'))}
+                    context={{project, tab, setTab, onNew: startNewProject, onFull: () => setTourOpen('full')}}
+                    onClose={closeTour}
+                />
+            )}
             {printJob && (
                 <div ref={printArea}>
                     <AllSheets project={project} />

@@ -9,6 +9,7 @@
 //   {kind: 'rect', x, y, w, h, id}  {kind: 'circ', x, y, r}
 //   {kind: 'hit', ...} / {kind: 'stem', ...}                                   click area / drag & drop latch zone of a circuit (editor only)
 // `id` links a drawn item to its element of the tree (click to select).
+import {differentialNote, differentialProperties} from './differentialValues.js'
 import {placedShapesOf, socketStackOf} from '../symbols/symbolShapes.js'
 import {pathPoints} from '../symbols/pathPoints.js'
 import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
@@ -103,12 +104,12 @@ export const circuitLetter = (index) =>
 export const circuitInfo = (properties = {}) =>
     [(properties.curve || '') + (properties.amp || ''), properties.polen ? properties.polen + 'P' : '', properties.kabel || ''].filter(Boolean).join(' ')
 
-/** The first circuit letter that is not used yet in the tree. */
+/** The first circuit letter that is not used yet in the tree (or the trees of all pages together: a letter is one circuit of the house). */
 export const nextCircuitLetter = (tree) => {
     const used = new Set(
         flatten(tree)
             .filter((node) => node.type === 'kring')
-            .map((node) => node.label),
+            .map((node) => node.label?.trim().toUpperCase()),
     )
     let index = 0
     while (used.has(circuitLetter(index))) index++
@@ -190,6 +191,14 @@ export const differentialSpecs = (properties = {}, info = '') =>
               properties.diffType ? typeText(properties.diffType) : '',
           ].filter(Boolean)
         : [info].filter(Boolean)
+
+// the lines of an element that is a differentieel (or a circuit protected by one): with properties, those, completed from its text and with
+// what the text says more; without, its text as it is
+const specsOfDifferential = (node) => {
+    const properties = node.p || {}
+    if (!(node.type === 'diff' || node.diff) || !(properties.delta || properties.amp)) return differentialSpecs(properties, node.info)
+    return [...differentialSpecs(differentialProperties(node)), differentialNote(node)].filter(Boolean)
+}
 
 const lineItem = (x1, y1, x2, y2) => ({kind: 'line', x1, y1, x2, y2}),
     textItem = (x, y, text, options = {}) => ({kind: 'text', x, y, text, ...options})
@@ -397,7 +406,7 @@ const inlineSpecs = (node) => {
     const properties = node.p || {},
         specs =
             node.type === 'diff' || (node.type === 'kring' && isDifferentialProtection(properties))
-                ? differentialSpecs(properties, node.info)
+                ? specsOfDifferential(node)
                 : properties.amp
                   ? [ratingText(properties.polen, properties.amp), properties.curve ? curveText(properties.curve) : '']
                   : [node.info]
@@ -584,7 +593,7 @@ export function layoutCircuit(project, node) {
         specs = unprotected
             ? []
             : differential
-              ? differentialSpecs(properties, node.info)
+              ? specsOfDifferential(node)
               : properties.amp
                 ? [ratingText(properties.polen, properties.amp), properties.curve ? curveText(properties.curve) : null]
                 : [node.info || null],

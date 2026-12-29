@@ -38,6 +38,8 @@ const PATHS = {
     chevronRight: ['M9 6l6 6-6 6'],
     back: ['M19 12H5', 'M11 6l-6 6 6 6'],
     verify: ['M5 12.5l4.5 4.5L19 7'],
+    save: ['M5 4h11l3 3v13H5z', 'M8 4v5h7V4', 'M8 20v-6h8v6'],
+    pdf: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M12 11v6M9.5 14.5 12 17l2.5-2.5'],
     search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M20 20l-4-4'],
     history: ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v4h4', 'M12 7v5l3 2'],
     palette: [

@@ -462,7 +462,7 @@ test('differentials under a circuit, under a differentieel and a differential in
     expect(get(m, 'e2').type).toBe('diff')
     expect(get(m, 'e3').type).toBe('bord')
 })
-test('a Differentieel that feeds boards is exported as a differential circuit and comes back unchanged; other differentials stay in the Aansluiting', () => {
+test('a Differentieel that feeds boards, or groups circuits, is exported as a differential circuit; one in the main line stays in the Aansluiting', () => {
     const imp = importEds(enc(DJ())),
         back = importEds(exportEds({...proj([]), een: imp.een}).text)
     const d = flatten(back.een[0].tree).find((n) => n.type === 'diff')
@@ -470,8 +470,18 @@ test('a Differentieel that feeds boards is exported as a differential circuit an
     const {document: j} = projectToEds(proj(importEds(enc(DJ({bescherming: 'differentieelautomaat', aantal_polen: '2', curve_automaat: 'C'}))).een[0].tree))
     expect(j.data[2].props).toMatchObject({type: 'Kring', naam: 'ZB', bescherming: 'differentieelautomaat', aantal_polen: '2', amperage: '40', curve_automaat: 'C', differentieel_delta_amperage: '30', type_differentieel: 'A'})
     expect(j.data[3]).toMatchObject({parent: 3, props: {type: 'Bord', naam: 'Hoofdbord'}})
-    // a differentieel in the main line (circuits under it) disappears, as before
-    const main = [el('a', 'aansluiting', [el('b', 'bord', [el('d', 'diff', [kring('A', [])], {info: '30mA'})])])]
+    // one that groups circuits keeps its protection: a differential circuit with a board for the circuits
+    const group = [el('a', 'aansluiting', [el('b', 'bord', [el('d', 'diff', [kring('A', []), kring('B', [])], {label: 'D1', info: '2P 40A 30mA type A'})])])]
+    const rows = projectToEds(proj(group)).document.data
+    expect(rows.map((r) => [r.parent, r.props.type, r.props.naam])).toEqual([[0, 'Aansluiting', ''], [1, 'Bord', ''], [2, 'Kring', 'D1'], [3, 'Bord', ''], [4, 'Kring', 'A'], [4, 'Kring', 'B']])
+    expect(rows[2].props).toMatchObject({bescherming: 'differentieel', amperage: '40', aantal_polen: '2', differentieel_delta_amperage: '30', type_differentieel: 'A'})
+    // there and back it is the same group again, without a board that nobody drew
+    const again = importEds(exportEds({...proj(group), een: [{id: 'e', name: 'x', tree: group}]}).text),
+        d1 = flatten(again.een[0].tree).find((n) => n.type === 'diff')
+    expect(d1).toMatchObject({label: 'D1', info: '2P 40A 30mA type A'})
+    expect(d1.children.map((n) => [n.type, n.label])).toEqual([['kring', 'A'], ['kring', 'B']])
+    // a differentieel in the main line (the board under it) disappears, as before
+    const main = [el('a', 'aansluiting', [el('d', 'diff', [el('b', 'bord', [kring('A', [])])], {info: '300mA'})])]
     expect(projectToEds(proj(main)).document.data.map((r) => r.props.type)).toEqual(['Aansluiting', 'Bord', 'Kring'])
 })
 test('export: differentials under a circuit, with elements under them, or in a chain are circuits of the EDS; the main line is not', () => {

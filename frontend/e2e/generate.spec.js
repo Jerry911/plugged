@@ -57,7 +57,9 @@ test('the symbols with a circuit number become kringen of the eendraadschema, li
     // the aansluiting net of this (older) project had no properties: it gets those of a new project, so its head is drawn
     expect(doc.een[0].tree[0]).toMatchObject({id: 'A', type: 'aansluiting', p: {teller: true, bescherming: 'differentieel', delta: 300}})
     const board = doc.een[0].tree[0].children.find((element) => element.type === 'bord')
-    const circuits = board.children.filter((element) => element.type === 'kring')
+    // the sockets and the lighting are behind a differentieel of 30 mA
+    expect(board.children.map((element) => element.type)).toEqual(['diff'])
+    const circuits = board.children[0].children
     expect(circuits.map((circuit) => [circuit.label, circuit.p.amp, circuit.p.kabel])).toEqual([
         ['A', 25, 'XVB Cca 3G4'],
         ['B', 16, 'VOB 3G1,5 in buis'],

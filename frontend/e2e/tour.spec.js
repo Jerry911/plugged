@@ -17,20 +17,28 @@ const asNewVisitor = (page, backend) =>
 // what the browser remembers of the tour of the signed-in user
 const storedTour = (page, backend) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), tourKey(backend.userId))
 
-test('a first visit starts the tour, which waits for the first circuit and is not shown again', async ({page, app, backend}) => {
+test('a first visit starts the short tour: how to begin and where everything is; it is not shown again', async ({page, app, backend}) => {
     await asNewVisitor(page, backend)
     await app.open(backend)
-    await showsStep(page, 'welkom')
-    await primary(page).click()
-    await primary(page).click() // the two schemas
-    await primary(page).click() // the palette
-    await showsStep(page, 'kring')
-    // the tour opened the category with the button it points to
-    await page.locator('#eds-palette-kring').click()
-    await expect(page.locator('#tour-ok')).toHaveText(t('tour.steps.kring.done'))
-    await showsStep(page, 'eigenschappen')
-    await page.locator('#tour-close').click()
+    await showsStep(page, 'kort-welkom')
+    for (const [id, target] of [
+        ['kort-start', '#start-card'],
+        ['kort-tabs', '#tab-sit'],
+        ['kort-controleer', '#btn-verify'],
+        ['kort-bewaren', '#bar-pdf'],
+        ['kort-klaar', '#tab-info'],
+    ]) {
+        await page.locator('#tour-next').click()
+        await showsStep(page, id)
+        // the highlight points at it, and the card does not cover it
+        const [spot, box] = [await settledBox(page.locator('#tour-spot')), await page.locator(target).boundingBox()]
+        expect(box.x).toBeGreaterThanOrEqual(spot.x - 1)
+        expect(box.x + box.width).toBeLessThanOrEqual(spot.x + spot.width + 1)
+        expect(overlap(await card(page).boundingBox(), box)).toBe(false)
+    }
+    await page.locator('#tour-next').click()
     await expect(card(page)).toHaveCount(0)
+    expect((await storedTour(page, backend)).how).toBe('done')
     await page.reload()
     await expect(page.locator('#tab-comp')).toBeVisible()
     await expect(card(page)).toHaveCount(0)
@@ -52,6 +60,9 @@ const primary = (page) => page.locator('#tour-next')
 const startTour = async (page, app, backend, doc) => {
     await asNewVisitor(page, backend)
     await app.open(backend, doc)
+    // a first visit starts the short tour; its first card leads to the full one
+    await showsStep(page, 'kort-welkom')
+    await page.locator('#tour-extra').click()
     await showsStep(page, 'welkom')
 }
 // press the main button (Volgende / Sla over) until the card shows this step

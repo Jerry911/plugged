@@ -5,9 +5,11 @@ import SymbolGraphic from '../../symbols/SymbolGraphic.jsx'
 import {categoryName, symbolName} from '../../symbols/symbolLibrary.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {toDomId} from '../../components/domId.js'
+import {useSimpleView} from '../../hooks/useSimpleView.js'
 
 export default function SymbolPalette({symbolTypes, search, onSearch, free, onFreeChange, onAdd, onDragStart, onDragEnd}) {
-    const {t} = useTranslation()
+    const {t} = useTranslation(),
+        simple = useSimpleView()
     const categories = [...new Set(symbolTypes.map((symbolType) => symbolType.cat))],
         searchText = search.toLowerCase()
     return (
@@ -20,10 +22,13 @@ export default function SymbolPalette({symbolTypes, search, onSearch, free, onFr
                 onChange={(event) => onSearch(event.target.value)}
                 style={{width: '100%', boxSizing: 'border-box'}}
             />
-            <label>
-                <input id="eds-free-hierarchy" type="checkbox" checked={free} onChange={(event) => onFreeChange(event.target.checked)} />{' '}
-                {t('oneWire.freeHierarchy')}
-            </label>
+            {/* (switched on it stays in sight, also in the simple view) */}
+            {(!simple || free) && (
+                <label>
+                    <input id="eds-free-hierarchy" type="checkbox" checked={free} onChange={(event) => onFreeChange(event.target.checked)} />{' '}
+                    {t('oneWire.freeHierarchy')}
+                </label>
+            )}
             {categories.map((category) => {
                 const matching = symbolTypes.filter((symbolType) => symbolType.cat === category && symbolName(symbolType).toLowerCase().includes(searchText))
                 return (

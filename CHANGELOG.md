@@ -19,12 +19,25 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: an element of the list *Nergens geplaatst* goes where you click on the drawing, and the next one of its circuit follows (*Overslaan* leaves one for later, Esc stops). A second click on the element puts it in the middle of the sheet, as one click did before.
 - Situatieschema: *Kring* above the components gives every symbol you place the next number of that circuit. A socket or an appliance of a circuit of the eendraadschema is added to it at once; a switch and its lamps can keep one number and wait for *Eendraadschema maken*. After the last element of a circuit the drawing offers a new point of it, or one more of the same lamp (counted in *Aantal*).
 - Situatieschema: a long list *Nergens geplaatst* shows the circuits as headings and has a search field (circuit, name, or sheet of the eendraadschema); what it finds can be placed or hidden in one go.
-- Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
+- An empty project asks how you want to begin: with the floor plan (an example home, a plan of your own, or drawing it), with the board (a differentieel of 300 mA, one of 30 mA and a first circuit), or with a file.
+- *Eenvoudige weergave* (on the card of an empty project and in Account → Mijn account): only the two schemas of the inspection. It hides the bedradingsschema while nothing is on it, the components, and settings for special cases (free hierarchy, empty symbols, turning, free specs). Off by default, remembered in the browser; projects do not change.
+- *Opslaan* and *PDF* are buttons in the top bar, next to *Kaderinfo* (on a phone they stay in the *Project* menu).
+- *Kaderinfo* marks the fields the inspection asks for with a star.
+- Eendraadschema: a circuit chooses the differentieel it is behind in its Eigenschappen (*Achter differentieel*: one of the board, a new one of 30 mA, or none), and a board gets a button *Groep van 30 mA toevoegen*. The poles, rating, sensitivity and type of a differentieel are fields of their own.
+- *Eendraadschema maken* asks under which board the new circuits come when there are several.
 - Eendraadschema: an appliance behind a socket has the setting *Telt samen met het stopcontact*, for a USB charger in the same frame or an appliance that is plugged into it. *Controleer* then counts the two as one of the 8 of a circuit.
+- A circuit that has no letter yet goes by its name in *Opbouw*, in *Nergens geplaatst* (which lists its elements under that name) and in *Achter differentieel*, so an existing board can be drawn with the texts of its labels first and get its letters at the end.
+- Eendraadschema: *Volgende ?* next to *Opbouw* goes to the next element that still has a question mark in its text or values, on every page. For an existing installation that is drawn before everything is known.
+- Eendraadschema: the field *Kabel* of a circuit offers the usual cables; any other text can still be typed.
+- Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
 
 ### Changed
 
+- A first visit starts a short tour of six cards (how to begin, the two schemas, *Controleer*, saving and the PDF). The full tour, which draws along, starts from its first card or from *Info*.
+- An empty project shows no warnings on its tabs yet; *Controleer* still lists what is missing.
+- *Eendraadschema maken* puts new circuits with sockets, lighting, a washing machine, dryer, dishwasher or car charger behind a differentieel of 30 mA, at most eight behind each and a car charger alone. They hung behind the 300 mA only, so *Controleer* gave an error for each of them right away. A tick per circuit in the dialog changes it.
 - Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
+- Eendraadschema: on a wide screen (from 1200 px) the Eigenschappen stand in a column at the right, so they stay in view with categories of the palette open and next to a long *Opbouw*. The toggle above the column puts them back at the left.
 
 ### Fixed
 
@@ -35,7 +48,12 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: the symbols used last stand next to each other as small tiles above the components again, instead of each on a line without a name.
 - Side by side, in a half narrower than 900 px, the plan you edit keeps a usable size: it was some 170 px wide between its panels. The panels now open one at a time, with two buttons above the plan.
 - Controleer: when more than five circuits have no breaker or cable section filled in, that is one message with their names instead of one for every circuit. A circuit without a letter (it feeds a board) goes by its text instead of *Kring (automaat)*.
+- Eendraadschema: a new circuit gets the first letter that no page uses. Every page started again at A, so two boards got circuits with the same letter.
+- EDS export: a differentieel that groups circuits is written (as a differential circuit with a board for its circuits); it was left out without a word, with the protection of those circuits.
 - Controleer: more than eight circuits behind the 30 mA protection of a circuit or of the connection itself are reported too, as behind a separate differentieel.
+- Controleer: with an earth resistance above 30 Ω, the points behind the 30 mA protection of a circuit or of the connection are counted too.
+- *Eendraadschema maken* finds circuits with any name: LAADPAAL2 is point 2 of LAADPAAL, and K1-2 is point 2 of K1 (it became point 12 of K).
+- EDS import: a differential circuit with a board without a name or an earth becomes a differentieel that groups its circuits, as it was drawn, instead of one with a sub board *Verdeelbord*.
 
 ## [1.2.0] - 2026-12-11
 

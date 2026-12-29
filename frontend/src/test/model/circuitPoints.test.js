@@ -1,7 +1,8 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {addPoint, circuitsWithLetter, countedOnPlans, currentCircuit, freeCircuitLetter, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
-import {circuitMarks} from '../../model/project.js'
+import {addPoint, circuitsWithLetter, countedOnPlans, currentCircuit, freeCircuitLetter, isPointOfItsOwn, markOf, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {generateOneWire} from '../../model/generateOneWire.js'
+import {circuitMarks, nodeName} from '../../model/project.js'
 import {findNode} from '../../model/tree.js'
 import {typeOf} from '../../symbols/symbolLibrary.js'
 import {baseProject, node} from '../utils.jsx'
@@ -62,6 +63,19 @@ test('where an element is, and the search over it', () => {
     expect(matchesUnplaced(['Stopcontact', 'A1'], 'b')).toBe(false)
     expect(matchesUnplaced(['x'], '  ')).toBe(true)
 })
+test('a circuit that has no letter yet goes by its name', () => {
+    const p = {...project(), een: [{id: 'e1', name: 'Kast', tree: [node('b', 'bord', [
+        node('k', 'kring', [node('x1', 'stopcontact')], {label: '', p: {tekst: 'Stopcontact living'}}),
+        node('n', 'kring', [node('y1', 'stopcontact')], {label: ''}),
+    ])]}]}
+    expect(nodePlaces(p).get('x1').circuit).toEqual({id: 'k', letter: '', name: 'Stopcontact living'})
+    expect(nodePlaces(p).get('y1').circuit).toBeNull()
+    expect(circuitMarks(p).get('x1')).toBeUndefined()
+    expect(nodeName(p, findNode(p.een[0].tree, 'k'))).toBe('Stopcontact living')
+    expect(nodeName(p, findNode(p.een[0].tree, 'n'))).toBe('Kring (automaat)')
+    // no letter: no number to place a next point with
+    expect(circuitsWithLetter(p)).toEqual([])
+})
 test('the name of a circuit may be anything: K1, LAADPAAL, with a space behind it', () => {
     const p = {...project(), een: [{id: 'e1', name: 'Kast', tree: [node('b', 'bord', [
         node('k', 'kring', [node('x1', 'stopcontact'), node('x2', 'stopcontact')], {label: 'K'}),
@@ -84,4 +98,20 @@ test('the chosen circuit follows the eendraadschema: renamed, made from the plan
     expect(currentCircuit(p, {id: null, letter: 'D'})).toEqual({id: null, letter: 'D'})
     expect(currentCircuit(p, {id: 'weg', letter: 'A'})).toBeNull()
     expect(currentCircuit(p, {id: 'kx', letter: 'A'})).toBeNull() // it has no letter any more
+})
+test('loose lamps of circuits named K1, LAADPAAL or with a space find their own circuit, and do not count for another one', () => {
+    const lamp = (id, mark) => ({id, kind: 'sym', type: 'lichtpunt', mark, x: 5, y: 5}),
+        doc = {
+            ...project(),
+            een: [{id: 'e1', name: 'Kast', tree: [node('b', 'bord', [['k', 'K', 2], ['k1', 'K1', 1], ['l', 'LAADPAAL', 1], ['a', 'A ', 1]].map(([id, label, count]) => node(id, 'kring', Array.from({length: count}, (_, index) => node(id + 'p' + index, 'stopcontact')), {label})))]}],
+            sit: [{id: 's1', name: 'Plan', walls: [], items: [lamp('i1', markOf('K1', 2)), lamp('i2', markOf('LAADPAAL', 2)), lamp('i3', markOf('A', 2)), lamp('i4', 'K12')]}],
+        }
+    expect(doc.sit[0].items.map((item) => item.mark)).toEqual(['K1-2', 'LAADPAAL2', 'A2', 'K12'])
+    // K12 is point 12 of K; K1-2 is not a point of K
+    expect([nextPointNumber(doc, 'K', 'k'), nextPointNumber(doc, 'K1', 'k1'), nextPointNumber(doc, 'LAADPAAL', 'l'), nextPointNumber(doc, 'A', 'a')]).toEqual([13, 3, 3, 3])
+    const {project: made, plan} = generateOneWire(doc, typeOf)
+    expect(plan.skipped).toEqual([])
+    expect(circuitsWithLetter(made)).toHaveLength(4)
+    expect(Object.fromEntries(['k', 'k1', 'l', 'a'].map((id) => [id, findNode(made.een[0].tree, id).children.length]))).toEqual({k: 3, k1: 2, l: 2, a: 2})
+    expect(circuitMarks(made).get('ap0')).toBe('A1')
 })

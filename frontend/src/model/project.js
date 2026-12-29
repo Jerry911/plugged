@@ -5,8 +5,8 @@
 import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
 import {flatten} from './tree.js'
 
-/** The name an element is shown with: its own label, else the name of its symbol. */
-export const nodeName = (project, node) => node.label || symbolName(typeOf(project, node.type))
+/** The name an element is shown with: its own label, else (a circuit that has no letter yet) its text, else the name of its symbol. */
+export const nodeName = (project, node) => node.label || (node.type === 'kring' && node.p?.tekst) || symbolName(typeOf(project, node.type))
 
 /** All elements of the eendraadschema that belong on the situatieschema (their symbol is placeable). */
 export const placeableNodes = (project) =>
@@ -43,12 +43,23 @@ export const circuitMarks = (project) => {
             nodes.forEach((node) => {
                 if (mark) marks.set(node.id, mark)
                 if (node.type === 'kring')
-                    node.children.forEach((child, index) => walk([child], node.label ? node.label + (child.p?.nr || index + 1) : null))
+                    node.children.forEach((child, index) => walk([child], node.label?.trim() ? node.label.trim() + (child.p?.nr || index + 1) : null))
                 else walk(node.children, mark)
             })
     project.een.forEach((page) => walk(page.tree, null))
     return marks
 }
+
+/**
+ * The elements that still hold a question mark, in their text, their specs or one of their properties, in the order of the eendraadschema:
+ * [{page: index, id}]. A schema of an existing installation is often drawn before everything is known; a ? marks what is still to look up.
+ */
+export const openQuestions = (project) =>
+    project.een.flatMap((page, index) =>
+        flatten(page.tree)
+            .filter((node) => [node.label, node.info, ...Object.values(node.p || {})].some((value) => typeof value === 'string' && value.includes('?')))
+            .map((node) => ({page: index, id: node.id})),
+    )
 
 // The waterproof socket used to be a symbol of its own (stopcontact_h). It is a normal socket with the property h now (p.h on the eendraadschema,
 // h on a loose symbol of the situatieschema): projects made with the old symbol are converted when they are opened.

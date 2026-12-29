@@ -36,6 +36,7 @@ export default {
         footer: 'Kaderinfo',
         print: 'Afdrukken',
         pdf: 'PDF downloaden',
+        saveTitle: 'Het project opslaan (Alt+S)',
         pdfTitle: 'Alle bladen als één PDF-bestand (A4 liggend), benoemd naar de titel in Kaderinfo',
         printTitle: 'Alle bladen afdrukken (A4 liggend)',
         exportFailed: 'Export mislukt: {reason}',
@@ -178,6 +179,7 @@ export default {
         wiringFile: 'Bedradingsschema',
     },
     footer: {
+        required: 'nodig voor de keuring',
         installation: 'Installatie',
         installationHint: 'wanneer de uitvoering ter plaatse begon: bepaalt welke regels van Controleer gelden (niet afgedrukt)',
         installationEmpty: 'Leeg: alle regels gelden, zoals voor een nieuwe installatie.',
@@ -269,6 +271,19 @@ export default {
         feedGone: 'een koppeling die niet (meer) klopt',
         feedOption: '{board} (blad {page})',
         feedTitle: 'Is dit blad een kast die door een kast op een ander blad gevoed wordt? Kies dan het onderbord dat ze daar is. Controleer weet dan welk differentieel ervoor zit.',
+        nextQuestion: 'Volgende ? ({count})',
+        nextQuestionTitle: 'Naar het volgende element waar nog een vraagteken in staat, op alle bladen',
+        rightOpen: 'Eigenschappen rechts tonen',
+        rightClose: 'Eigenschappen inklappen (ze staan dan links, boven Opbouw)',
+        rightHint: 'Klik op een element in het schema of in Opbouw: hier staan dan zijn eigenschappen.',
+        behind: 'Achter differentieel',
+        note: 'Opmerking (bv. S voor selectief)',
+        behindTitle: 'Het differentieel van het bord waar deze kring achter hangt. Stopcontacten en verlichting horen achter 30 mA, met hoogstens 8 kringen per differentieel.',
+        behindNone: 'geen: rechtstreeks op het bord',
+        behindNew: 'een nieuw, van 30 mA',
+        behindCount: 'kringen {circuits}',
+        addGroup: 'Groep van 30 mA toevoegen',
+        addGroupTitle: 'Een differentieel van 30 mA op dit bord, met een eerste kring erachter',
         roomsFromPlan: 'Naam = ruimtes uit het situatieschema: {rooms}',
         roomsTitle: 'De ruimtes waarin de punten van deze kring op het situatieschema staan, als naam van de kring.',
         protection: 'Bescherming',
@@ -349,12 +364,15 @@ export default {
         },
         circuitsTitle: 'Kringen',
         changeHint: 'Beveiliging en kabel van een nieuwe kring kan je hier nog aanpassen; de kabel volgt de beveiliging, tenzij je zelf een kabel koos.',
+        board: 'Nieuwe kringen onder:',
+        sensitiveHint: 'Kringen met 30 mA komen samen achter een differentieel van 30 mA, met hoogstens 8 per differentieel; een laadpaal krijgt er een voor zich alleen.',
+        sensitiveOf: 'Kring {letter} achter een differentieel van 30 mA',
         pointsOf: 'Punten van kring {letter}',
         breakerOf: 'Beveiliging van kring {letter}',
         cableOf: 'Kabel van kring {letter}',
         expandAll: 'Alle punten tonen',
         collapseAll: 'Punten verbergen',
-        columns: {circuit: 'Kring', state: 'Wat', breaker: 'Beveiliging', cable: 'Kabel', points: 'Punten'},
+        columns: {circuit: 'Kring', state: 'Wat', breaker: 'Beveiliging', cable: 'Kabel', points: 'Punten', sensitive: '30 mA'},
         state: {new: 'nieuw', existing: 'bestaat al, punten erbij'},
         breaker: '{amp} A',
         pointsOne: '1 punt',
@@ -544,6 +562,34 @@ export default {
         elementsOpen: 'Elementen van het eendraadschema tonen',
         placeAllNeutral: 'Alles op dit blad plaatsen',
         nothingToPlace: 'Geen elementen om te plaatsen.',
+    },
+    simple: {
+        title: 'Eenvoudige weergave',
+        text: 'Alleen de twee schema’s voor de keuring, zonder bedradingsschema, eigen componenten en bijzondere instellingen.',
+        accountText: 'Verbergt het bedradingsschema (zolang er niets op staat), de componenten en instellingen die bijna niemand nodig heeft, zoals vrije hiërarchie, lege symbolen en symbolen draaien. Je projecten veranderen er niet door. Geldt in deze browser.',
+        on: 'Eenvoudige weergave gebruiken',
+    },
+    start: {
+        title: 'Hoe wil je beginnen?',
+        recommended: 'aanbevolen',
+        close: 'Verbergen: ik begin zelf',
+        plan: {
+            title: 'Met het grondplan',
+            text: 'Zet je stopcontacten, lampen en toestellen op het plan van je woning. Plugged maakt daar het eendraadschema van.',
+            template: 'Kies een voorbeeldwoning',
+            underlay: 'Eigen plan (PDF of foto)',
+            draw: 'Zelf tekenen',
+        },
+        board: {
+            title: 'Met het verdeelbord',
+            text: 'Je kent je zekeringen al. Je begint met een differentieel van 300 mA, een van 30 mA en een eerste kring.',
+            button: 'Begin met het bord',
+        },
+        file: {
+            title: 'Met een bestand',
+            text: 'Een project van Plugged (.json) of een schema van eendraadschema.goethals-jacobs.be (.eds).',
+            button: 'Bestand openen',
+        },
     },
     placing: {
         circuit: 'Kring',
@@ -899,6 +945,46 @@ export default {
         confirmStart:
             'De rondleiding tekent mee in je huidige project (een kring, muren en een deur). Toch starten? Je kan daarna een nieuw project beginnen.',
         steps: {
+            'kort-welkom': {
+                title: 'Welkom bij Plugged 👋',
+                body: [
+                    'Plugged maakt de twee schema’s die je voor de **keuring** nodig hebt: het **situatieschema** (het plan met alle punten) en het **eendraadschema** (het bord met de kringen).',
+                    'In een minuut weet je waar alles staat. Wil je meteen meetekenen, neem dan de volledige rondleiding.',
+                ],
+                next: 'Toon het mij',
+                extra: 'Volledige rondleiding',
+            },
+            'kort-start': {
+                title: 'Kies hoe je begint',
+                body: [
+                    'Het makkelijkst begin je met het **grondplan**: je zet er de punten op en Plugged maakt het eendraadschema. Ken je je zekeringen al, begin dan met het **verdeelbord**.',
+                ],
+            },
+            'kort-tabs': {
+                title: 'Je twee schema’s',
+                body: [
+                    'Hier wissel je tussen beide. Wat in het eendraadschema staat, hoort ook op het plan: de lijst naast het plan toont wat er nog niet op staat.',
+                    '**Bedradingsschema** en **Componenten** heb je voor een keuring niet nodig.',
+                ],
+            },
+            'kort-controleer': {
+                title: 'Controleer',
+                body: [
+                    'Kijkt je schema na volgens het AREI en zegt wat er nog ontbreekt. Klik op een melding om naar het element te gaan.',
+                ],
+            },
+            'kort-bewaren': {
+                title: 'Opslaan en PDF',
+                body: [
+                    'Sla je werk een eerste keer zelf op; daarna gebeurt het vanzelf. **PDF** maakt alle bladen voor de keurder in één bestand.',
+                ],
+            },
+            'kort-klaar': {
+                title: 'Klaar om te beginnen',
+                body: [
+                    'Bij **Info** vind je uitleg, antwoorden op veelgestelde vragen en de volledige rondleiding.',
+                ],
+            },
             welkom: {
                 title: 'Welkom bij Plugged 👋',
                 body: [
@@ -993,7 +1079,7 @@ export default {
             kaderinfo: {
                 title: 'Waar staat de schaal?',
                 body: [
-                    'De schaal staat onderaan elk blad, rechts in het vak **Schaal** onder de datum. Klik op dat vak (of op de gele knop [icon:footer] **Kaderinfo**) om ze te bekijken en te wijzigen.',
+                    'De schaal staat onderaan elk blad, rechts in het vak **Schaal** onder de datum. Klik op dat vak (of op de knop [icon:footer] **Kaderinfo**) om ze te bekijken en te wijzigen.',
                 ],
                 done: 'Kaderinfo is open.',
             },
@@ -1003,7 +1089,7 @@ export default {
                     'In het veld **Schaal** staat wat je net koos. Wil je een andere schaal, bv. [[1:100]] voor een groter huis? Typ ze hier: alle maten bij de muren rekenen dan mee.',
                     'Sluit het venster met [icon:close] om verder te gaan.',
                 ],
-                missing: 'Open eerst de Kaderinfo met de gele knop bovenaan.',
+                missing: 'Open eerst de Kaderinfo met de knop bovenaan.',
                 done: 'Mooi, de schaal staat vast.',
             },
             deur: {

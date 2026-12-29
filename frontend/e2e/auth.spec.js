@@ -40,7 +40,7 @@ test('a new user registers, cannot sign in until the administrator approves, the
 
     await visitor.locator('#auth-submit').click()
     await expect(visitor.locator('#tab-comp')).toBeVisible()
-    await expect(visitor.locator('#tour-card')).toHaveAttribute('data-step', 'welkom')
+    await expect(visitor.locator('#tour-card')).toHaveAttribute('data-step', 'kort-welkom')
     await visitor.locator('#tour-close').click()
     await expect(visitor.locator('#tour-card')).toHaveCount(0)
     // his Account page has only his own account

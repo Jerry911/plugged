@@ -35,6 +35,7 @@ export default {
         footer: 'Cartouche',
         print: 'Imprimer',
         pdf: 'Télécharger en PDF',
+        saveTitle: 'Enregistrer le projet (Alt+S)',
         pdfTitle: 'Toutes les feuilles dans un seul fichier PDF (A4 paysage), nommé d’après le titre du cartouche',
         printTitle: 'Imprimer toutes les feuilles (A4 paysage)',
         exportFailed: 'L’exportation a échoué : {reason}',
@@ -177,6 +178,7 @@ export default {
         wiringFile: 'Schéma de câblage',
     },
     footer: {
+        required: 'nécessaire pour le contrôle',
         installation: 'Installation',
         installationHint: 'quand l’exécution sur place a commencé : détermine les règles de Contrôler qui s’appliquent (pas imprimé)',
         installationEmpty: 'Vide : toutes les règles s’appliquent, comme pour une nouvelle installation.',
@@ -268,6 +270,19 @@ export default {
         feedGone: 'un lien qui n’est pas (ou plus) valable',
         feedOption: '{board} (feuille {page})',
         feedTitle: "Cette feuille est-elle un tableau alimenté par un tableau d'une autre feuille ? Choisissez le sous-tableau correspondant. Le contrôle sait alors quel différentiel se trouve en amont.",
+        nextQuestion: '? suivant ({count})',
+        nextQuestionTitle: "Vers l'élément suivant qui contient encore un point d'interrogation, sur toutes les feuilles",
+        rightOpen: 'Afficher les propriétés à droite',
+        rightClose: 'Replier les propriétés (elles sont alors à gauche, au-dessus de Structure)',
+        rightHint: 'Cliquez sur un élément du schéma ou de Structure : ses propriétés apparaissent ici.',
+        behind: 'Derrière le différentiel',
+        note: 'Remarque (p. ex. S pour sélectif)',
+        behindTitle: 'Le différentiel du tableau derrière lequel se trouve ce circuit. Les prises et l’éclairage vont derrière 30 mA, 8 circuits au plus par différentiel.',
+        behindNone: 'aucun : directement sur le tableau',
+        behindNew: 'un nouveau, de 30 mA',
+        behindCount: 'circuits {circuits}',
+        addGroup: 'Ajouter un groupe de 30 mA',
+        addGroupTitle: 'Un différentiel de 30 mA sur ce tableau, avec un premier circuit derrière',
         roomsFromPlan: 'Nom = pièces du plan de situation : {rooms}',
         roomsTitle: 'Les pièces où se trouvent les points de ce circuit sur le plan de situation, comme nom du circuit.',
         protection: 'Protection',
@@ -348,12 +363,15 @@ export default {
         },
         circuitsTitle: 'Circuits',
         changeHint: 'Vous pouvez encore modifier ici la protection et le câble d’un nouveau circuit ; le câble suit la protection, sauf si vous avez choisi un câble vous-même.',
+        board: 'Nouveaux circuits sous :',
+        sensitiveHint: 'Les circuits cochés 30 mA se retrouvent ensemble derrière un différentiel de 30 mA, 8 au plus par différentiel ; une borne de recharge a le sien.',
+        sensitiveOf: 'Circuit {letter} derrière un différentiel de 30 mA',
         pointsOf: 'Points du circuit {letter}',
         breakerOf: 'Protection du circuit {letter}',
         cableOf: 'Câble du circuit {letter}',
         expandAll: 'Afficher tous les points',
         collapseAll: 'Masquer les points',
-        columns: {circuit: 'Circuit', state: 'Quoi', breaker: 'Protection', cable: 'Câble', points: 'Points'},
+        columns: {circuit: 'Circuit', state: 'Quoi', breaker: 'Protection', cable: 'Câble', points: 'Points', sensitive: '30 mA'},
         state: {new: 'nouveau', existing: 'existe, points ajoutés'},
         breaker: '{amp} A',
         pointsOne: '1 point',
@@ -543,6 +561,34 @@ export default {
         elementsOpen: 'Afficher les éléments du schéma unifilaire',
         placeAllNeutral: 'Tout placer sur cette feuille',
         nothingToPlace: 'Aucun élément à placer.',
+    },
+    simple: {
+        title: 'Affichage simple',
+        text: 'Uniquement les deux schémas pour le contrôle, sans schéma de câblage, composants propres ni réglages particuliers.',
+        accountText: 'Masque le schéma de câblage (tant qu’il est vide), les composants et les réglages dont presque personne n’a besoin, comme la hiérarchie libre, les symboles vides et la rotation des symboles. Vos projets ne changent pas. Valable dans ce navigateur.',
+        on: 'Utiliser l’affichage simple',
+    },
+    start: {
+        title: 'Comment voulez-vous commencer ?',
+        recommended: 'conseillé',
+        close: 'Masquer : je commence moi-même',
+        plan: {
+            title: 'Par le plan',
+            text: 'Placez vos prises, lampes et appareils sur le plan de votre habitation. Plugged en fait le schéma unifilaire.',
+            template: 'Choisir une habitation type',
+            underlay: 'Votre plan (PDF ou photo)',
+            draw: 'Dessiner soi-même',
+        },
+        board: {
+            title: 'Par le tableau',
+            text: 'Vous connaissez déjà vos disjoncteurs. Vous commencez avec un différentiel de 300 mA, un de 30 mA et un premier circuit.',
+            button: 'Commencer par le tableau',
+        },
+        file: {
+            title: 'Par un fichier',
+            text: 'Un projet de Plugged (.json) ou un schéma de eendraadschema.goethals-jacobs.be (.eds).',
+            button: 'Ouvrir un fichier',
+        },
     },
     placing: {
         circuit: 'Circuit',
@@ -898,6 +944,46 @@ export default {
         confirmStart:
             'La visite guidée dessine dans votre projet actuel (un circuit, des murs et une porte). La démarrer quand même ? Vous pourrez ensuite commencer un nouveau projet.',
         steps: {
+            'kort-welkom': {
+                title: 'Bienvenue dans Plugged 👋',
+                body: [
+                    'Plugged fait les deux schémas nécessaires pour le **contrôle** : le **plan de position** (le plan avec tous les points) et le **schéma unifilaire** (le tableau avec les circuits).',
+                    'En une minute vous savez où tout se trouve. Vous voulez dessiner tout de suite ? Prenez la visite complète.',
+                ],
+                next: 'Montrez-moi',
+                extra: 'Visite complète',
+            },
+            'kort-start': {
+                title: 'Choisissez comment commencer',
+                body: [
+                    'Le plus simple est de commencer par le **plan** : vous y placez les points et Plugged fait le schéma unifilaire. Vous connaissez déjà vos disjoncteurs ? Commencez par le **tableau**.',
+                ],
+            },
+            'kort-tabs': {
+                title: 'Vos deux schémas',
+                body: [
+                    'Ici vous passez de l’un à l’autre. Ce qui est dans le schéma unifilaire va aussi sur le plan : la liste à côté du plan montre ce qui n’y est pas encore.',
+                    'Pour un contrôle, vous n’avez pas besoin du **schéma de câblage** ni des **composants**.',
+                ],
+            },
+            'kort-controleer': {
+                title: 'Contrôler',
+                body: [
+                    'Contrôle votre schéma selon le RGIE et dit ce qui manque encore. Cliquez sur un message pour aller à l’élément.',
+                ],
+            },
+            'kort-bewaren': {
+                title: 'Enregistrer et PDF',
+                body: [
+                    'Enregistrez votre travail vous-même la première fois ; ensuite cela se fait tout seul. **PDF** met toutes les feuilles pour le contrôleur dans un seul fichier.',
+                ],
+            },
+            'kort-klaar': {
+                title: 'Prêt à commencer',
+                body: [
+                    'Sous **Info** vous trouvez des explications, des réponses aux questions fréquentes et la visite complète.',
+                ],
+            },
             welkom: {
                 title: 'Bienvenue dans Plugged 👋',
                 body: [
@@ -992,7 +1078,7 @@ export default {
             kaderinfo: {
                 title: 'Où se trouve l’échelle ?',
                 body: [
-                    'L’échelle figure en bas de chaque feuille, à droite dans la case **Échelle** sous la date. Cliquez sur cette case (ou sur le bouton jaune [icon:footer] **Cartouche**) pour la consulter et la modifier.',
+                    'L’échelle figure en bas de chaque feuille, à droite dans la case **Échelle** sous la date. Cliquez sur cette case (ou sur le bouton [icon:footer] **Cartouche**) pour la consulter et la modifier.',
                 ],
                 done: 'Le cartouche est ouvert.',
             },
@@ -1002,7 +1088,7 @@ export default {
                     'Le champ **Échelle** contient ce que vous venez de choisir. Vous voulez une autre échelle, p. ex. [[1:100]] pour une maison plus grande ? Tapez-la ici : toutes les cotes des murs suivent.',
                     'Fermez la fenêtre avec [icon:close] pour continuer.',
                 ],
-                missing: 'Ouvrez d’abord le cartouche avec le bouton jaune en haut.',
+                missing: 'Ouvrez d’abord le cartouche avec le bouton en haut.',
                 done: 'Parfait, l’échelle est fixée.',
             },
             deur: {

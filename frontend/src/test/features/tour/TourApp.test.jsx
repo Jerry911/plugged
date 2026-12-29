@@ -5,7 +5,7 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react'
 import App from '../../../app/App.jsx'
 import standard from '../../fixtures/standardSymbols.js'
 import {forgetTour, markTourSeen, tourKey} from '../../../features/tour/Tour.jsx'
-import {tourSteps} from '../../../features/tour/tourSteps.jsx'
+import {shortTourSteps, tourSteps} from '../../../features/tour/tourSteps.jsx'
 import {t} from '../../../i18n/translate.js'
 import {byId, getById} from '../../utils.jsx'
 
@@ -34,6 +34,12 @@ const waitForCard = () => waitFor(() => getById('tour-card'))
 // waits until the card shows the step with this id
 const waitForStep = (id, options) => waitFor(() => expect(getById('tour-card')).toHaveAttribute('data-step', id), options)
 const next = () => fireEvent.click(getById('tour-next'))
+// a first visit starts the short tour; its first card leads to the full one
+const startFull = async () => {
+    await waitForStep('kort-welkom')
+    fireEvent.click(getById('tour-extra'))
+    await waitForStep('welkom')
+}
 // the signed-in user of these tests (the mocked status above): the tour is remembered per user
 const USER_ID = 2
 beforeEach(() => {
@@ -52,8 +58,8 @@ test('another user in the same browser has seen the tour: this user still gets i
 test('a first visit starts the tour; Nu niet closes it for good', async () => {
     const {unmount} = await mount()
     const welcome = await waitForCard()
-    expect(getById('tour-title')).toHaveTextContent(t('tour.steps.welkom.title'))
-    expect(welcome).toHaveAttribute('data-step', 'welkom')
+    expect(getById('tour-title')).toHaveTextContent(t('tour.steps.kort-welkom.title'))
+    expect(welcome).toHaveAttribute('data-step', 'kort-welkom')
     fireEvent.click(getById('tour-close'))
     expect(card()).toBeNull()
     expect(JSON.parse(localStorage.getItem(tourKey(USER_ID))).how).toBe('skip')
@@ -83,7 +89,7 @@ test('the tour waits until the project has been fetched', async () => {
 test('every step points at something that exists in the editor', async () => {
     layout()
     await mount()
-    await waitForCard()
+    await startFull()
     for (const s of TOUR_STEPS) {
         await waitForStep(s.id)
         // the steps that point at something that is not always there (a selection) explain what to do instead of failing
@@ -96,10 +102,22 @@ test('every step points at something that exists in the editor', async () => {
     expect(byId('tab-sit')).toHaveClass('on')
 })
 
+test('the short tour of a first visit points at things that exist and ends with Klaar', async () => {
+    layout()
+    await mount()
+    for (const s of shortTourSteps()) {
+        await waitForStep(s.id)
+        if (s.target) await waitFor(() => expect(byId('tour-spot')).not.toBeNull())
+        next()
+    }
+    expect(card()).toBeNull()
+    expect(JSON.parse(localStorage.getItem(tourKey(USER_ID))).how).toBe('done')
+})
+
 test('the tour switches tabs by itself and waits for the first circuit', async () => {
     layout()
     await mount()
-    await waitForCard()
+    await startFull()
     next()
     await waitForStep('tabs')
     next() // the two schemas
@@ -146,7 +164,7 @@ test('the tour goes to the situatieschema and waits for the walls', async () => 
 test('the last step can start with an empty project', async () => {
     layout()
     await mount()
-    await waitForCard()
+    await startFull()
     for (const s of TOUR_STEPS.slice(0, -1)) {
         await waitForStep(s.id)
         next()

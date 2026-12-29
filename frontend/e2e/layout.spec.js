@@ -11,7 +11,8 @@ const placed = (id, x, y) => ({id: 'i' + id, kind: 'sym', node: id, x, y, r: 0, 
 const plan = () => ({...withCircuit(), sit: [{id: 's1', name: 'Plattegrond 1', walls: [], items: [placed('B', 200, 60), placed('L', 120, 60)]}]})
 const bottomOf = async (locator) => {
     const box = await locator.boundingBox()
-    return box.y + box.height
+    // (null for a moment while a tab changes: asked again)
+    return box ? box.y + box.height : NaN
 }
 
 test.describe('a desktop screen', () => {

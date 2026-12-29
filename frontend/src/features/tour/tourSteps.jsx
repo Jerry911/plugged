@@ -35,6 +35,21 @@ const textsOf = (id) => {
 }
 
 /**
+ * The short tour of a first visit: nothing to draw, only where to begin and where everything is. Its first and last card lead to the full tour.
+ */
+export const shortTourSteps = () => {
+    const full = {label: translation('tour.steps.kort-welkom.extra'), run: (context) => context.onFull?.()}
+    return [
+        {id: 'kort-welkom', tab: 0, extra: full, ...textsOf('kort-welkom')},
+        {id: 'kort-start', tab: 0, target: '#start-card', fallback: '#tab-sit', place: 'bottom', ...textsOf('kort-start')},
+        {id: 'kort-tabs', tab: 0, target: ['#tab-een', '#tab-sit'], place: 'bottom', ...textsOf('kort-tabs')},
+        {id: 'kort-controleer', tab: 0, target: '#btn-verify', place: 'bottom', ...textsOf('kort-controleer')},
+        {id: 'kort-bewaren', target: ['#bar-save', '#bar-pdf'], fallback: '#tab-project', place: 'bottom', ...textsOf('kort-bewaren')},
+        {id: 'kort-klaar', target: '#tab-info', place: 'bottom', extra: full, ...textsOf('kort-klaar')},
+    ]
+}
+
+/**
  * The steps in the active language (call it again after the language changed). `place` keeps the card off what the person is about to create:
  * the circuit grows next to the bus, the walls and symbols appear on the plan.
  */
@@ -46,7 +61,7 @@ export const tourSteps = () => [
         id: 'kring',
         tab: 0,
         target: tourTarget('pal-kring'),
-        place: 'bottom',
+        place: 'corner',
         watch: ({project}) => countNodes(project, (node) => node.type === 'kring'),
         ...textsOf('kring'),
     },
@@ -55,7 +70,7 @@ export const tourSteps = () => [
         id: 'stopcontact',
         tab: 0,
         target: tourTarget('pal-stopcontact'),
-        place: 'bottom',
+        place: 'corner',
         watch: ({project}) => countNodes(project, (node) => node.type !== 'kring'),
         ...textsOf('stopcontact'),
     },

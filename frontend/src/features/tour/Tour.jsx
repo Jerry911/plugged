@@ -105,7 +105,7 @@ const sameBox = (a, b) => (!a && !b) || (a && b && a.x === b.x && a.y === b.y &&
 //   tab                the tab the step needs: the tour switches to it
 //   watch(context)     makes the step interactive: the page stays clickable and the step completes when watch(context) went up by `need`
 //                      (default 1) compared with its value when the step started (or compared with `base`)
-//   extra              {label, run(context)}: an extra button on the last step
+//   extra              {label, run(context)}: an extra button that ends the tour and does something else
 // context: {project, tab, setTab, ...}: what the steps may look at (the project, the active tab) and use (switch tab)
 export default function Tour({steps, context, onClose}) {
     const {t} = useTranslation()
@@ -284,7 +284,7 @@ export default function Tour({steps, context, onClose}) {
                             {t('tour.back')}
                         </button>
                     )}
-                    {isLast && step.extra && (
+                    {step.extra && (
                         <button
                             id="tour-extra"
                             className="tour-btn"

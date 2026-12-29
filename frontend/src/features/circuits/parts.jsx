@@ -38,7 +38,7 @@ export const contentsOf = (t, row) => {
     return parts.map(([kind, count]) => counted(t, 'circuits.kinds.' + kind, count)).join(', ') || t('circuits.nothingDrawn')
 }
 /** "C20" (and the poles when there are more than two). */
-export const breakerOf = (row) => (row.curve || '') + (row.amp || '?') + (row.poles > 2 ? ' ' + row.poles + 'P' : '')
+export const breakerOf = (row) => row.unprotected ? '–' : (row.curve || '') + (row.amp || '?') + (row.poles > 2 ? ' ' + row.poles + 'P' : '')
 
 export function StatusChip({row, withDate = false}) {
     const {t, locale} = useTranslation()

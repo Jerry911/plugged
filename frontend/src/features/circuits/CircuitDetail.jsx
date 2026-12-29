@@ -5,7 +5,7 @@ import {useState} from 'react'
 import Icon from '../../components/Icon.jsx'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {CABLE_PLACEMENTS, hasPlacement, placementLabel} from '../../model/boardLayout.js'
-import {cableProblem, largestBreaker, proposedCable, withCircuitProperties} from '../../model/cables.js'
+import {cableProblem, largestBreaker, proposedCable, readBreaker, withCircuitProperties} from '../../model/cables.js'
 import {ASSUMED, TESTED, withCheck} from '../../model/checks.js'
 import {CABLES} from '../../model/generateOneWire.js'
 import {withoutPoint} from '../../model/testRound.js'
@@ -39,6 +39,28 @@ export function LineField({id, value, onDone, ...props}) {
             setText(null)
         }
     return <input id={id} value={text ?? value} onChange={(event) => setText(event.target.value)} onBlur={done} onKeyDown={(event) => event.key === 'Enter' && done()} {...props} />
+}
+
+/** What is printed on the breaker, 'C20': its curve and rating in one field. Anything else is not taken over, and the field says how to write it. */
+export function BreakerField({id, row, onChange, ...props}) {
+    const {t} = useTranslation(),
+        [wrong, setWrong] = useState(false)
+    if (row.unprotected) return <span className="soft">{t('cables.noBreaker')}</span>
+    return (
+        <LineField
+            id={id}
+            value={row.curve + (row.amp || '')}
+            placeholder={t('cables.breakerHint')}
+            className={'breakerfield num' + (wrong ? ' wrong' : '')}
+            title={t(wrong ? 'cables.breakerWrong' : 'cables.breakerTitle')}
+            onDone={(text) => {
+                const breaker = readBreaker(text)
+                setWrong(!breaker)
+                if (breaker) onChange(breaker)
+            }}
+            {...props}
+        />
+    )
 }
 
 /** The cable of a circuit with what usually goes with its breaker as a button, and what is wrong with it. */
@@ -161,7 +183,11 @@ export default function CircuitDetail({project, setProject, row, issues, onNavig
             )}
 
             <section className="stack">
-                <h3>{t('cables.title')}</h3>
+                <h3>{t('cables.titleBoth')}</h3>
+                <label className="field">
+                    {t('cables.breaker')}
+                    <BreakerField id="circuit-breaker" row={row} onChange={change} />
+                </label>
                 <CableFields row={row} onChange={change} />
             </section>
 

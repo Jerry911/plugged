@@ -5,6 +5,8 @@
 import {openNotes, withoutGoneChecks} from './checks.js'
 import {ROW_FILTERS, testProgress} from './circuitRows.js'
 import {differentialRows} from './cables.js'
+import {isDifferentialProtection} from './boardLayout.js'
+import {findNode} from './tree.js'
 import {openQuestions, unplacedNodes} from './project.js'
 import {planPoints, UNKNOWN, WITHOUT_CIRCUIT} from './planView.js'
 import {REQUIRED_FOOTER_FIELDS, RULE_CATALOG} from './rules.js'
@@ -12,14 +14,21 @@ import {REQUIRED_FOOTER_FIELDS, RULE_CATALOG} from './rules.js'
 /** The groups, in the order they are shown; `tips` asks for nothing. */
 export const WORK_GROUPS = ['look', 'fix', 'fill', 'last', 'tips']
 
-// the rules that are one job of their own (below), so their issues are not listed as well
-const OWN_JOB = new Set(['kring.specs', 'docs.cableType', 'docs.conductors', 'docs.placement', 'docs.diffType', 'diff.sens', 'docs.letter', 'footer', 'plan.unplaced'])
+// the rules that are one job of their own (below): that job is there when Controleer says so (a rule can be switched off), and its issues are not
+// listed as well. When the job finds nothing to do the issue is told in the words of Controleer after all: nothing is hidden.
+const JOB_RULES = {
+    cables: ['kring.specs', 'docs.cableType', 'docs.conductors', 'docs.placement'],
+    differentials: ['docs.diffType', 'diff.sens'],
+    letters: ['docs.letter'],
+    footer: ['footer'],
+    unplaced: ['plan.unplaced'],
+}
 // one job per board, whatever the number of circuits
 const PER_BOARD = new Set(['kring.sensitive', 'kring.noDiff'])
 const GROUP_OF_RULE = {
     fill: ['hierarchy', 'tree.noConnection', 'connection.empty', 'bord.empty', 'diff.empty', 'kring.empty', 'symbol.empty', 'switch.empty', 'kring.duplicate', 'earth'],
     look: ['kring.dedicated:warn'],
-    last: ['measure.earth:info', 'measure.earth:warn'],
+    last: ['measure.earth:info'],
 }
 const groupOfIssue = (issue) => {
     for (const [group, rules] of Object.entries(GROUP_OF_RULE)) if (rules.includes(issue.rule) || rules.includes(issue.rule + ':' + issue.level)) return group
@@ -31,7 +40,8 @@ export const TOLD_RULES = new Set(['kring.sensitive', 'kring.noDiff', 'main.diff
 const LEVEL = {error: 0, warn: 1, info: 2}
 
 /**
- * The jobs: [{key, kind, group, level, count, board, boardIndex, circuits: [ids], issues, article, action}]. `kind` picks the text; `action` is
+ * The jobs: [{key, kind, group, level, count, board, boardIndex, circuits: [ids], issues, told, article, action}]. `kind` picks the text (`told`: a
+ * rule with one of its own, work.rules.*); `action` is
  * where it is done (App.jsx, navigate). rows: circuitRows(project); issues: those of Controleer.
  */
 export const workList = (project, rows, issues) => {
@@ -58,14 +68,29 @@ export const workList = (project, rows, issues) => {
 
     // to put right in the board or the house: what the user wrote down, then what Controleer found
     if (fixes.length) jobs.push({key: 'fixes', kind: 'fixes', group: 'fix', level: 'warn', count: fixes.length, circuits: fixes.map(({id}) => id), notes: fixes, action: {to: 'circuits', filter: 'toFix'}})
+    const said = new Set(issues.map((issue) => issue.rule)),
+        wanted = (job) => JOB_RULES[job].some((rule) => said.has(rule)),
+        noCable = rows.filter(ROW_FILTERS.noCable),
+        differentials = differentialRows(project).filter((row) => !row.diffType || !row.delta),
+        unplaced = unplacedNodes(project),
+        noLetter = rows.filter((row) => !/^\p{Lu}/u.test(row.letter)),
+        missing = REQUIRED_FOOTER_FIELDS.filter((field) => !String(project.footer?.[field] ?? '').trim()),
+        found = {cables: noCable, differentials, unplaced, letters: noLetter, footer: missing},
+        ownJobs = new Set(Object.keys(JOB_RULES).filter((job) => wanted(job) && found[job].length)),
+        covered = new Set([...ownJobs].flatMap((job) => JOB_RULES[job])),
+        // a text of its own only says what is true for this issue: a value that is too high is not one that is missing
+        isTold = (issue) =>
+            TOLD_RULES.has(issue.rule) &&
+            !(issue.rule === 'measure.earth' && issue.level !== 'info') &&
+            !(issue.rule === 'main.diff' && project.een.some((page) => isDifferentialProtection(findNode(page.tree, issue.nodeId)?.p)))
     const bundles = new Map()
     issues
-        .filter((issue) => !OWN_JOB.has(issue.rule))
+        .filter((issue) => !covered.has(issue.rule))
         .forEach((issue) => {
             const row = circuitOf.get(issue.nodeId),
                 boardIndex = PER_BOARD.has(issue.rule) ? issue.page : null,
                 key = issue.rule + ':' + issue.level + (boardIndex == null ? '' : ':' + boardIndex),
-                bundle = bundles.get(key) || {key, kind: 'rule', rule: issue.rule, group: groupOfIssue(issue), level: issue.level, boardIndex, board: boardIndex == null ? '' : boards[boardIndex], circuits: [], issues: [], article: ARTICLES[issue.rule] || ''}
+                bundle = bundles.get(key) || {key, kind: 'rule', rule: issue.rule, told: isTold(issue), group: groupOfIssue(issue), level: issue.level, boardIndex, board: boardIndex == null ? '' : boards[boardIndex], circuits: [], issues: [], article: ARTICLES[issue.rule] || ''}
             bundle.issues.push(issue)
             if (row && !bundle.circuits.includes(row.id)) bundle.circuits.push(row.id)
             bundles.set(key, bundle)
@@ -76,18 +101,13 @@ export const workList = (project, rows, issues) => {
     })
 
     // to fill in here
-    const noCable = rows.filter(ROW_FILTERS.noCable)
-    if (noCable.length) jobs.push({key: 'cables', kind: 'cables', group: 'fill', level: 'warn', count: noCable.length, circuits: noCable.map((row) => row.id), article: '3.1.2.2 a', action: {to: 'circuits', view: 'cables'}})
-    const differentials = differentialRows(project).filter((row) => !row.diffType || !row.delta)
-    if (differentials.length) jobs.push({key: 'differentials', kind: 'differentials', group: 'fill', level: 'warn', count: differentials.length, article: '3.1.2.2 a', action: {to: 'circuits', view: 'cables', section: 'differentials'}})
-    const unplaced = unplacedNodes(project)
-    if (unplaced.length) jobs.push({key: 'unplaced', kind: 'unplaced', group: 'fill', level: 'warn', count: unplaced.length, action: {to: 'plan'}})
+    if (ownJobs.has('cables')) jobs.push({key: 'cables', kind: 'cables', group: 'fill', level: 'warn', count: noCable.length, circuits: noCable.map((row) => row.id), article: '3.1.2.2 a', action: {to: 'circuits', view: 'cables'}})
+    if (ownJobs.has('differentials')) jobs.push({key: 'differentials', kind: 'differentials', group: 'fill', level: 'warn', count: differentials.length, article: '3.1.2.2 a', action: {to: 'circuits', view: 'cables', section: 'differentials'}})
+    if (ownJobs.has('unplaced')) jobs.push({key: 'unplaced', kind: 'unplaced', group: 'fill', level: 'warn', count: unplaced.length, action: {to: 'plan'}})
 
     // best left until just before the inspection
-    const noLetter = rows.filter((row) => !/^\p{Lu}/u.test(row.letter))
-    if (noLetter.length) jobs.push({key: 'letters', kind: 'letters', group: 'last', level: 'warn', count: noLetter.length, circuits: noLetter.map((row) => row.id), article: '3.1.2.1 a', action: {to: 'inspect', section: 'letters'}})
-    const missing = REQUIRED_FOOTER_FIELDS.filter((field) => !String(project.footer?.[field] ?? '').trim())
-    if (missing.length) jobs.push({key: 'footer', kind: 'footer', group: 'last', level: 'warn', count: missing.length, fields: missing, article: '3.1.2', action: {to: 'inspect', section: 'footer'}})
+    if (ownJobs.has('letters')) jobs.push({key: 'letters', kind: 'letters', group: 'last', level: 'warn', count: noLetter.length, circuits: noLetter.map((row) => row.id), article: '3.1.2.1 a', action: {to: 'inspect', section: 'letters'}})
+    if (ownJobs.has('footer')) jobs.push({key: 'footer', kind: 'footer', group: 'last', level: 'warn', count: missing.length, fields: missing, article: '3.1.2', action: {to: 'inspect', section: 'footer'}})
 
     const order = new Map(jobs.map((job, index) => [job, index]))
     return jobs.sort((a, b) => WORK_GROUPS.indexOf(a.group) - WORK_GROUPS.indexOf(b.group) || (a.group === 'look' ? 0 : LEVEL[a.level] - LEVEL[b.level]) || order.get(a) - order.get(b))

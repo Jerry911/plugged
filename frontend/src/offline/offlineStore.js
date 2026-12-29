@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Working without a connection (the PWA, see offline/sw.js): a save that cannot reach the server is kept on this device (IndexedDB) and
-// sent later (offline/sync.js). One entry per project and user: a newer save of the same project replaces the older one, but keeps the
+// sent later (offline/sync.js). One entry per project, user and editing session (localId): a newer save replaces the older one, but keeps the
 // version of the server it was based on, so the server can still tell whether somebody else saved in between.
 // An entry: {key, userId, id (null: a project that was never on the server), localId, version (the ETag it is based on), base (the project as
 // it was in that version, to put this work together with that of somebody else), name, document, savedAt}. Without IndexedDB (an old browser, the unit tests) the entries live in memory for as long as the page is open.
@@ -50,8 +50,11 @@ const write = (store, entry) => (store ? asPromise(store.put(entry)) : Promise.r
 const remove = (store, key) => (store ? asPromise(store.delete(key)) : Promise.resolve(memory.delete(key)))
 const all = (store) => (store ? asPromise(store.getAll()) : Promise.resolve([...memory.values()]))
 
-/** The key of the entry of a project: per user, the number of the project or, never stored, its local id. */
-export const pendingKey = (userId, id, localId) => userId + ':' + (id != null ? id : 'new-' + localId)
+/**
+ * The key of an entry: per user, the number of the project (none when it was never stored) and the session it was edited in. Two windows that
+ * each keep a save of the same project do not replace each other's: both are sent, and put together.
+ */
+export const pendingKey = (userId, id, localId) => userId + ':' + (id != null ? id + (localId ? ':' + localId : '') : 'new-' + localId)
 
 /** A new local id for a project that was never on the server. */
 export const newLocalId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
@@ -74,14 +77,15 @@ export const pendingSaves = async (userId) => ((await transaction('readonly', al
 
 /**
  * The entry was sent (the server answered with `version`): it goes, unless a newer save replaced it in the meantime; that one is now based
- * on the version just stored (`base`: that project).
+ * on the version just stored. `version` null: what is on the server holds more than this entry (it was put together with the work of somebody
+ * else). The newer save knows nothing of that: it keeps its version, so it is put together with it as well when its turn comes.
  */
-export const sentSave = (entry, version, base = entry.document) =>
+export const sentSave = (entry, version) =>
     transaction('readwrite', async (store) => {
         const current = await read(store, entry.key)
         if (!current) return
         if (current.savedAt === entry.savedAt) await remove(store, entry.key)
-        else await write(store, {...current, version, base})
+        else await write(store, {...current, ...(version == null ? {} : {version}), base: entry.document})
     })
 
 /**
@@ -93,7 +97,7 @@ export const createdSave = (entry, id, version) =>
         if (!current) return
         await remove(store, entry.key)
         if (current.savedAt !== entry.savedAt) {
-            const moved = {...current, id, version, base: entry.document, key: pendingKey(current.userId, id)}
+            const moved = {...current, id, version, base: entry.document, key: pendingKey(current.userId, id, current.localId)}
             await write(store, moved)
         }
     })

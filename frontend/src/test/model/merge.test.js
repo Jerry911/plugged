@@ -115,6 +115,12 @@ test('two moves that would hang two circuits under each other do not lose them',
         {project} = mergeProjects(base, mine, theirs)
     expect(isSound(project, mine, theirs)).toBe(true)
 })
+test('the copy of the own symbols that goes along with a save is no reason to ask anything', () => {
+    const base = {...start(), symbols: [{k: 'custom:a', name: 'A'}]},
+        mine = {...edit(base, 'k1', withP({amp: 16})), symbols: [{k: 'custom:a', name: 'A'}, {k: 'custom:b', name: 'B'}]},
+        theirs = {...edit(base, 'k2', withP({amp: 25})), symbols: [{k: 'custom:c', name: 'C'}]}
+    expect(mergeProjects(base, mine, theirs).conflicts).toEqual([])
+})
 test('whatever two people do, nothing is there twice and nothing gets lost that both still have', () => {
     // a small random generator with a seed: the same runs every time
     let seed = 7

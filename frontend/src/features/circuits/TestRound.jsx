@@ -170,8 +170,10 @@ function Circuit({project, setProject, rows, row, userName, onStatus, onRound, o
         numbers = useMemo(() => new Map(row.points.map((point, index) => [point.id, index + 1])), [row]),
         // a circuit that was tested before is only started again when the user asks for it
         finished = row.status === TESTED,
-        off = new Set(finished && !row.check?.off?.length ? row.points.map((point) => point.id) : row.check?.off || []),
-        on = new Set(row.check?.on || []),
+        // (a point that went to another circuit since is no longer looked at here)
+        here = (ids) => new Set((ids || []).filter((id) => numbers.has(id))),
+        off = finished && !row.check?.off?.length ? new Set(numbers.keys()) : here(row.check?.off),
+        on = here(row.check?.on),
         open = row.points.filter((point) => !off.has(point.id) && !on.has(point.id)),
         next = nextToTest(rows, row.id),
         later = nextToTest(
@@ -371,7 +373,8 @@ export default function TestRound(props) {
                 )}
                 <div className="circuitrows">
                     {list.map((candidate) => {
-                        const seen = (candidate.check?.off?.length || 0) + (candidate.check?.on?.length || 0)
+                        const looked = new Set([...(candidate.check?.off || []), ...(candidate.check?.on || [])]),
+                            seen = candidate.points.filter((point) => looked.has(point.id)).length
                         return (
                             <button key={candidate.id} id={'test-pick-' + candidate.id} type="button" className="circuitrow" onClick={() => onRound({board: round.board, circuit: candidate.id})}>
                                 <span className="circuit-breaker num">{breakerOf(candidate)}</span>

@@ -6,7 +6,7 @@ import Icon from '../../components/Icon.jsx'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {circuitRows, perBoard, ROW_FILTERS, testProgress} from '../../model/circuitRows.js'
 import {placeableNodes, unplacedNodes} from '../../model/project.js'
-import {jobsOf, nextJobs, TOLD_RULES, WORK_GROUPS, workList} from '../../model/workList.js'
+import {jobsOf, nextJobs, WORK_GROUPS, workList} from '../../model/workList.js'
 import {Bar, counted} from '../circuits/parts.jsx'
 
 const GROUP_ICONS = {look: 'phone', fix: 'tools', fill: 'edit', last: 'clipboard', tips: 'info'}
@@ -20,7 +20,7 @@ export const jobText = (t, job, rowOf) => {
         listed = names.slice(0, NAMES).join(', ') + (names.length > NAMES ? ' …' : ''),
         params = {board: job.board || '', name: names[0] || ''}
     if (job.kind === 'rule') {
-        if (!TOLD_RULES.has(job.rule)) return {title: job.issues[0].msg, text: job.count > 1 ? counted(t, 'work.andMore', job.count - 1) : ''}
+        if (!job.told) return {title: job.issues[0].msg, text: job.count > 1 ? counted(t, 'work.andMore', job.count - 1) : ''}
         const key = 'work.rules.' + job.rule.replace('.', '_') + (job.rule === 'kring.dedicated' && job.level !== 'error' ? '_warn' : '')
         return {title: counted(t, key + '.title', job.count, params), text: [t(key + '.text', params), listed].filter(Boolean).join(' ')}
     }

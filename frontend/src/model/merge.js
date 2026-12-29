@@ -7,6 +7,8 @@
 // cable and the other moves behind a differential ends up with both.
 import {flatten} from './tree.js'
 import {keepOrphanSymbols} from './project.js'
+import {circuitInfo} from './boardLayout.js'
+import {differentialNote, differentialProperties, differentialText} from './differentialValues.js'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 export const same = (a, b) => {
@@ -17,6 +19,11 @@ export const same = (a, b) => {
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => same(a[key], b[key]))
 }
 const hasIds = (list) => Array.isArray(list) && list.length > 0 && list.every((entry) => isObject(entry) && entry.id != null)
+
+// The text of a circuit or differential that is written from its properties says nothing by itself: one who changes the cable and one who changes
+// the breaker would seem to disagree about it. It is written again from the properties of both.
+const writtenText = (node) => (!node.p ? null : node.type === 'kring' ? circuitInfo(node.p) : node.type === 'diff' ? differentialText(differentialProperties(node), differentialNote(node)) : null)
+const isWritten = (node) => !!node.info && node.info === writtenText(node)
 const ROOT = '\u0000page:'
 
 /** The order of `ids` when both may have moved things: the order of the one who changed it, with what the other added after its neighbour. */
@@ -66,6 +73,11 @@ export const mergeProjects = (base, mine, theirs, choices = {}) => {
         }
         return result
     }
+    const mergeElement = (was, own, other, path) => {
+        if (!isWritten(own) || !isWritten(other)) return mergeObjects(was, own, other, path)
+        const merged = {...mergeObjects(was, own, other, path, ['info']), info: ''}
+        return {...merged, info: writtenText(merged)}
+    }
     // a list of things with an id: symbols, walls, wires, texts, own symbols
     const mergeLists = (was, own, other, path) => {
         const [before, a, b] = [was, own, other].map((list) => new Map(list.map((entry) => [entry.id, entry]))),
@@ -103,7 +115,7 @@ export const mergeProjects = (base, mine, theirs, choices = {}) => {
             const [w, m, o] = [was, own, other].map((side) => side.nodes.get(id))
             if (m && o) {
                 const parent = m.parent === o.parent || w?.parent === o.parent ? m.parent : w?.parent === m.parent ? o.parent : decide(['een', id, 'parent'], m.parent, o.parent)
-                kept.set(id, {own: mergeObjects(w?.own, m.own, o.own, ['een', id]), parent})
+                kept.set(id, {own: mergeElement(w?.own, m.own, o.own, ['een', id]), parent})
             } else if (!w) kept.set(id, {...(m || o)})
             else if (!same(w.own, (m || o).own) || w.parent !== (m || o).parent) {
                 // taken away by one, changed by the other: when it stays, so does what hung under it
@@ -173,8 +185,25 @@ export const mergeProjects = (base, mine, theirs, choices = {}) => {
         return pages.map((page) => ({...page, tree: build(ROOT + page.id)}))
     }
 
-    const merged = mergeObjects(base, mine, theirs, [], ['een'])
-    let project = {...merged, een: mergeTrees()}
+    // A symbol whose element one of them took away became a loose one there (keepOrphanSymbols). When the element is there after all, so is the link.
+    const relinked = (project) => {
+        const elements = new Set(project.een.flatMap((page) => flatten(page.tree)).map((node) => node.id)),
+            linksOf = (side) => new Map(['sit', 'wire'].flatMap((list) => (side[list] || []).flatMap((page) => page.items || [])).filter((item) => item.node).map((item) => [item.id, item])),
+            sides = [mine, theirs].map(linksOf),
+            before = linksOf(base),
+            relink = (item) => {
+                const linked = !item.node && before.has(item.id) && sides.map((side) => side.get(item.id)).find((other) => other && elements.has(other.node))
+                if (!linked) return item
+                const {type: _type, mark: _mark, h: _h, ...rest} = item
+                return {...rest, ...(linked.mark === undefined ? {} : {mark: linked.mark}), node: linked.node}
+            }
+        return Object.fromEntries(Object.entries(project).map(([key, value]) => [key, (key === 'sit' || key === 'wire') && Array.isArray(value) ? value.map((page) => ({...page, items: (page.items || []).map(relink)})) : value]))
+    }
+
+    // (`symbols` is a copy of the own symbols, made again with every save)
+    const merged = mergeObjects(base, mine, theirs, [], ['een', 'symbols']),
+        symbols = mine.symbols || theirs.symbols
+    let project = relinked({...merged, ...(symbols ? {symbols} : {}), een: mergeTrees()})
     // symbols on the plans whose element is gone are loose again, as after any other change
     for (const side of [theirs, mine, base]) project = keepOrphanSymbols(side, project)
     return {project, conflicts}

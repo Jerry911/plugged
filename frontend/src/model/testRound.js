@@ -22,6 +22,8 @@ export const usualSocket = (project) => {
 /** The type of a new point: 'socket', 'light', or the type of an appliance itself. */
 export const typeOfNew = (project, kind) => (kind === 'socket' ? usualSocket(project) : kind === 'light' ? LAMP : kind)
 
+// a board on a circuit would make it one that only feeds that board
+const NO_POINT = new Set(['bord', 'subbord', 'vrij', 'leeg'])
 const mayHangUnder = (project, type, parent) => (typeOf(project, type).parents || []).includes(parent)
 const changeNode = (project, id, change) => ({...project, een: project.een.map((page) => ({...page, tree: updateNode(page.tree, id, change)}))})
 
@@ -52,12 +54,13 @@ export const withLoosePoint = (project, circuitId, itemId) => {
     return {
         project: {
             ...added,
-            ...(item.h ? {een: changeNode(added, id, (node) => ({...node, p: {...node.p, h: true}})).een} : {}),
+            // waterproof, a switch with a pilot light
+            ...(item.h || item.v ? {een: changeNode(added, id, (node) => ({...node, p: {...node.p, ...(item.h ? {h: true} : {}), ...(item.v ? {v: true} : {})}})).een} : {}),
             sit: added.sit.map((page) => ({
                 ...page,
                 items: page.items.map((candidate) => {
                     if (candidate.id !== itemId) return candidate
-                    const {type: _type, mark: _mark, h: _h, ...rest} = candidate
+                    const {type: _type, mark: _mark, h: _h, v: _v, ...rest} = candidate
                     return {...rest, node: id}
                 }),
             })),
@@ -103,7 +106,7 @@ export const otherCandidates = (project, rows, circuitId) => {
         elements = new Set(project.een.flatMap((page) => flatten(page.tree)).map((node) => node.id)),
         loose = project.sit.flatMap((page) =>
             page.items
-                .filter((item) => item.kind === 'sym' && !elements.has(item.node) && item.type && (LIGHT_TYPES.has(item.type) || mayHangUnder(project, item.type, 'kring')))
+                .filter((item) => item.kind === 'sym' && !elements.has(item.node) && item.type && !NO_POINT.has(item.type) && (LIGHT_TYPES.has(item.type) || mayHangUnder(project, item.type, 'kring')))
                 .map((item) => ({kind: 'loose', id: item.id, name: item.txt || '', socket: !!typeOf(project, item.type).sock, typeName: symbolName(typeOf(project, item.type)), room: roomOf.get(item.id) || '', sheet: page.name, consumer: seenGoingOff(project, item.type), circuit: '', circuitId: null, movable: true})),
         ),
         points = rows

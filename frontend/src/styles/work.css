@@ -901,7 +901,7 @@
 
 .cablerow {
     display: grid;
-    grid-template-columns: 18px minmax(180px, 1.2fr) 74px minmax(210px, 1fr) 150px 60px;
+    grid-template-columns: 18px minmax(180px, 1.2fr) 96px minmax(210px, 1fr) 150px 60px;
     align-items: center;
     gap: 6px 14px;
     padding: 7px 16px;
@@ -934,8 +934,18 @@
 }
 
 .cablerow .breaker {
-    color: var(--text-2);
-    font-weight: 600
+    display: flex;
+    align-items: center;
+    gap: 6px
+}
+
+.cablerow .breaker .breakerfield {
+    width: 64px;
+    text-align: center
+}
+
+.breakerfield.wrong {
+    border-color: var(--danger-solid)
 }
 
 .cablecell {

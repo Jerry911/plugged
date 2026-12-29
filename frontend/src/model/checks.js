@@ -45,7 +45,10 @@ export const circuitStatus = (project, circuit, pointIds) => {
         seen = new Set([...(check?.off || []), ...(check?.on || [])]),
         on = (check?.on || []).filter((id) => ids.has(id)).length,
         // a test without a list of what went off (told by the user, or brought along from elsewhere) covers what is drawn
+        // what was seen going off hangs on another circuit now: nothing is known about what is left
+        moved = status === TESTED && seen.size > 0 && !check.empty && !pointIds.length,
         added = status === TESTED && (seen.size || check.empty) ? pointIds.filter((id) => !seen.has(id)).length : 0
+    if (moved) return {status: statusFromDrawing(circuit), date: '', by: '', added: 0, on: 0}
     return {status: status === TESTED && (on > 0 || (added > 0 && added * 2 > pointIds.length)) ? ASSUMED : status, date: check?.date || '', by: check?.by || '', added, on}
 }
 

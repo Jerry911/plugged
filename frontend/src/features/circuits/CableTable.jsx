@@ -5,13 +5,12 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import Icon from '../../components/Icon.jsx'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {CABLE_PLACEMENTS, hasPlacement, placementLabel} from '../../model/boardLayout.js'
-import {cableProblem, differentialRows, largestBreaker, proposedCable, withCircuitProperties, withDifferential} from '../../model/cables.js'
+import {cableProblem, differentialRows, largestBreaker, missingSpecs, proposedCable, withCircuitProperties, withDifferential} from '../../model/cables.js'
 import {perBoard} from '../../model/circuitRows.js'
 import {CABLES} from '../../model/generateOneWire.js'
-import {LineField} from './CircuitDetail.jsx'
-import {breakerOf, contentsOf, counted} from './parts.jsx'
+import {BreakerField, LineField} from './CircuitDetail.jsx'
+import {contentsOf, counted} from './parts.jsx'
 
-const MISSING = (row) => !row.cable || !row.placement
 const DIFF_TYPES = ['AC', 'A', 'F', 'B'],
     SENSITIVITIES = [10, 30, 100, 300, 500]
 
@@ -25,7 +24,7 @@ export default function CableTable({project, setProject, rows, section, narrow, 
         // what was missing when the filter was put on stays in view while it is filled in
         [pinned, setPinned] = useState(null),
         shown = onlyMissing && pinned ? rows.filter((row) => pinned.has(row.id)) : rows,
-        missing = rows.filter(MISSING),
+        missing = rows.filter((row) => missingSpecs(row).length > 0),
         selected = shown.filter((row) => chosen.has(row.id)),
         change = (ids, patchOf) => setProject((current) => withCircuitProperties(current, ids, patchOf)),
         toggle = (ids, on) =>
@@ -103,7 +102,10 @@ export default function CableTable({project, setProject, rows, section, narrow, 
                                         <b>{row.title || t('circuits.noName')}</b>
                                         <small className="soft">{contentsOf(t, row)}</small>
                                     </button>
-                                    <span className="num breaker">{breakerOf(row)}</span>
+                                    <span className="breaker">
+                                        <BreakerField id={'cables-breaker-' + row.id} row={row} onChange={(breaker) => change([row.id], breaker)} aria-label={t('cables.breaker') + ' ' + row.title} />
+                                        {row.poles > 2 && <small className="soft num">{row.poles}P</small>}
+                                    </span>
                                     <span className="cablecell">
                                         <LineField
                                             id={'cables-cable-' + row.id}
@@ -146,9 +148,10 @@ export default function CableTable({project, setProject, rows, section, narrow, 
                     {differentials.map((row) => (
                         <div key={row.id} className="diffrow" data-differential={row.id}>
                             <span>
-                                <b>{row.name || t('cables.differentials.unnamed')}</b>
+                                <b>{row.kind === 'main' ? t('cables.differentials.main') : row.name || t('cables.differentials.unnamed')}</b>
                                 <small className="soft">
-                                    {row.board} · {counted(t, 'cables.differentials.circuits', row.circuits)}
+                                    {row.board}
+                                    {row.kind === 'diff' && ' · ' + counted(t, 'cables.differentials.circuits', row.circuits)}
                                 </small>
                             </span>
                             <label className="field">

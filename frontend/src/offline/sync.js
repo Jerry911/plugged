@@ -7,7 +7,8 @@
 //   When the server turns out to have exactly this work already (only its answer got lost), there is nothing to copy;
 // - a project that was never on the server: created.
 // It stops at the first entry that cannot reach the server (still offline). An entry that the server refuses for another reason (signed out, too
-// large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'merged' | 'created' | 'copied' | 'refused', id}.
+// large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'merged' | 'created' | 'copied' | 'refused', id, version, project}
+// (version and project: what the server has now).
 // An entry waits for a save of the same project from the editor (inTurn), and is not sent any more when that one replaced it.
 import {isSound, mergeProjects, same} from '../model/merge.js'
 import {acceptVersion, createProject, fetchStored, inTurn, knownVersion, sendProject} from '../api/projectApi.js'
@@ -30,14 +31,14 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
         const id = await createProject(entry.document, {offlineError: true})
         if (id == null) return false
         await createdSave(entry, id, knownVersion(id))
-        report({entry, outcome: 'created', id})
+        report({entry, outcome: 'created', id, version: knownVersion(id)})
         return true
     }
     let status = null
     const stored = await sendProject(entry.id, entry.document, {version: entry.version, onConflict: () => (status = 409), onRefused: (refused) => (status = refused)})
     if (stored) {
         await sentSave(entry, knownVersion(entry.id))
-        report({entry, outcome: 'saved', id: entry.id})
+        report({entry, outcome: 'saved', id: entry.id, version: knownVersion(entry.id)})
         return true
     }
     if (status !== 409 && status !== 404) return false
@@ -45,7 +46,7 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
     if (onServer && JSON.stringify(onServer.document) === JSON.stringify(entry.document)) {
         acceptVersion(entry.id, onServer.etag)
         await sentSave(entry, onServer.etag)
-        report({entry, outcome: 'saved', id: entry.id})
+        report({entry, outcome: 'saved', id: entry.id, version: onServer.etag})
         return true
     }
     if (onServer && entry.base) {
@@ -55,8 +56,8 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
             // The editor does not show this version yet: it is not a known one (projectApi.js), so its next save asks for it first. Nothing is
             // sent when the server has everything of this device already
             if (!same(project, onServer.document) && !(await sendProject(entry.id, project, {version: onServer.etag, onVersion: (etag) => (version = etag)}))) return false
-            await sentSave(entry, version, project)
-            report({entry, outcome: 'merged', id: entry.id})
+            await sentSave(entry, null)
+            report({entry, outcome: 'merged', id: entry.id, version, project})
             return true
         }
     }
@@ -64,7 +65,7 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
         id = await createProject({...entry.document, name}, {offlineError: true})
     if (id == null) return false
     await dropSave(entry)
-    report({entry, outcome: 'copied', id, name})
+    report({entry, outcome: 'copied', id, name, version: knownVersion(id)})
     return true
 }
 

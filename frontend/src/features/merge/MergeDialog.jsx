@@ -8,7 +8,8 @@ import {nodeName} from '../../model/project.js'
 import {findNode} from '../../model/tree.js'
 
 // where the thing itself ends in the path of a conflict: an element of the eendraadschema, a symbol on a plan, a circuit's check
-const depthOf = ([list, , part]) => (list === 'een' || list === 'checks' ? 2 : part ? 4 : 2)
+const LISTS = new Set(['items', 'walls', 'wires', 'boxes'])
+const depthOf = ([list, , part]) => ((list === 'sit' || list === 'wire') && LISTS.has(part) ? 4 : 2)
 
 const elementOf = (projects, id) => {
     for (const project of projects) for (const page of project.een) {
@@ -24,7 +25,7 @@ const nameOf = (projects, path, t) => {
     if (list === 'sit' || list === 'wire') {
         const page = projects.flatMap((project) => project[list] || []).find((candidate) => candidate.id === id),
             symbol = projects.flatMap((project) => project[list] || []).flatMap((candidate) => candidate[part] || []).find?.((candidate) => candidate.id === item)
-        return [symbol?.txt || (symbol?.node && elementOf(projects, symbol.node)) || (part ? t('merge.symbol') : ''), page?.name].filter(Boolean).join(' · ')
+        return [symbol?.txt || (symbol?.node && elementOf(projects, symbol.node)) || (LISTS.has(part) ? t('merge.symbol') : ''), page?.name].filter(Boolean).join(' · ')
     }
     if (list === 'footer') return t('app.footer')
     return t('merge.project')

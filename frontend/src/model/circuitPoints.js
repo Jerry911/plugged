@@ -35,7 +35,7 @@ const pointNumbers = (circuit) => circuit.children.map((point, index) => Number(
  * `circuitId` that circuit only (its name may be anything: K1, LAADPAAL), else every circuit with this letter.
  */
 export const nextPointNumber = (project, letter, circuitId = null) => {
-    const wanted = letter.trim().toUpperCase(),
+    const wanted = (letter || '').trim().toUpperCase(),
         names = circuitNames(project),
         marks = loosePlanMarks(project).map((mark) => parseMark(mark, names)),
         circuits = project.een

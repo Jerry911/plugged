@@ -35,7 +35,7 @@ test('a never stored project moves to its number when a newer save came in while
     await new Promise((resolve) => setTimeout(resolve, 2))
     await keepSave({userId: 2, id: null, localId: 'abc', document: {v: 2}})
     await createdSave(entry, 12, '"0"')
-    expect(await pendingSaves(2)).toMatchObject([{key: '2:12', id: 12, version: '"0"', document: {v: 2}}])
+    expect(await pendingSaves(2)).toMatchObject([{key: '2:12:abc', id: 12, version: '"0"', document: {v: 2}}])
 })
 
 test('only a failed fetch counts as offline, not an answer of the server', () => {

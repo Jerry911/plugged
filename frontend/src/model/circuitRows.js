@@ -42,7 +42,7 @@ export const pointsOf = (project, circuit) => {
 
 /**
  * Every circuit: [{id, node, name, letter, title (letter and name), page (index), board (its name), feeder, points, rooms: [names], placed: the
- * number of points on a plan, unprotected (no breaker of its own), behind: the id of the circuit it is in series with, amp, curve, poles, cable, placement, conduit, group (the differential in front of it, or null), check,
+ * number of points on a plan, unprotected (no breaker of its own), behind: the id of the circuit whose cable it goes on in when it has none itself, amp, curve, poles, cable, placement, conduit, group (the differential in front of it, or null), check,
  * status, date, by, added, stayedOn}] in the order of the eendraadschema.
  */
 export const circuitRows = (project) => {
@@ -91,7 +91,8 @@ export const circuitRows = (project) => {
                         stayedOn: on,
                     })
                 }
-                walk(node.children, page, index, node.type === 'kring' ? null : behind, node.type === 'kring' ? node.id : BOARD_TYPES.has(node.type) ? null : above)
+                // a circuit right behind another one goes on in its cable; behind a differential or a board it has one of its own (as in rules.js)
+                walk(node.children, page, index, node.type === 'kring' ? null : behind, node.type !== 'kring' ? null : String(circuitProperties(node).kabel || '').trim() ? node.id : above)
             })
     project.een.forEach((page, index) => walk(page.tree, page, index, null))
     return rows

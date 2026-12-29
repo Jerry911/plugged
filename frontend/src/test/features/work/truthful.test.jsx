@@ -202,6 +202,17 @@ describe('Overzicht and Kringen next to Controleer', () => {
         expect(findNode(spy.project.een[0].tree, 'k1')).toMatchObject({p: {amp: 20, curve: 'C'}, info: 'C20 2P XVB Cca 3G2,5'})
         expect(verify(spy.project).some((issue) => issue.rule === 'kring.specs')).toBe(false)
     })
+    test('a circuit right behind another one goes on in its cable; one behind a differential on that circuit does not', () => {
+        const project = validBase(),
+            bare = (id) => node(id, 'kring', [node('x' + id, 'lichtpunt')], {label: '', p: {tekst: id, amp: 16, curve: 'C', polen: 2, plaatsing: 'inwand', kabel: ''}})
+        findNode(project.een[0].tree, 'k1').children.push(bare('serie'), node('d2', 'diff', [bare('eigen')]))
+        const missing = circuitRows(project).filter(ROW_FILTERS.noCable).map((row) => row.id)
+        expect(missing).toEqual(['eigen'])
+        // as Controleer says
+        const told = verify(project).find((issue) => issue.rule === 'docs.cableType')
+        expect(told.msg).toContain('eigen')
+        expect(told.msg).not.toContain('serie')
+    })
     test('a rule that is switched off gives no job', () => {
         const project = validBase()
         project.footer = {}

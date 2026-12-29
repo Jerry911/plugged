@@ -27,6 +27,7 @@ vi.mock('jspdf', () => ({
     },
 }))
 vi.mock('svg2pdf.js', () => ({svg2pdf: (...args) => svg2pdf(...args)}))
+vi.mock('../../../features/project/pdfFonts.js', () => ({addPdfFont: async () => {}, inPdfFont: (sheet) => sheet}))
 
 const KEY = 'Ab3_-xyz0123456789ABCDEFGHIJ'
 

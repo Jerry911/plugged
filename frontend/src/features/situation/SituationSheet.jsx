@@ -8,6 +8,7 @@ import {allTypes, typeOf} from '../../symbols/symbolLibrary.js'
 import {placedShapesOf} from '../../symbols/symbolShapes.js'
 import Sheet from '../../components/Sheet.jsx'
 import {circuitMarks, placeableNodes} from '../../model/project.js'
+import {pageTitle} from '../../model/pageTitle.js'
 import {formatLength, pageScaleOf} from '../../model/geometry.js'
 import {formatArea, roomArea, roomAt, roomFaces} from '../../model/rooms.js'
 import {isCurved, nearestOnWall, wallLength, wallMiddle, wallPath} from '../../model/wallArc.js'
@@ -337,6 +338,9 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
             total={total}
             onFooter={onFooter}
             scaleText={'1:' + scale}
+            // printed only, under the drawing area: in the editor the tools lie there, and the tab shows the name
+            title={editor ? '' : pageTitle(page)}
+            titleY={183}
             svgRef={editor?.svgRef}
             sheetId={editor ? prefix + '-sheet' : undefined}
             {...(editor?.sheetEvents || {})}

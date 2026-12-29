@@ -88,30 +88,37 @@ for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a
         online[which] = on
         await devices[which].context().setOffline(!on)
     }
-    for (let step = 0; step < 26; step++) {
-        const which = random(2),
-            device = devices[which],
-            action = random(10)
+    const act = async (which, step) => {
+        const device = devices[which],
+            action = random(12)
         did['ab'[which] + action] = (did['ab'[which] + action] || 0) + 1
-        if (action < 5) {
+        if (action < 4) {
             const name = 'ab'[which] + step
             await addPage(device, name)
             written.push(name)
         } else if (action < 8) await save(device)
-        else if (action < 9) await connect(which, !online[which])
-        else if (process.env.E2E_LONG && random(2)) {
+        else if (action < 11) {
+            await connect(which, !online[which])
+            // whoever comes back online and saves at once meets what waited, the heartbeat and the other one all together
+            if (online[which] && random(2)) await save(device)
+        } else if (process.env.E2E_LONG && random(2)) {
             did.pause = (did.pause || 0) + 1
             await device.waitForTimeout(21_000)
         } else if (online[which] && !(await device.locator('#bar-save.dirty').count())) {
             // closed and opened again
             await device.waitForTimeout(300)
             await open(device)
-        } else await connect(which, !online[which])
-        await device.waitForTimeout(150 + random(500))
+        }
+    }
+    for (let step = 0; step < 30; step++) {
+        // one of them, or both at the same moment
+        if (random(2)) await Promise.all([act(0, step), act(1, step)])
+        else await act(random(2), step)
+        await page.waitForTimeout(random(500))
     }
     console.log('DAY ' + day + ' ' + JSON.stringify(did))
-    for (const which of [0, 1]) await connect(which, true)
-    for (const device of devices) await save(device)
+    await Promise.all([0, 1].map((which) => connect(which, true)))
+    await Promise.all(devices.map(save))
     const everything = ['Hoofd', ...written].sort()
     await expect.poll(async () => (await backend.saved(1)).een.map((sheet) => sheet.name).sort(), {timeout: 60_000}).toEqual(everything)
     for (const device of devices) await expect.poll(async () => (await names(device)).sort(), {timeout: 40_000}).toEqual(everything)

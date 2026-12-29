@@ -56,7 +56,8 @@ test('the PDF follows the paper of the plans: A4, both sides of A4, or A3 for th
     const formats = async (paper) => {
         await page.locator('#sit-view-paper').selectOption(paper)
         const download = page.waitForEvent('download')
-        await page.locator('#bar-pdf').click()
+        await page.locator('#tab-project').click()
+        await page.locator('#btn-pdf').click()
         const pdf = readFileSync(await (await download).path(), 'latin1')
         return [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) [\d.]+\]/g)].map((match) => (Number(match[1]) > 1000 ? 'A3' : 'A4'))
     }

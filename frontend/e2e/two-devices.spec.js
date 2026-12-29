@@ -75,8 +75,15 @@ for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a
         written = []
     await open(other)
     // (the same number is the same day)
-    let seed = day
-    const random = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n
+    // (mulberry32: a simpler generator gave each device only half of the actions, and never a pause)
+    let state = day * 7919
+    const random = (n) => {
+        state = (state + 0x6d2b79f5) | 0
+        let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+        mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+        return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * n)
+    }
+    const did = {}
     const connect = async (which, on) => {
         online[which] = on
         await devices[which].context().setOffline(!on)
@@ -85,20 +92,24 @@ for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a
         const which = random(2),
             device = devices[which],
             action = random(10)
+        did['ab'[which] + action] = (did['ab'[which] + action] || 0) + 1
         if (action < 5) {
             const name = 'ab'[which] + step
             await addPage(device, name)
             written.push(name)
         } else if (action < 8) await save(device)
         else if (action < 9) await connect(which, !online[which])
-        else if (process.env.E2E_LONG && random(2)) await device.waitForTimeout(21_000)
-        else if (online[which] && !(await device.locator('#bar-save.dirty').count())) {
+        else if (process.env.E2E_LONG && random(2)) {
+            did.pause = (did.pause || 0) + 1
+            await device.waitForTimeout(21_000)
+        } else if (online[which] && !(await device.locator('#bar-save.dirty').count())) {
             // closed and opened again
             await device.waitForTimeout(300)
             await open(device)
         } else await connect(which, !online[which])
         await device.waitForTimeout(150 + random(500))
     }
+    console.log('DAY ' + day + ' ' + JSON.stringify(did))
     for (const which of [0, 1]) await connect(which, true)
     for (const device of devices) await save(device)
     const everything = ['Hoofd', ...written].sort()

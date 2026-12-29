@@ -503,6 +503,15 @@ describe('AREI Boek 1 (version 07)', () => {
         const i = rule(p, 'kring.stop')
         expect(i[0]).toMatchObject({level: 'error', nodeId: 'K1'})
         expect(i[0].msg).toContain('6 stopcontacten')
+        // an appliance that is one with the socket it hangs behind (a USB charger in the same frame) does not count itself; one that is not does
+        const u = ok()
+        get(u, 'K1').children = [...many('stopcontact', 7), node('U0', 'stopcontact', [node('USB', 'vrij', [], {p: {samen: true}})])]
+        expect(rule(u, 'kring.stop')).toHaveLength(0)
+        get(u, 'USB').p = {}
+        expect(rule(u, 'kring.stop')[0].msg).toContain('samen 9')
+        // only behind a socket: right under the circuit it is an appliance like any other
+        get(u, 'K1').children = [...many('stopcontact', 8), node('FREE', 'vrij', [], {p: {samen: true}})]
+        expect(rule(u, 'kring.stop')[0].msg).toContain('samen 9')
         // a circuit with only lights: a guideline, an info
         const q = ok()
         get(q, 'K2').children = many('lichtpunt', 9)

@@ -3,7 +3,7 @@
 // The situatieschema: drawing walls and rooms, placing doors, windows, symbols and text, selecting and editing, and the list of
 // components that are not placed yet. Everything is done with the real mouse on the drawing; the result is checked in the saved project.
 import {test, expect, t} from './fixtures.js'
-import {project, withCircuit} from './data.js'
+import {node, project, withCircuit} from './data.js'
 
 const SIT_TOOLS = {Selecteer: 'select', Muur: 'wall', Kamer: 'room', Deur: 'door', Raam: 'window', Symbool: 'sym', Tekst: 'text', Wis: 'erase'}
 // a tool of the situatieschema by its Dutch name (the tests read like the user guide), found by its id
@@ -192,10 +192,10 @@ test.describe('components of the eendraadschema that are not placed yet', () => 
         await goto(page, app, backend, withCircuit())
         await expect(unplaced(page)).toContainText('(3)')
         await expect(page.locator('#tab-sit-unplaced').first()).toBeVisible() // the badge on the tab
-        await page.locator('#unplaced-S').click()
+        await page.locator('#unplaced-S').dblclick()
         await expect(unplaced(page)).toContainText('(2)')
-        await page.locator('#unplaced-L').click()
-        await page.locator('#unplaced-B').click()
+        await page.locator('#unplaced-L').dblclick()
+        await page.locator('#unplaced-B').dblclick()
         await expect(page.locator('#sit-all-placed')).toBeVisible()
         const s = await sit(app, backend)
         expect(s.items.map((i) => i.node).sort()).toEqual(['B', 'L', 'S'])
@@ -482,12 +482,13 @@ test.describe('starter templates', () => {
 })
 
 test.describe('the tool rail', () => {
-    test('is on the drawing; pointing at a tool shows its name and key; a letter chooses the tool', async ({page, app, backend}) => {
+    test('stands beside the drawing; pointing at a tool shows its name and key; a letter chooses the tool', async ({page, app, backend}) => {
         await goto(page, app, backend, project())
         const rail = await page.locator('#sit-tools').boundingBox(),
             sheet = await page.locator('#sit-sheet').boundingBox()
-        expect(rail.x).toBeGreaterThan(sheet.x)
-        expect(rail.y).toBeGreaterThan(sheet.y)
+        // it hides nothing of the plan
+        expect(rail.x + rail.width).toBeLessThanOrEqual(sheet.x)
+        expect(rail.y).toBeLessThan(sheet.y + 20)
         const tip = page.locator('#sit-tool-room .railtip')
         await expect(tip).toBeHidden()
         await page.locator('#sit-tool-room').hover()
@@ -510,6 +511,8 @@ test.describe('the tool rail', () => {
         await expect(page.locator('#sit-tool-wall')).toHaveCount(0)
         const folded = await page.locator('#sit-tools').boundingBox()
         expect(folded.height).toBeLessThan(60)
+        // the drawing has the room of the rail
+        expect((await page.locator('#sit-sheet').boundingBox()).x).toBeLessThan(folded.x)
         await page.keyboard.press('k')
         await page.reload()
         await app.tab('sit')
@@ -522,8 +525,8 @@ test.describe('the tool rail', () => {
         const list = await page.locator('#sit-palette .pallist').boundingBox(),
             height = page.viewportSize().height
         expect(list.y + list.height).toBeGreaterThan(height - 30)
-        // the tools are no longer above it
-        expect(list.y).toBeLessThan(200)
+        // only the search, the size and the circuit are above it, not the tools
+        expect(list.y).toBeLessThan(230)
     })
 })
 
@@ -579,4 +582,22 @@ test('a plan has a scale of its own, set in the Kaderinfo: the drawing keeps its
     await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:75')
     await page.locator('#sit-page-1').click()
     await expect(page.locator('#sit-sheet .sheet-scale')).toHaveText(t('sheet.cells.scale') + ' 1:100')
+})
+
+test('points of a circuit: from the list onto the drawing with a click, and new ones with the next number, also in the eendraadschema', async ({page, app, backend}) => {
+    const doc = project({sit: [{id: 's1', name: 'Gelijkvloers', walls: [], items: []}]})
+    doc.een[0].tree = [node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('S1', 'stopcontact_pekid')], {label: 'A', p: {tekst: 'Living'}})])])]
+    await goto(page, app, backend, doc)
+    await page.locator('#unplaced-S1').click()
+    await expect(page.locator('#sit-placing')).toContainText('A1')
+    await app.clickSheet(80, 60)
+    await page.locator('#sit-placing-more').click()
+    await app.clickSheet(120, 60)
+    await app.clickSheet(160, 60)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#sit-placing')).toHaveCount(0)
+    const saved = await app.save(backend),
+        circuit = saved.een[0].tree[0].children[0].children[0]
+    expect(circuit.children.map((child) => child.type)).toEqual(['stopcontact_pekid', 'stopcontact_pekid', 'stopcontact_pekid'])
+    expect(saved.sit[0].items.map((item) => [item.node, item.x, item.y])).toEqual(circuit.children.map((child, index) => [child.id, 80 + index * 40, 60]))
 })

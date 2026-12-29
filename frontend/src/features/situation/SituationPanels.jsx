@@ -40,7 +40,7 @@ export const matchesSearch = (symbolType, search) => {
  * The symbols to place, with a search field and the ones used last. symbolScale / onSymbolScale: how big the symbols of this sheet are drawn
  * (the plan; null on the bedradingsschema, which draws them at their own size).
  */
-export function ComponentPalette({project, symbolTypes, placedCount, search, onSearch, activeType, onChoose, grouped = false, recent = [], symbolScale = null, onSymbolScale, before = null}) {
+export function ComponentPalette({project, symbolTypes, placedCount, search, onSearch, activeType, onChoose, grouped = false, recent = [], symbolScale = null, onSymbolScale, before = null, circuitField = null}) {
     const {t} = useTranslation()
     const button = (symbolType) => (
         <ComponentButton
@@ -82,6 +82,7 @@ export function ComponentPalette({project, symbolTypes, placedCount, search, onS
                     <span id="sit-symbol-size-value">{Math.round(symbolScale * 100)}%</span>
                 </label>
             )}
+            {circuitField}
             {/* the symbols used last on this tab: one tap to place them again */}
             {!search && recent.length > 0 && (
                 <div id="comp-recent" className="recentstrip" aria-label={t('situation.recent')}>
@@ -127,6 +128,9 @@ export function ComponentPalette({project, symbolTypes, placedCount, search, onS
     )
 }
 
+// a list longer than this gets a search field and headings
+const LONG_LIST = 8
+
 const HideIcon = () => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 3l18 18" />
@@ -150,10 +154,20 @@ const ShowIcon = () => (
  * the same list without any judgement: no warning styling or title, no counts and no "all placed" check (see App.jsx).
  */
 export const UnplacedPanel = forwardRef(function UnplacedPanel(
-    {project, unplaced, hidden, marks, open, onToggleOpen, showHidden, onToggleShowHidden, onPlace, onPlaceAll, onSetHidden, neutral, looseCircuitSymbols = 0, onGenerate},
+    {project, unplaced, shown = unplaced, places, search = '', onSearch, onHideShown, placingId, hidden, marks, open, onToggleOpen, showHidden, onToggleShowHidden, onPlace, onPlaceAll, onSetHidden, neutral, looseCircuitSymbols = 0, onGenerate},
     ref,
 ) {
     const {t} = useTranslation()
+    // a long list: a search field, and the elements under the name of their circuit
+    const long = unplaced.length > LONG_LIST || !!search,
+        headingOf = (node) => {
+            const place = places?.get(node.id)
+            return place?.circuit ? [place.circuit.letter, place.circuit.name].filter(Boolean).join(' · ') : place?.page
+        },
+        // with several pages: which one the circuit is on
+        pageOf = (node) => project.een.length > 1 && places?.get(node.id)?.circuit && places.get(node.id).page,
+        groupOf = (node) => (places?.get(node.id)?.circuit?.id || '') + '|' + headingOf(node)
+    const oneOrMore = (key, count) => t(count === 1 ? key + 'One' : key, {count})
     return (
         <div id="sit-unplaced-panel" ref={ref} className={'rightpanel ui sticky-side fill' + (open ? '' : ' closed')} data-tour="unplaced">
             <button
@@ -187,14 +201,34 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
                                         <Icon name="warning" /> {t('situation.unplacedTitle', {count: unplaced.length})}
                                     </>
                                 )}</span>
+                            {long && onSearch && (
+                                <input
+                                    id="sit-unplaced-search"
+                                    type="search"
+                                    className="unpsearch"
+                                    aria-label={t('placing.search')}
+                                    placeholder={t('placing.search')}
+                                    title={t('placing.searchTitle')}
+                                    value={search}
+                                    onChange={(event) => onSearch(event.target.value)}
+                                />
+                            )}
                             <div className="pal unplist fill-grow">
-                                {unplaced.map((node) => (
+                                {!shown.length && <i id="sit-unplaced-none">{t('placing.noneFound')}</i>}
+                                {shown.map((node, index) => [
+                                    long && (index === 0 || groupOf(shown[index - 1]) !== groupOf(node)) && (
+                                        <div key={'heading-' + node.id} className="unpheading">
+                                            {headingOf(node)}
+                                            {pageOf(node) && <small> {pageOf(node)}</small>}
+                                        </div>
+                                    ),
                                     <div key={node.id} className="unprow">
                                         <ComponentButton
                                             project={project}
                                             node={node}
                                             id={'unplaced-' + node.id}
                                             mark={marks.get(node.id)}
+                                            active={placingId === node.id}
                                             title={t('situation.clickToPlace')}
                                             onClick={() => onPlace(node.id)}
                                         />
@@ -208,11 +242,16 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
                                         >
                                             <HideIcon />
                                         </button>
-                                    </div>
-                                ))}
+                                    </div>,
+                                ])}
                             </div>
-                            <button id="sit-place-all" onClick={onPlaceAll}>
-                                {neutral ? t('situation.placeAllNeutral') : t('situation.placeAll')}
+                            {search.trim() && shown.length > 0 && onHideShown && (
+                                <button id="sit-hide-shown" onClick={onHideShown}>
+                                    {oneOrMore('placing.hideShown', shown.length)}
+                                </button>
+                            )}
+                            <button id="sit-place-all" disabled={!shown.length} onClick={onPlaceAll}>
+                                {search.trim() ? oneOrMore('placing.placeShown', shown.length) : neutral ? t('situation.placeAllNeutral') : t('situation.placeAll')}
                             </button>
                             <div className="unhint">{t('situation.hideHint')}</div>
                         </div>

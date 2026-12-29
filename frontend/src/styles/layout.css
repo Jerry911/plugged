@@ -467,6 +467,11 @@
         max-height: 30vh
     }
 
+    /* the circuit above the components takes a line: the list gives it, so the drawing starts where it did */
+    .side.fill #sit-palette .pallist:not(.fill-col) {
+        max-height: 26vh
+    }
+
     /* the list of what is not placed yet comes under the drawing; collapsed it is just its toggle */
     .rightpanel {
         order: 2
@@ -565,6 +570,27 @@
     }
 }
 
+/* the drawing of a plan with what floats on it. On a wide screen the tool rail stands beside it, so it never hides a part of the plan; folded
+   away it is one button in the corner of the drawing, which then has the whole width */
+.drawingbox {
+    position: relative
+}
+
+@media (min-width: 901px) {
+    .drawingbox:has(> .toolrail:not(.folded)) {
+        padding-left: 56px
+    }
+
+    .drawingbox > .toolrail:not(.folded) {
+        left: 0;
+        top: 0
+    }
+
+    .duo-pane.drawing-only .drawingbox:has(> .toolrail) {
+        padding-left: 0
+    }
+}
+
 /* Side by side (App: Naast elkaar): the eendraadschema left, a plan right, as high as the window (useFillHeight), each half scrolling on its
    own; the divider between them is dragged. The half with the keyboard has a line in the accent colour on top. */
 .duo {
@@ -612,6 +638,39 @@
 /* the schema opened next to the one being edited shows only its drawing (and its sheets): no palette, structure or properties, no tool
    rail, no Nergens geplaatst; the tab of that schema gives it its panels back */
 .duo-pane.drawing-only .side, .duo-pane.drawing-only .rightpanel, .duo-pane.drawing-only .toolrail {
+    display: none
+}
+
+/* a plan in a half of a normal screen: its panels open one at a time, with these buttons above the drawing */
+.row.compact {
+    flex-wrap: wrap
+}
+
+.row .side[hidden] {
+    display: none
+}
+
+.panelbuttons {
+    display: flex;
+    flex: 0 0 100%;
+    gap: 6px
+}
+
+.panelbuttons button.on {
+    background: var(--accent);
+    border-color: var(--accent-border);
+    color: var(--on-accent)
+}
+
+.row.compact .paneltoggle {
+    display: none
+}
+
+.duo-pane:has(.row.compact) .pagebar .duo-toggle-plan {
+    margin-right: 0
+}
+
+.duo-pane.drawing-only .panelbuttons, .duo-pane.drawing-only .placingbar {
     display: none
 }
 

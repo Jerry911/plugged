@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Two devices on the same project, against the real server (the versions of the projects are its work): whatever the order of saving, losing the
+// connection and coming back, the work of both is there in the end, and then it is quiet.
+import {test, expect, t, REAL, tourKey} from './fixtures.js'
+import {withCircuit} from './data.js'
+
+test.skip(!REAL, 'the fake backend knows no versions')
+
+/** A second browser of the same user on the same project, with its own connection. */
+const secondDevice = async (page, browser, baseURL, userId) => {
+    const context = await browser.newContext({baseURL, locale: 'nl-BE', viewport: page.viewportSize(), storageState: await page.context().storageState()})
+    await context.addInitScript((key) => localStorage.setItem(key, JSON.stringify({v: 99, how: 'e2e'})), tourKey(userId))
+    return context.newPage()
+}
+const open = async (page) => {
+    await page.goto('/')
+    await expect(page.locator('#page-overview')).toBeVisible()
+    await page.locator('#tab-een').click()
+}
+const names = (page) => page.locator('#eds-pagebar [id^="eds-page-"]').filter({hasNotText: /^$/}).evaluateAll((tabs) => tabs.filter((tab) => /^eds-page-\d+$/.test(tab.id)).map((tab) => tab.textContent))
+const rename = async (page, number, name) => {
+    await page.locator('#eds-page-' + number).dblclick()
+    await page.locator('#eds-page-name').fill(name)
+    await page.locator('#eds-page-name').press('Enter')
+}
+const addPage = async (page, name) => {
+    await page.locator('#eds-page-add').click()
+    await rename(page, (await names(page)).length, name)
+}
+const save = (page) => page.keyboard.press('Alt+s')
+const status = (page) => page.locator('#status-message')
+
+test('both save something else: both have everything, and each sees the work of the other', async ({page, app, backend, browser, baseURL}) => {
+    await app.open(backend, withCircuit())
+    const other = await secondDevice(page, browser, baseURL, backend.userId)
+    await open(other)
+    await addPage(page, 'Van hier')
+    await rename(other, 1, 'Van daar')
+    await save(other)
+    await expect(status(other)).toHaveText(t('app.saved'))
+    // the version this device started from is an older one by now: both are put together, and saved
+    await save(page)
+    await expect.poll(async () => (await backend.saved(1)).een.map((sheet) => sheet.name)).toEqual(['Van daar', 'Van hier'])
+    await expect.poll(() => names(page)).toEqual(['Van daar', 'Van hier'])
+    // the other one follows with its next heartbeat
+    await expect.poll(() => names(other), {timeout: 15_000}).toEqual(['Van daar', 'Van hier'])
+    await other.context().close()
+})
+
+test('both rename the same page: a question, and the answer is what everybody gets', async ({page, app, backend, browser, baseURL}) => {
+    await app.open(backend, withCircuit())
+    const other = await secondDevice(page, browser, baseURL, backend.userId)
+    await open(other)
+    await rename(page, 1, 'Van hier')
+    await rename(other, 1, 'Van daar')
+    await save(other)
+    await expect(status(other)).toHaveText(t('app.saved'))
+    await save(page)
+    await expect(page.locator('#merge-dialog')).toBeVisible()
+    expect((await backend.saved(1)).een[0].name).toBe('Van daar')
+    await page.locator('#merge-dialog [data-side="mine"]').click()
+    await page.locator('#merge-done').click()
+    await expect.poll(async () => (await backend.saved(1)).een[0].name).toBe('Van hier')
+    await expect.poll(() => names(other), {timeout: 15_000}).toEqual(['Van hier'])
+    await other.context().close()
+})
+
+// more days: E2E_DAYS=11,12,13
+for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a random day (${day}) of work on two devices, with a connection that comes and goes: nothing is lost, and then it is quiet`, async ({page, app, backend, browser, baseURL}) => {
+    test.setTimeout(180_000)
+    await app.open(backend, withCircuit())
+    const other = await secondDevice(page, browser, baseURL, backend.userId),
+        devices = [page, other],
+        online = [true, true],
+        written = []
+    await open(other)
+    // (the same number is the same day)
+    let seed = day
+    const random = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n
+    const connect = async (which, on) => {
+        online[which] = on
+        await devices[which].context().setOffline(!on)
+    }
+    for (let step = 0; step < 26; step++) {
+        const which = random(2),
+            device = devices[which],
+            action = random(10)
+        if (action < 5) {
+            const name = 'ab'[which] + step
+            await addPage(device, name)
+            written.push(name)
+        } else if (action < 8) await save(device)
+        else await connect(which, !online[which])
+        await device.waitForTimeout(150 + random(500))
+    }
+    for (const which of [0, 1]) await connect(which, true)
+    for (const device of devices) await save(device)
+    const everything = ['Hoofd', ...written].sort()
+    await expect.poll(async () => (await backend.saved(1)).een.map((sheet) => sheet.name).sort(), {timeout: 60_000}).toEqual(everything)
+    for (const device of devices) await expect.poll(async () => (await names(device)).sort(), {timeout: 40_000}).toEqual(everything)
+    // no copies were made, and the two do not keep each other busy
+    expect(await (await backend.request.get('/api/projects')).json()).toHaveLength(1)
+    const saves = []
+    for (const device of devices) device.on('request', (request) => request.method() === 'PUT' && request.url().includes('/api/projects/') && saves.push(request.url()))
+    await page.waitForTimeout(32_000)
+    expect(saves.length).toBeLessThanOrEqual(1)
+    await other.context().close()
+})

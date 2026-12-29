@@ -239,7 +239,7 @@ const socketParts = (shapes) => {
     }
 }
 test('stacked sockets are drawn like the double and triple socket of the catalog: the same arches, bars, ticks and supply line', () => {
-    for (const k of ['stopcontact2', 'stopcontact3']) {
+    for (const k of ['stopcontact2', 'stopcontact3', 'stopcontact4']) {
         const t = typeOf({}, k)
         expect(socketParts(socketShapes(t.sock)), k).toEqual(socketParts(t.shapes))
     }
@@ -337,7 +337,7 @@ test('standard symbols are drawn like the eendraadschema: the same weights, fill
 test('there is no waterproof socket symbol: waterproof is a property that draws the little h next to any socket', () => {
     expect(typeOf({}, 'stopcontact_h').k).toBe('?')
     const h = (t, pr) => placedShapesOf(t, pr).filter((s) => s.t === 'text' && s.s === 'h').length
-    for (const k of ['stopcontact', 'stopcontact_pekid', 'stopcontact2', 'stopcontact3']) {
+    for (const k of ['stopcontact', 'stopcontact_pekid', 'stopcontact2', 'stopcontact3', 'stopcontact4']) {
         const t = typeOf({}, k)
         expect(h(t, {}), k).toBe(0)
         expect(h(t, {h: true}), k).toBe(1)

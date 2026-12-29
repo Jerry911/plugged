@@ -117,7 +117,8 @@ test('a symbol of the eendraadschema passes on its number', () => {
     fireEvent.click(getById('sit-tool-link'))
     drag(container, {x: 120, y: 50}, {x: 50, y: 50})
     expect(markOf(spy, 'p')).toBe(circuitMarks(spy.project).get('n1'))
-    expect(getById('sit-item-p').textContent).toBe(getById('sit-item-s').textContent)
+    const mark = (id) => getById('sit-item-' + id).querySelector('.symbol-mark').textContent
+    expect(mark('p')).toBe(mark('s'))
 })
 test('Wis removes a connection; deleting a symbol removes its connections; the lines follow a moved symbol', () => {
     const links = [

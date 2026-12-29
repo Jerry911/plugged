@@ -48,10 +48,35 @@ export async function addPdfFont(pdf) {
     }
 }
 
-/** A copy of a rendered sheet with every text in PDF_FONT. */
-export const inPdfFont = (sheet) => {
+// how far (in em) the baseline of a text in Arimo lies under its middle, as the browser draws it: half the height of an x, or half the letter box
+const BASELINE_UNDER = {middle: 0.26, central: 0.35}
+
+// svg2pdf does not know dominant-baseline (a text beside a symbol came out half an x too high), and it lets the browser measure a text that is
+// centred or ends at a point: at a size of a few pixels that is rounded to whole pixels per letter, so small texts shifted sideways, onto their
+// symbol. The text is written where it starts instead, measured in the font of the PDF.
+const placeText = (text, pdf) => {
+    const size = Number(text.getAttribute('font-size')),
+        [x, y] = ['x', 'y'].map((name) => Number(text.getAttribute(name) || 0))
+    if (!(size > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return
+    const under = BASELINE_UNDER[text.getAttribute('dominant-baseline')]
+    if (under) {
+        text.setAttribute('y', String(y + under * size))
+        text.removeAttribute('dominant-baseline')
+    }
+    const share = {middle: 0.5, end: 1}[text.getAttribute('text-anchor')]
+    if (!pdf || !share || text.children.length) return
+    const bold = /^(bold|[6-9]00)$/.test(text.getAttribute('font-weight') || ''),
+        italic = text.getAttribute('font-style') === 'italic'
+    pdf.setFont(PDF_FONT, (bold ? 'bold' : '') + (italic ? 'italic' : '') || 'normal')
+    text.setAttribute('x', String(x - share * size * pdf.getStringUnitWidth(text.textContent.trim())))
+    text.removeAttribute('text-anchor')
+}
+
+/** A copy of a rendered sheet with every text in PDF_FONT, on the place where the browser shows it. pdf: the jsPDF document, with the font added. */
+export const inPdfFont = (sheet, pdf) => {
     const copy = sheet.cloneNode(true)
     copy.querySelectorAll('[font-family]').forEach((element) => element.removeAttribute('font-family'))
     copy.setAttribute('font-family', PDF_FONT)
+    copy.querySelectorAll('text').forEach((text) => placeText(text, pdf))
     return copy
 }

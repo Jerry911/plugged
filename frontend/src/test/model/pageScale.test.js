@@ -1,5 +1,5 @@
 import {pageScaleOf, scaleNumberOf} from '../../model/geometry.js'
-import {pageHasDrawing, rescaledPage} from '../../model/pageScale.js'
+import {pageHasDrawing, rescaledPage, translatedPage} from '../../model/pageScale.js'
 import {estimateLength} from '../../model/calculations.js'
 
 test('a page has its own scale, or that of the project', () => {
@@ -46,4 +46,22 @@ test('the cable estimate measures every page at its own scale', () => {
     // 100 mm at 1:50 = 5 m, at 1:100 = 10 m (plus 1.5 m down at the board and at the point)
     expect(estimateLength(project(undefined), tree[0])).toBe(8)
     expect(estimateLength(project('1:100'), tree[0])).toBe(13)
+})
+
+test('translatedPage shifts walls, items, boxes, free wire points and underlay together', () => {
+    const page = {
+        walls: [{id: 'w', x1: 10, y1: 20, x2: 30, y2: 20}],
+        items: [{id: 's', kind: 'sym', x: 15, y: 25}, {id: 'd', kind: 'din', x: 1, y: 2}],
+        boxes: [{id: 'b', x1: 0, y1: 0, x2: 5, y2: 5}],
+        wires: [{id: 'wi', a: {item: 's'}, b: {x: 40, y: 50}, points: [{x: 20, y: 30}]}],
+        underlay: {x: 5, y: 10, w: 100, h: 50, src: 'x'},
+    }
+    const moved = translatedPage(page, 12.5, -5)
+    expect(moved.walls[0]).toMatchObject({x1: 22.5, y1: 15, x2: 42.5, y2: 15})
+    expect(moved.items[0]).toMatchObject({x: 27.5, y: 20})
+    expect(moved.items[1]).toMatchObject({x: 1, y: 2})
+    expect(moved.boxes[0]).toMatchObject({x1: 12.5, y1: -5, x2: 17.5, y2: 0})
+    expect(moved.wires[0]).toMatchObject({a: {item: 's'}, b: {x: 52.5, y: 45}, points: [{x: 32.5, y: 25}]})
+    expect(moved.underlay).toMatchObject({x: 17.5, y: 5, w: 100, h: 50})
+    expect(translatedPage(page, 0, 0)).toBe(page)
 })

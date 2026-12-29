@@ -5,6 +5,7 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import OneWireDiagram from '../features/oneWire/OneWireDiagram.jsx'
 import SituationSchema from '../features/situation/SituationSchema.jsx'
+import {WHOLE_PLAN} from '../model/planView.js'
 import AuthGate from '../features/auth/AuthGate.jsx'
 import {fetchRuleSettings, fetchUsers, fetchTheme} from '../api/authApi.js'
 import {ExportDialog, IMPORT_ACCEPT, importKind} from '../features/project/ExportDialog.jsx'
@@ -209,6 +210,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [situationPage, setSituationPage] = useState(0),
         [wiringPage, setWiringPage] = useState(0),
         [projectId, setProjectId] = useState(null), // null: a new project that was never saved (the server gives it a number)
+        // what the plans show on the screen (model/planView.js): the same on every floor, all of it again for another project
+        [planView, setPlanView] = useState(WHOLE_PLAN),
         [ownProject, setOwnProject] = useState(true), // false: a project of somebody else (shared with a group, or seen by the admin)
         [projectListKey, setProjectListKey] = useState(0), // bumped after a save or delete so an open project list reloads
         [loadMenuRequest, setLoadMenuRequest] = useState(0), // bumped by Alt+L: the Project menu opens with its list of projects
@@ -311,6 +314,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         markSaved(loaded)
         setProjectId(id)
         setOwnProject(own)
+        setPlanView(WHOLE_PLAN)
         setOneWirePage(0)
         setSituationPage(0)
         setWiringPage(0)
@@ -601,6 +605,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         return () => removeEventListener('keydown', onKeyDown)
     }, [])
     const showImported = () => {
+        setPlanView(WHOLE_PLAN)
         setOneWirePage(0)
         setSituationPage(0)
         setWiringPage(0)
@@ -788,6 +793,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 pageIndex={shownSituationPage}
                 onFooter={openFooter}
                 neutral={restricted || unplacedRuleOff}
+                view={planView}
+                onView={setPlanView}
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}

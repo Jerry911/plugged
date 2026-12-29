@@ -57,13 +57,14 @@
         height: 40mm
     }
 
-    .schema-sheets .sheet {
-        display: block;
-        width: 297mm;
-        height: 210mm;
+    /* the sheets fill the paper: nothing of the page around them (their sizes are in print.css) */
+    .schema-page {
+        padding: 0;
         max-width: none;
-        border: 0;
-        box-shadow: none;
-        page-break-after: always
+        margin: 0
+    }
+
+    .schema-sheets {
+        display: block
     }
 }

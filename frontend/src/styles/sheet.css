@@ -18,6 +18,133 @@
     fill-opacity: .45
 }
 
+/* above a plan: what it shows (features/situation/PlanViewBar.jsx) */
+.viewbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0 0 8px;
+    font-size: 13px
+}
+
+.viewbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer
+}
+
+.viewbar button, .viewbar select {
+    box-sizing: border-box;
+    min-height: 30px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer
+}
+
+.viewbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px
+}
+
+.viewbar button:hover, .viewbar select:hover {
+    border-color: var(--accent)
+}
+
+.viewbar select {
+    max-width: 260px;
+    padding: 3px 4px
+}
+
+.viewbar-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px
+}
+
+.kindchip small {
+    color: var(--muted)
+}
+
+.kindchip-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid #fff;
+    flex: none
+}
+
+.viewbar .kindchip.on {
+    border-color: var(--accent);
+    background: var(--select);
+    font-weight: 600
+}
+
+.kindchip.off .kindchip-dot {
+    opacity: .3
+}
+
+.viewbar-count {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px
+}
+
+.props-circuit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 6px 0
+}
+
+@media (pointer: coarse) {
+    .viewbar button, .viewbar select, .viewbar label {
+        min-height: 40px
+    }
+}
+
+.viewbar button:disabled {
+    opacity: .6;
+    cursor: default
+}
+
+/* a plan with its tools over it */
+.drawingbox {
+    position: relative
+}
+
+/* the texts of a drawing are not text to select: after a selection box the next drag would take the selected markings along instead of the symbols */
+.drawingbox .sheet text {
+    -webkit-user-select: none;
+    user-select: none
+}
+
+/* the grid of the drawing: only there while drawing (SituationSchema: gridShown) */
+.sheet-grid {
+    opacity: 0;
+    transition: opacity .6s ease .25s
+}
+
+.sheet-grid.shown {
+    opacity: 1;
+    transition: opacity .12s
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-grid, .sheet-grid.shown {
+        transition: none
+    }
+}
+
 .gridsel {
     position: absolute;
     right: 2%;

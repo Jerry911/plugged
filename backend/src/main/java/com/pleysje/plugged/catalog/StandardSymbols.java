@@ -28,7 +28,7 @@ import java.util.Map;
  */
 public final class StandardSymbols {
     /** The number the stored copies of standard symbols carry; raising it replaces every unedited copy at the next start. */
-    public static final int VERSION = 15;
+    public static final int VERSION = 17;
     /** The catalog file on the class path. */
     public static final String CATALOG = "catalog/standard-symbols.json";
 
@@ -36,7 +36,7 @@ public final class StandardSymbols {
     public static final List<String> ELEMENT_KEYS = List.of(
             "kring", "diff", "domotica", "subbord", "schakelaar", "schakelaar2", "schakelaar3", "verklikker", "wissel", "omschakelaar", "kruis",
             "dimmer", "drukknop", "lichtpunt", "stopcontact", "stopcontact_alg", "stopcontact_kid", "stopcontact_pekid", "stopcontact2",
-            "stopcontact3", "trafo", "modulaire", "motor", "bel", "zoemer", "sirene", "klok", "data", "tv", "vrij",
+            "stopcontact3", "stopcontact4", "trafo", "modulaire", "motor", "bel", "zoemer", "sirene", "klok", "data", "tv", "vrij",
             "lichtcircuit", "microgolf", "zonnepanelen", "omvormer", "batterij", "oven", "kookplaat", "wasmachine", "droogkast", "vaatwas",
             "koelkast", "diepvries", "airco", "ventilatie", "laadpaal", "boiler", "verwarming", "thermostaat", "rookmelder", "aftakdoos",
             "wandlamp", "tl", "noodlicht", "spot", "led", "wissel2", "rolluik", "beweging", "teleruptor", "dimmermodule", "relais", "minuterie");

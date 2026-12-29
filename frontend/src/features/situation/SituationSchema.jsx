@@ -8,7 +8,7 @@ import {allTypes, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator} from '../../symbols/symbolShapes.js'
 import ZoomPane from '../../components/ZoomPane.jsx'
 import ZoomControls from '../../components/ZoomControls.jsx'
-import {circuitMarks, hiddenNodes, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
+import {circuitMarks, hiddenNodes, nodeName, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
 import {newId} from '../../model/tree.js'
 import {connect, linksOf, linksWithout, markGroup, sameMarkLinks} from '../../model/symbolLinks.js'
 import {pageNumbering} from '../../model/boardLayout.js'
@@ -39,7 +39,11 @@ import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
 import {ComponentPalette, matchesSearch, UnplacedPanel} from './SituationPanels.jsx'
-import {itemTypeOf, pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
+import {pagePins, shownItems, showsLengths, showsLinks, symbolScaleOf} from './SituationSheet.jsx'
+import PlanViewBar from './PlanViewBar.jsx'
+import {itemsOfKinds, itemTypeOf} from '../../model/planItems.js'
+import {nodePlaces} from '../../model/circuitPoints.js'
+import {currentView, isInFocus, planPoints, WHOLE_PLAN} from '../../model/planView.js'
 import ToolRail, {ToolIcon, toolKey, toolOfKey} from './ToolRail.jsx'
 import {
     boxBox,
@@ -101,6 +105,13 @@ import {
 const TOOLS = ['select', 'erase', null, 'wall', 'room', 'door', 'window', null, 'sym', 'link', 'text']
 // tools that are chosen from a menu of the rail (Meten) but have a key of their own too
 const MENU_TOOLS = ['measure']
+// the tools that draw on the grid: it shows while the pointer is on the sheet with one of them
+const GRID_TOOLS = ['wall', 'room', 'door', 'window', 'sym', 'text', 'wire', 'box', 'measure']
+// how long (ms) the grid stays after a step with the arrows or after another grid was chosen, and how far (mm) a drag goes before it shows
+const GRID_LINGER = 1200,
+    DRAG_START = 0.8
+// a finger does not hover: on a touch screen the grid is there from the moment such a tool is chosen
+const NO_HOVER = !!globalThis.matchMedia?.('(hover: none)').matches
 const WIRING_TOOLS = ['select', 'erase', null, 'wire', 'box', null, 'wall', 'room', 'door', 'window', null, 'sym', 'text']
 // the default size of a symbol placed on the bedradingsschema (mm) and the range of its size slider: furniture and cars are large
 const WIRING_SYMBOL_SIZE = 10
@@ -198,6 +209,7 @@ export const clearClipboard = () => {
 }
 
 // keyboard: false while the eendraadschema next to it (App: side by side) has the keyboard; its keys then do nothing here
+// view, onView: what the plan shows on the screen (model/planView.js), kept by App for all plans
 export default function SituationSchema({
     project,
     setProject,
@@ -208,6 +220,8 @@ export default function SituationSchema({
     onStatus = () => {},
     listKey = 'sit',
     keyboard = true,
+    view: givenView,
+    onView,
 }) {
     const {t} = useTranslation()
     const wiring = listKey === 'wire',
@@ -254,6 +268,10 @@ export default function SituationSchema({
             return handed.map((id) => ({k: 'item', id}))
         }), // [{k: 'wall' | 'item', id}]
         [drag, setDrag] = useState(null),
+        // the grid shows for a moment after a step with the arrows, or when another grid was chosen
+        [gridLingers, setGridLingers] = useState(false),
+        gridTimer = useRef(0),
+        [ownView, setOwnView] = useState(WHOLE_PLAN),
         [selectionBox, setSelectionBox] = useState(null),
         [typedDimension, setTypedDimension] = useState(''),
         [templateOpen, setTemplateOpen] = useState(false),
@@ -287,6 +305,25 @@ export default function SituationSchema({
         looseSymbolsOnPage = page.items.filter((item) => item.kind === 'sym' && !item.node).length,
         // the marking a symbol shows: typed in, else that of its element of the eendraadschema ('' = none)
         labelOf = (item) => item.mark ?? (item.node ? marks.get(item.node) || '' : '')
+    const places = useMemo(() => nodePlaces(project), [project]),
+        points = useMemo(() => (wiring ? [] : planPoints(project)), [wiring, project]),
+        view = currentView(givenView || ownView, points),
+        setView = onView || setOwnView,
+        // while something is placed everything shows: a new symbol of a hidden kind would seem to be lost
+        placesSymbols = tool === 'sym',
+        kinds = wiring || placesSymbols ? null : view.kinds,
+        focused = useMemo(
+            () => (view.circuit && !wiring ? new Set(points.filter((point) => point.page === pageIndex && isInFocus(point, view.circuit)).map((point) => point.id)) : null),
+            [points, view.circuit, pageIndex, wiring],
+        ),
+        // the items that can be seen, as large as they are drawn
+        visibleItems = () => itemsOfKinds(project, shownItems(page), kinds, nodes, selection.map((entry) => entry.id))
+    const lingerGrid = () => {
+        clearTimeout(gridTimer.current)
+        setGridLingers(true)
+        gridTimer.current = setTimeout(() => setGridLingers(false), GRID_LINGER)
+    }
+    useEffect(() => () => clearTimeout(gridTimer.current), [])
     // the mouse position in sheet millimetres
     const sheetPointOf = (event) => {
         const svg = svgRef.current,
@@ -302,7 +339,7 @@ export default function SituationSchema({
     }
     // the symbol under a point (the nearest when they overlap): the same reach as a click on it
     const symbolAt = (point) =>
-        shownItems(page)
+        visibleItems()
             .filter((item) => item.kind === 'sym')
             .map((item) => ({item, distance: Math.hypot(item.x - point.x, item.y - point.y)}))
             .filter(({item, distance}) => distance <= Math.max((item.s || DEFAULT_ITEM_SIZE.sym) / 2 + 1.5, 4.5))
@@ -1078,7 +1115,11 @@ export default function SituationSchema({
             return updatePage({underlay: movedUnderlay(underlayMode.original, point.x - underlayMode.from.x, point.y - underlayMode.from.y)})
         }
         if (selectionBox) return setSelectionBox({...selectionBox, to: sheetPointOf(event)})
-        if (drag) return dragTo(drag, sheetPointOf(event))
+        if (drag) {
+            const point = sheetPointOf(event)
+            if (!drag.moved && Math.hypot(point.x - drag.start.x, point.y - drag.start.y) > DRAG_START) setDrag({...drag, moved: true})
+            return dragTo(drag, point)
+        }
         if (linkDraft) return setLinkDraft({...linkDraft, to: sheetPointOf(event)})
         if (tool === 'sym' && isDinKey(componentType)) setHoverPoint(sheetPointOf(event))
         if (tool !== 'select' && tool !== 'erase') {
@@ -1127,7 +1168,7 @@ export default function SituationSchema({
         if (box.x1 - box.x0 < 1.5 && box.y1 - box.y0 < 1.5) return
         justBoxSelected.current = true
         const hits = [
-            ...hitsInBox(box, walls, shownItems(page)),
+            ...hitsInBox(box, walls, visibleItems()),
             ...wires.filter((wire) => wireHitsBox(wirePoints(wire, resolve), box)).map((wire) => ({k: 'wire', id: wire.id})),
             ...boxes.filter((candidate) => boxHitsBox(candidate, box)).map((candidate) => ({k: 'box', id: candidate.id})),
         ]
@@ -1248,7 +1289,10 @@ export default function SituationSchema({
     }
     // the selected symbol: linked to an element of the eendraadschema (its properties are those of that element, also the waterproof one) or a loose one
     const selectedNode = selectedItem?.kind === 'sym' && selectedItem.node ? nodes.find((node) => node.id === selectedItem.node) : null,
-        selectedSymbolType = selectedItem ? itemTypeOf(project, selectedItem, nodes) : null
+        selectedSymbolType = selectedItem ? itemTypeOf(project, selectedItem, nodes) : null,
+        // the circuit of the selected symbol, also of a loose one with the letter of a circuit
+        selectedCircuitId = selectedItem && points.find((point) => point.id === selectedItem.id)?.circuit,
+        selectedCircuit = selectedCircuitId && [...places.values()].find((place) => place.circuit?.id === selectedCircuitId)?.circuit
     const setWallLength = (text) => {
         const metres = parseLength(text),
             length = metres != null ? toSheet(metres, scale) : null
@@ -1293,8 +1337,9 @@ export default function SituationSchema({
                     duplicateSelection()
                     done = true
                 } else if (key === 'a') {
-                    // everything on the page
-                    setSelection(allEntries())
+                    // everything on the page that can be seen
+                    const visible = new Set(visibleItems().map((item) => item.id))
+                    setSelection(allEntries().filter((entry) => entry.k !== 'item' || visible.has(entry.id)))
                     done = true
                 }
                 if (done) event.preventDefault()
@@ -1315,6 +1360,7 @@ export default function SituationSchema({
                 // a step of the raster (1 mm without raster); with Shift a fifth of it, to place precisely
                 const step = (freeDrawing ? 1 : gridSize) / (event.shiftKey ? 5 : 1)
                 moveSelection(direction[0] * step, direction[1] * step)
+                lingerGrid()
                 event.preventDefault()
             } else if (event.key === 'r') rotateSelection(15)
             // Shift+R: the selection turns a quarter as a whole
@@ -1350,7 +1396,9 @@ export default function SituationSchema({
         setProject({...project, hidden: hide ? [...others, nodeId] : others})
     }
     // all unplaced elements in rows along the bottom of the sheet
-    const placeAllUnplaced = () =>
+    const placeAllUnplaced = () => {
+        // all kinds are among them: none may seem to be lost
+        setView({...view, kinds: []})
         updatePage({
             items: [
                 ...items,
@@ -1365,6 +1413,7 @@ export default function SituationSchema({
                 })),
             ],
         })
+    }
     // put one element on the drawing at the first free spot, starting in the middle of the sheet; it ends up selected so it can be dragged
     const placeNode = (nodeId) => {
         const symbols = items.filter((item) => item.kind === 'sym'),
@@ -1442,6 +1491,13 @@ export default function SituationSchema({
             const wanted = Math.max(0, Math.min(board.mods - w, Math.round(slot.mod - w / 2)))
             return {board: board.id, row, from: wanted, to: wanted + w, ok: false}
         })()
+    // what a symbol is and which circuit it is on, for the mouse that rests on it
+    const titleOf = (item) => {
+        const circuitOf = item.node && places.get(item.node)?.circuit
+        return [labelOf(item), item.node ? nodeName(project, nodes.find((node) => node.id === item.node) || {type: item.type}) : symbolName(itemTypeOf(project, item, nodes)), circuitOf?.name]
+            .filter(Boolean)
+            .join(' · ')
+    }
     const editor = {
         svgRef,
         prefix: P,
@@ -1471,6 +1527,9 @@ export default function SituationSchema({
         pending,
         typedEnd: dimensionValid ? typed.end : null,
         gridSize,
+        // the grid is only there while something is drawn, moved or placed
+        gridShown: !freeDrawing && (gridLingers || !!drag?.moved || !!pending || !!wireDraft || (GRID_TOOLS.includes(tool) && (!!cursor || NO_HOVER))),
+        titleOf: wiring ? null : titleOf,
         tool,
         selectionBox,
         cursor: tool === 'select' || tool === 'erase' || tool === 'link' ? null : cursor,
@@ -1774,6 +1833,16 @@ export default function SituationSchema({
                                     )}
                                 </span>
                             </label>
+                        )}
+                        {selectedCircuit && (
+                            <div className="props-circuit">
+                                <span>
+                                    {t('planView.circuit')} <b>{[selectedCircuit.letter, selectedCircuit.name].filter(Boolean).join(' · ')}</b>
+                                </span>
+                                <button id="sym-show-circuit" type="button" onClick={() => setView({...WHOLE_PLAN, circuit: view.circuit === selectedCircuit.id ? '' : selectedCircuit.id})}>
+                                    {t(view.circuit === selectedCircuit.id ? 'planView.showAll' : 'planView.showCircuit')}
+                                </button>
+                            </div>
                         )}
                         {selectedItem.kind === 'text' && (
                             <label>
@@ -2139,10 +2208,11 @@ export default function SituationSchema({
                     </div>
                 )}
                 {templateOpen && <TemplateDialog project={project} pageIndex={pageIndex} onChoose={insertTemplate} onClose={() => setTemplateOpen(false)} />}
-                <div style={{position: 'relative'}}>
+                {points.length > 0 && <PlanViewBar project={project} setProject={setProject} pageIndex={pageIndex} points={points} view={view} onView={setView} onPageIndex={onPageIndex} allKinds={placesSymbols} />}
+                <div className="drawingbox">
                     <ZoomPane zoom={zoom} rightPan onZoom={setZoom}>
                         <div style={{width: `${zoom * 100}%`}}>
-                            <SituationSheet project={project} page={page} {...pageNumbering(project, page)} editor={editor} onFooter={onFooter} />
+                            <SituationSheet project={project} page={page} {...pageNumbering(project, page)} editor={editor} onFooter={onFooter} kinds={kinds} focus={focused} />
                         </div>
                     </ZoomPane>
                     {!wiring && (
@@ -2272,7 +2342,10 @@ export default function SituationSchema({
                                 onChange={(event) => {
                                     const free = event.target.value === 'free'
                                     setFreeDrawing(free)
-                                    if (!free) setGridSize(+event.target.value)
+                                    if (!free) {
+                                        setGridSize(+event.target.value)
+                                        lingerGrid()
+                                    }
                                     // chosen: the keys go back to the drawing (the arrows move the selection, they do not change the grid)
                                     event.target.blur()
                                 }}

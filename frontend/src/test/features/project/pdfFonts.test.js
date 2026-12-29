@@ -61,3 +61,24 @@ test('a font that cannot be read gives no PDF with wrong characters, and is trie
     await addPdfFont(pdf)
     expect(pdf.getFontList()[PDF_FONT]).toHaveLength(STYLES.length)
 })
+
+test('a text of the PDF stands where the screen shows it: beside its symbol, centred, measured in its own font', async () => {
+    vi.stubGlobal('fetch', readFont)
+    const {addPdfFont, inPdfFont, PDF_FONT} = await load(),
+        pdf = new jsPDF()
+    await addPdfFont(pdf)
+    const holder = document.createElement('div')
+    holder.innerHTML =
+        '<svg><text x="50" y="20" font-size="2" font-weight="bold" text-anchor="middle" dominant-baseline="middle">AB12</text>' +
+        '<text x="80" y="30" font-size="2" text-anchor="end">AB12</text><text x="5" y="6" font-size="3">Hal</text></svg>'
+    const [centred, ending, plain] = inPdfFont(holder.querySelector('svg'), pdf).querySelectorAll('text'),
+        width = (style) => pdf.setFont(PDF_FONT, style).getStringUnitWidth('AB12') * 2
+    expect(+centred.getAttribute('x')).toBeCloseTo(50 - width('bold') / 2, 5)
+    expect(+centred.getAttribute('y')).toBeCloseTo(20.52, 5)
+    expect(centred.hasAttribute('text-anchor') || centred.hasAttribute('dominant-baseline')).toBe(false)
+    expect(+ending.getAttribute('x')).toBeCloseTo(80 - width('normal'), 5)
+    expect(ending.getAttribute('y')).toBe('30')
+    expect([plain.getAttribute('x'), plain.getAttribute('y')]).toEqual(['5', '6'])
+    // the sheet on the screen is not touched
+    expect(holder.querySelector('text').getAttribute('text-anchor')).toBe('middle')
+})

@@ -5,7 +5,7 @@
 // A newer version saved by somebody else goes to `onNewerVersion(answer)`: App.jsx loads it right away when there is nothing unsaved
 // (so you follow the work of the others), or offers it when there is.
 import {useEffect, useRef, useState} from 'react'
-import {knownVersion, leavePresence, reportPresence, versionNumber} from '../api/projectApi.js'
+import {knownVersion, leavePresence, reportPresence, saveUnderWay, versionNumber} from '../api/projectApi.js'
 
 export const PRESENCE_INTERVAL = 10_000
 
@@ -28,8 +28,9 @@ export function usePresence({projectId, isDirty, onNewerVersion, interval = PRES
             if (answer) {
                 setOthers(Array.isArray(answer.others) ? answer.others : [])
                 const known = versionNumber(knownVersion(projectId))
-                // our own save that is still under way is no news; a save of somebody else (or of another window of ours) is
-                if (known != null && answer.version > known && !(answer.savedByMe && latest.current.isDirty())) latest.current.onNewerVersion(answer)
+                // our own save that is still under way is no news; any other one is: of somebody else, or of the same user in another window, on
+                // another device or through an AI assistant
+                if (known != null && answer.version > known && !saveUnderWay(projectId)) latest.current.onNewerVersion(answer)
             }
             timer = setTimeout(beat, interval)
         }

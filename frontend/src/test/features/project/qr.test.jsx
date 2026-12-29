@@ -21,6 +21,8 @@ vi.mock('../../../api/publicApi.js', () => ({fetchPublicSchema: (...args) => fet
 vi.mock('jspdf', () => ({
     jsPDF: class {
         addPage() {}
+        setFont() {}
+        getStringUnitWidth = () => 1
         save(...args) {
             save(...args)
         }
@@ -195,7 +197,8 @@ describe('the page a QR code opens', () => {
         // the page is loaded when it is shown (components/lazy.jsx), its title once the schema is there
         await waitFor(() => expect(byId('schema-title')?.textContent).toBe('T'))
         expect(fetchPublicSchema).toHaveBeenCalledWith(7, KEY)
-        expect(document.title).toBe('T')
+        // (the title of the window follows in an effect, just after the page)
+        await waitFor(() => expect(document.title).toBe('T'))
         expect(document.querySelectorAll('svg.sheet').length).toBeGreaterThan(0)
         await act(async () => fireEvent.click(getById('schema-pdf')))
         expect(svg2pdf).toHaveBeenCalledTimes(document.querySelectorAll('svg.sheet').length)

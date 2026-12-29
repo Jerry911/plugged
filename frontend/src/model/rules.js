@@ -421,13 +421,12 @@ export function verify(project, {disabled} = {}) {
             if (differentialSensitivity(node) != null || node.type === 'diff' || isDifferentialProtection(node)) checkDifferentialDevice(page, node, name)
             if (node.type === 'aansluiting') checkBreakingCapacity(page, node, name)
             // sockets drawn without earth contact (AREI 5.3.5.2 b) and single sockets not drawn as child-safe (IPXX-D, 5.3.5.2 a); the
-            // multiple socket symbols have no child-safe variant, so only single ones are asked
             const sock = socketOf(project, node)
             if (sock) {
                 const circuit = [...ancestors].reverse().find((ancestor) => ancestor.type === 'kring'),
                     where = circuit?.label || name
                 if (!sock.pe) unearthedSockets.push({page, node, where})
-                if (!sock.kid && (Number(sock.n) || 1) === 1) notChildSafeSockets.push({page, node, where})
+                if (!sock.kid) notChildSafeSockets.push({page, node, where})
             }
             // a fuse with the section it protects in its text: the fuse column of AREI table 4.11
             if (node.type === 'zekering') {
@@ -591,7 +590,7 @@ export function verify(project, {disabled} = {}) {
             mm2 = ownSection ?? parseSpecs(cableOf(cableSource(node, ancestors))).mm2,
             ownElements = ownElementsOf(node.children), // only what this circuit feeds itself, not what hangs behind a nested breaker/differential/sub board
             consumers = ownElements.filter((element) => !passesOn(element)),
-            {sockets, fixed} = pointsOf(node.children), // a multiple socket (stopcontact2/3, Aantal, an own symbol) counts as one
+            {sockets, fixed} = pointsOf(node.children), // a multiple socket (stopcontact2/3/4, Aantal, an own symbol) counts as one
             lights = ownElements.filter((element) => LIGHT_TYPES.has(element.type)).reduce((sum, element) => sum + countOf(element), 0),
             dedicated = consumers.filter((element) => DEDICATED_TYPES.has(element.type)),
             byPower = consumers.filter((element) => DEDICATED_BY_POWER_TYPES.has(element.type)),

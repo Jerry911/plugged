@@ -1,9 +1,9 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-// The connection and the saves that wait for it (offline/offlineStore.js, offline/sync.js): {online, pending, keep(save), sync()}.
+// The connection and the saves that wait for it (offline/offlineStore.js, offline/sync.js): {online, pending, keep(save), settle(save), sync()}.
 // The waiting saves are sent at once, when the browser says the connection is back, and every SYNC_INTERVAL while some are waiting.
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {keepSave, pendingSaves} from '../offline/offlineStore.js'
+import {dropSave, keepSave, pendingKey, pendingSaves} from '../offline/offlineStore.js'
 import {syncPending} from '../offline/sync.js'
 import {useTranslation} from '../i18n/I18nProvider.jsx'
 
@@ -36,6 +36,15 @@ export function useOffline({userId, onReport}) {
         },
         [userId],
     )
+    // the project {id, localId} was just saved on the server: an older save of it that still waited here is history
+    const settle = useCallback(
+        async ({id, localId}) => {
+            await dropSave({key: pendingKey(userId, id, localId)})
+            setOnline(true)
+            setPending((await pendingSaves(userId)).length)
+        },
+        [userId],
+    )
     useEffect(() => {
         sync()
         const wentOnline = () => {
@@ -55,5 +64,5 @@ export function useOffline({userId, onReport}) {
         const timer = setInterval(sync, SYNC_INTERVAL)
         return () => clearInterval(timer)
     }, [pending, sync])
-    return {online, pending, keep, sync}
+    return {online, pending, keep, settle, sync}
 }

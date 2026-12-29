@@ -451,7 +451,8 @@ const dn = (c, x, y, o = {}) => fireEvent.pointerDown(sv(c), {clientX: x, client
     mv = (c, x, y) => fireEvent.pointerMove(sv(c), {clientX: x, clientY: y}),
     up = (c) => fireEvent.pointerUp(sv(c)),
     boxRect = (c) => c.querySelector('svg.sheet rect[fill-opacity]'),
-    grabs = (c) => [...c.querySelectorAll('svg.sheet g[style*="move"]')]
+    // in the order of the project: on the sheet the symbols come after the doors, windows and texts
+    grabs = (c) => [...c.querySelectorAll('svg.sheet g[style*="move"]')].sort((first, second) => first.id.localeCompare(second.id))
 const MULTI = () => {
     const init = P()
     init.sit[0].walls = [wall('w', 10, 20, 50, 20), wall('v', 100, 100, 140, 100)]

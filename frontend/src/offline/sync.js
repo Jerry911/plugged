@@ -2,57 +2,73 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Sends the saves kept on this device (offline/offlineStore.js) to the server, once there is a connection again, oldest first.
 // - a project on the server: saved on top of the version it was based on. When somebody else saved it in between, nothing is overwritten:
-//   the work of this device becomes a new project (a copy, "<name> (offline <date>)") and the user is told;
+//   the work of this device becomes a new project (a copy, "<name> (offline <date>)") and the user is told. The same when the project is gone.
+//   When the server turns out to have exactly this work already (only its answer got lost), there is nothing to copy;
 // - a project that was never on the server: created.
-// It stops at the first entry that cannot reach the server (still offline) or that the server refuses for another reason (signed out: it is
-// tried again after signing in). Every outcome goes to `report`: {entry, outcome: 'saved' | 'created' | 'copied' | 'refused', id}.
-import {createProject, knownVersion, saveProject} from '../api/projectApi.js'
+// It stops at the first entry that cannot reach the server (still offline). An entry that the server refuses for another reason (signed out, too
+// large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'created' | 'copied' | 'refused', id}.
+// An entry waits for a save of the same project from the editor (inTurn), and is not sent any more when that one replaced it.
+import {acceptVersion, createProject, fetchStored, inTurn, knownVersion, sendProject} from '../api/projectApi.js'
 import {createdSave, dropSave, isOffline, pendingSaves, sentSave} from './offlineStore.js'
 
 let running = null
 
+/** The key of the turns of a project that was never on the server: the editor creates it, or a save that waited here (App.jsx, save). */
+export const newProjectTurn = (localId) => 'new-' + localId
+
 /** The name of the copy that keeps the work of this device when the project changed on the server in the meantime. */
 export const offlineCopyName = (name, translate, locale) => translate('offline.copyName', {name: name || translate('offline.unnamed'), date: new Date().toLocaleString(locale)})
+
+// sends the entry with this key; true when it needs no more attention, false when the server refused it
+const sendEntry = async (userId, key, {report, translate, locale}) => {
+    // as it is now: the editor may have saved the project, or kept a newer save, since the list was read
+    const entry = (await pendingSaves(userId)).find((waiting) => waiting.key === key)
+    if (!entry) return true
+    if (entry.id == null) {
+        const id = await createProject(entry.document, {offlineError: true})
+        if (id == null) return false
+        await createdSave(entry, id, knownVersion(id))
+        report({entry, outcome: 'created', id})
+        return true
+    }
+    let status = null
+    const stored = await sendProject(entry.id, entry.document, {version: entry.version, onConflict: () => (status = 409), onRefused: (refused) => (status = refused)})
+    if (stored) {
+        await sentSave(entry, knownVersion(entry.id))
+        report({entry, outcome: 'saved', id: entry.id})
+        return true
+    }
+    if (status !== 409 && status !== 404) return false
+    const onServer = status === 409 ? await fetchStored(entry.id) : null
+    if (onServer && JSON.stringify(onServer.document) === JSON.stringify(entry.document)) {
+        acceptVersion(entry.id, onServer.etag)
+        await sentSave(entry, onServer.etag)
+        report({entry, outcome: 'saved', id: entry.id})
+        return true
+    }
+    const name = offlineCopyName(entry.name || entry.document?.name, translate, locale),
+        id = await createProject({...entry.document, name}, {offlineError: true})
+    if (id == null) return false
+    await dropSave(entry)
+    report({entry, outcome: 'copied', id, name})
+    return true
+}
 
 /** Sends what is kept for `userId`; resolves to the number of entries that are still waiting. One run at a time. */
 export const syncPending = (userId, {report = () => {}, translate = (key) => key, locale} = {}) => {
     running ||= (async () => {
         try {
+            let refused = null
             for (const entry of await pendingSaves(userId)) {
                 try {
-                    if (entry.id == null) {
-                        const id = await createProject(entry.document, {offlineError: true})
-                        if (id == null) {
-                            report({entry, outcome: 'refused'})
-                            break
-                        }
-                        await createdSave(entry, id, knownVersion(id))
-                        report({entry, outcome: 'created', id})
-                        continue
-                    }
-                    let conflict = false
-                    const stored = await saveProject(entry.id, entry.document, {version: entry.version, onConflict: () => (conflict = true)})
-                    if (stored) {
-                        await sentSave(entry, knownVersion(entry.id))
-                        report({entry, outcome: 'saved', id: entry.id})
-                    } else if (conflict) {
-                        const name = offlineCopyName(entry.name || entry.document?.name, translate, locale),
-                            id = await createProject({...entry.document, name}, {offlineError: true})
-                        if (id == null) {
-                            report({entry, outcome: 'refused'})
-                            break
-                        }
-                        await dropSave(entry)
-                        report({entry, outcome: 'copied', id, name})
-                    } else {
-                        report({entry, outcome: 'refused'})
-                        break
-                    }
+                    const send = () => sendEntry(userId, entry.key, {report, translate, locale})
+                    if (!(await inTurn(entry.id ?? newProjectTurn(entry.localId), send))) refused ||= entry
                 } catch (error) {
-                    if (!isOffline(error)) report({entry, outcome: 'refused'})
-                    break
+                    if (isOffline(error)) break
+                    refused ||= entry
                 }
             }
+            if (refused) report({entry: refused, outcome: 'refused'})
             return (await pendingSaves(userId)).length
         } finally {
             running = null

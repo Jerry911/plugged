@@ -38,7 +38,7 @@ const EDS_TYPE_TO_SYMBOL = {
     Verbruiker: 'vrij',
 }
 // A Contactdoos is one EDS type but several symbols in the library: the symbol follows its options (is_geaard, is_kinderveilig,
-// is_halfwaterdicht, as p.h). The number of sockets is NOT part of the symbol key (stopcontact2/3 would multiply it): it stays in p.aantal.
+// is_halfwaterdicht, as p.h). The number of sockets is NOT part of the symbol key (stopcontact2/3/4 would multiply it): it stays in p.aantal.
 // Missing options default like the eendraadschema does: earthed, no child protection.
 // Waterproof (is_halfwaterdicht) is not part of the symbol key: it becomes the property p.h of the socket, which draws the small 'h' next to any socket.
 export const socketKey = (options = {}) => {
@@ -307,8 +307,9 @@ const MERGED_TYPES = new Set(['teller', 'hoofdschakelaar', 'diff', 'zekering', '
 const SYMBOL_TO_EDS_TYPE = Object.fromEntries(Object.entries(EDS_TYPE_TO_SYMBOL).map(([edsType, key]) => [key, edsType]))
 const SOCKETS = {
     stopcontact: {is_geaard: true, is_kinderveilig: false},
-    stopcontact2: {is_geaard: true, is_kinderveilig: false, aantal: 2},
-    stopcontact3: {is_geaard: true, is_kinderveilig: false, aantal: 3},
+    stopcontact2: {is_geaard: true, is_kinderveilig: true, aantal: 2},
+    stopcontact3: {is_geaard: true, is_kinderveilig: true, aantal: 3},
+    stopcontact4: {is_geaard: true, is_kinderveilig: true, aantal: 4},
     stopcontact_alg: {is_geaard: false, is_kinderveilig: false},
     stopcontact_kid: {is_geaard: false, is_kinderveilig: true},
     stopcontact_pekid: {is_geaard: true, is_kinderveilig: true},

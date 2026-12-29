@@ -55,6 +55,31 @@ test('markings of neighbours do not cover each other', () => {
     expect(overlaps(spots.get('a').box, spots.get('b').box)).toBe(false)
 })
 
+test('a marking makes room for a later one that has only one free side', () => {
+    // b stands in a corner: only its left side is free, where the marking of a went first
+    const walls = [
+            {id: 'r', x1: 119, y1: 95, x2: 119, y2: 105},
+            {id: 't', x1: 107, y1: 95, x2: 119, y2: 95},
+            {id: 'b', x1: 107, y1: 105, x2: 119, y2: 105},
+            {id: 't2', x1: 107, y1: 92, x2: 119, y2: 92},
+            {id: 'b2', x1: 107, y1: 108, x2: 119, y2: 108},
+        ],
+        spots = place(walls, [sym('a', 100, 100), sym('b', 113, 100)])
+    expect(spots.get('b').side).toBe('left')
+    expect(spots.get('a').side).not.toBe('right')
+    expect(overlaps(spots.get('a').box, spots.get('b').box)).toBe(false)
+})
+test('a marking with no free place beside its symbol goes one line further away', () => {
+    const around = [[-7, 0], [7, 0], [-7, -4.2], [0, -4.2], [7, -4.2], [-7, 4.2], [0, 4.2], [7, 4.2]].map(([dx, dy], index) => ({id: 'n' + index, kind: 'text', x: 100 + dx - 1.5, y: 100 + dy + 1, txt: 'x', s: 2})),
+        item = sym('a', 100, 100),
+        spot = place([], [item, ...around]).get('a')
+    expect(spot.far).toBe(true)
+    around.forEach((text) => expect(overlaps(spot.box, itemBox(text, 2))).toBe(false))
+    // never on the other side of a wall: that is another room
+    const walls = [{id: 'above', x1: 80, y1: 93.2, x2: 120, y2: 93.2}],
+        inside = place(walls, [item, ...around]).get('a')
+    expect(inside.y).toBeGreaterThan(93.2)
+})
 test('the marking stays on the drawing area of the sheet', () => {
     const spot = place([], [sym('a', DRAWING_AREA.x2 - 4, 100)]).get('a')
     expect(spot.box.x2).toBeLessThanOrEqual(DRAWING_AREA.x2)
@@ -111,7 +136,9 @@ test('the walls in a box: crossing, along, grazing and far away', () => {
 
 test('the candidate spots go around the symbol, the right side first', () => {
     const spots = candidateSpots(sym('a', 50, 50), SIZE, 'F12')
-    expect(spots.map((spot) => spot.side)).toEqual(['right', 'top-right', 'bottom-right', 'left', 'top-left', 'bottom-left', 'top', 'bottom'])
+    expect(spots.filter((spot) => !spot.far).map((spot) => spot.side)).toEqual(['right', 'top-right', 'bottom-right', 'left', 'top-left', 'bottom-left', 'top', 'bottom'])
+    // then the places above and below once more, a line further away
+    expect(spots.slice(8).map((spot) => [spot.side, spot.far])).toEqual(['top-right', 'top-left', 'top', 'bottom-right', 'bottom-left', 'bottom'].map((side) => [side, true]))
     const box = itemBox(sym('a', 50, 50), SIZE)
     spots.forEach((spot) => expect(overlaps(spot.box, box), spot.side).toBe(false))
     expect(spots[0].box.x2 - spots[0].box.x1).toBeCloseTo(labelWidth('F12'), 5)
@@ -160,4 +187,20 @@ test('the marking comes right next to the lines of the symbol, not next to the s
     expect(itemBox(item, SIZE, extent)).toEqual({x1: 99, y1: 97, x2: 101, y2: 103})
     const spots = placeLabels([], [{item, size: SIZE, extent}], [{item, size: SIZE, text: 'B1', extent}])
     expect(spots.get('a').box.x1).toBeCloseTo(101.5, 5)
+})
+
+test('placeLabels honours a larger sheet area (A3), wider walls and larger minimum font size', () => {
+    const a3Area = {x1: 5, y1: 5, x2: 415, y2: 272},
+        far = sym('far', 380, 240),
+        spots = placeLabels([], [{item: far, size: SIZE}], [{item: far, size: SIZE, text: 'A1'}], [], a3Area)
+    expect(spots.get('far').side).toBe('right')
+    expect(spots.get('far').box.x2).toBeLessThanOrEqual(a3Area.x2)
+    // thicker wall pushes a nearby label to the other side
+    const thickWall = {x1: 106, y1: 50, x2: 106, y2: 150}
+    const thickSpot = placeLabels([thickWall], [{item: sym('a', 100, 100), size: 5}], [{item: sym('a', 100, 100), size: 5, text: 'A1'}], [], a3Area, {
+        wallHalf: 1.6,
+        minFontSize: 2.42,
+    }).get('a')
+    expect(thickSpot.side).toBe('left')
+    expect(thickSpot.fontSize).toBeCloseTo(2.42, 2)
 })

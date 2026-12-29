@@ -16,6 +16,10 @@ import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
 import {getLocale, t} from '../i18n/translate.js'
 import {circuitLength, lengthText} from './calculations.js'
 import {flatten, newId} from './tree.js'
+import {pageTitle} from './pageTitle.js'
+import {duplexPartsOf, duplexTitle, planPaperOf} from './planPaper.js'
+import {mergeLegendSheetEntries, projectNonStandardEntries, sheetLegendFor} from './legend.js'
+import {circuitMarks, placeableNodes} from './project.js'
 
 // The full size of the drawing, which is also its smallest: its smallest text (13 units, also the details) is then as large as the titles of
 // the footer (2.2 mm), so a printed sheet stays readable. At this size a circuit with the maximum of 8 points (each with a name and a count)
@@ -890,27 +894,78 @@ export function sheetSlices(board) {
 }
 
 /**
- * Every printed sheet of the project: [{kind: 'een' | 'sit' | 'wire', page, board, slice, number, total}].
+ * Every printed sheet of the project: [{kind: 'een' | 'sit' | 'wire' | 'legend' | 'blank', page, board, slice, paper, kinds, title, duplexPart, entries, number, total}].
  * `perTab`: number the eendraad sheets and the situatieschema pages separately (as shown in their own tab: Blad 6/6 and Blad 1/1);
- * otherwise one continuous numbering over all printed sheets (PDF export). A page of the bedradingsschema with nothing on it is not printed (every
- * project has one, most never use it); in its own tab it still counts.
+ * otherwise one continuous numbering over all printed sheets (PDF export), following project.planStyle.paper ('a4', 'duplex', 'a3') and
+ * adding a final "Legende" sheet when symbols outside AREI Table 2.23 are used on the eendraadschema or did not fit on their plan.
+ * A page of the bedradingsschema with nothing on it is not printed (every project has one, most never use it); in its own tab it still counts.
  */
 export function sheetPlan(project, perTab = false) {
-    const plan = [
-        ...project.een.flatMap((page) => {
+    if (perTab) {
+        const plan = [
+            ...project.een.flatMap((page) => {
+                const board = layoutBoard(project, page)
+                return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice}))
+            }),
+            ...project.sit.map((page) => ({kind: 'sit', page})),
+            ...(project.wire || []).map((page) => ({kind: 'wire', page})),
+        ]
+        const counted = {},
+            totals = {}
+        plan.forEach((sheet) => (totals[sheet.kind] = (totals[sheet.kind] || 0) + 1))
+        return plan.map((sheet) => ({...sheet, number: (counted[sheet.kind] = (counted[sheet.kind] || 0) + 1), total: totals[sheet.kind]}))
+    }
+
+    const paper = planPaperOf(project),
+        nodes = placeableNodes(project),
+        marks = circuitMarks(project),
+        plan = project.een.flatMap((page) => {
             const board = layoutBoard(project, page)
-            return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice}))
-        }),
-        ...project.sit.map((page) => ({kind: 'sit', page})),
-        ...(project.wire || [])
-            .filter((page) => perTab || page.walls?.length || page.items?.length || page.wires?.length || page.boxes?.length)
-            .map((page) => ({kind: 'wire', page})),
-    ]
-    if (!perTab) return plan.map((sheet, index) => ({...sheet, number: index + 1, total: plan.length}))
-    const counted = {},
-        totals = {}
-    plan.forEach((sheet) => (totals[sheet.kind] = (totals[sheet.kind] || 0) + 1))
-    return plan.map((sheet) => ({...sheet, number: (counted[sheet.kind] = (counted[sheet.kind] || 0) + 1), total: totals[sheet.kind]}))
+            return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice, paper: 'a4'}))
+        })
+
+    for (const page of project.sit) {
+        const parts = paper === 'duplex' ? duplexPartsOf(project, page, nodes) : null
+        if (parts) {
+            // The front of a recto-verso floor plan must land on an odd PDF page so front and back share one physical sheet of paper.
+            if (plan.length % 2 === 1) plan.push({kind: 'blank', paper: 'a4'})
+            parts.forEach((part, index) =>
+                plan.push({
+                    kind: 'sit',
+                    page,
+                    paper: 'a4',
+                    kinds: part.kinds,
+                    duplexPart: part.id,
+                    title: duplexTitle(page, part.id),
+                    ...(index === 0 ? {recto: true} : {}),
+                }),
+            )
+        } else {
+            plan.push({kind: 'sit', page, paper: paper === 'a3' ? 'a3' : 'a4', kinds: null, title: pageTitle(page)})
+        }
+    }
+
+    for (const page of project.wire || [])
+        if (page.walls?.length || page.items?.length || page.wires?.length || page.boxes?.length) plan.push({kind: 'wire', page, paper: 'a4'})
+
+    // Collect what already fits in each plan sheet's legend so we only add a final "Legende" sheet when something outside Table 2.23 is missing.
+    const covered = new Set(),
+        unplaced = []
+    for (const sheet of plan) {
+        if (sheet.kind !== 'sit') continue
+        const result = sheetLegendFor(project, sheet.page, {paper: sheet.paper, kinds: sheet.kinds, title: sheet.title, nodes, marks})
+        result.covered.forEach((key) => covered.add(key))
+        unplaced.push(...result.unplaced)
+    }
+    const nonStandard = projectNonStandardEntries(project, nodes)
+    if (unplaced.length || nonStandard.some((entry) => !covered.has(entry.key))) {
+        const entries = mergeLegendSheetEntries(nonStandard, unplaced)
+        if (entries.length) plan.push({kind: 'legend', paper: 'a4', entries})
+    }
+
+    const total = plan.filter((sheet) => sheet.kind !== 'blank').length
+    let number = 0
+    return plan.map((sheet) => (sheet.kind === 'blank' ? {...sheet, number: null, total} : {...sheet, number: ++number, total}))
 }
 
 

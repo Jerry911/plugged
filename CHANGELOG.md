@@ -30,6 +30,14 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Eendraadschema: *Volgende ?* next to *Opbouw* goes to the next element that still has a question mark in its text or values, on every page. For an existing installation that is drawn before everything is known.
 - Eendraadschema: the field *Kabel* of a circuit offers the usual cables; any other text can still be typed.
 - Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
+- Unsaved work is kept on the device while you draw, also of a project that was never saved. After a closed tab or a crash it is put back when you open the project again. The browser asks before closing a page with work that cannot be sent on the way out.
+- Situatieschema: sockets, lighting, controls and appliances each have a colour. *Kleur* above the plan switches it off for the project: everything black.
+- Situatieschema: a bar above the plan shows one kind of symbols only, or makes one circuit stand out while the rest fades: by its name, also before it has a letter, with the sheets it is on. *Met een vraagteken* and *Zonder kring* show what is still to find out. A selected symbol names its circuit in the Eigenschappen, with *Toon deze kring*. Only on the screen.
+- Situatieschema: *Afdrukken op* above the plan chooses the paper of the plans: A4 as before, A4 on both sides (sockets and appliances on the front, lighting and controls on the back), or A3 (the plan larger, with more room between the symbols). The eendraadschema stays on A4, the drawing itself does not change.
+- A legend on every printed plan, in free room, with the meaning of the colours. The AREI asks one for symbols that are not in its table 2.23, such as a usb charger or a smoke detector; the ones that are on no plan come on a last sheet *Legende*, so a project with such symbols can take a page more.
+- Situatieschema: a double, triple, ... socket is the symbol of the AREI for it, one arch per socket on one line, with arches as large as the one of a single socket, so on a plan you see how many there are. The eendraadschema and the bedradingsschema keep the smaller arches.
+- A symbol for a quadruple socket (*Viervoudig stopcontact*), next to the double and the triple one: in the palettes, the price list and the .eds export. Any other number is still *Aantal* of a socket.
+- The double, triple and quadruple socket are drawn with child protection. Since 01/03/2025 every new socket up to 16 A has it (IPXX-D, AREI 5.3.5.2 a), so *Controleer* now counts them too when a symbol of your own has none.
 
 ### Changed
 
@@ -38,6 +46,8 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - *Eendraadschema maken* puts new circuits with sockets, lighting, a washing machine, dryer, dishwasher or car charger behind a differentieel of 30 mA, at most eight behind each and a car charger alone. They hung behind the 300 mA only, so *Controleer* gave an error for each of them right away. A tick per circuit in the dialog changes it.
 - Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
 - Eendraadschema: on a wide screen (from 1200 px) the Eigenschappen stand in a column at the right, so they stay in view with categories of the palette open and next to a long *Opbouw*. The toggle above the column puts them back at the left.
+- Situatieschema: easier to read. Walls are a light grey band instead of thick black lines, doors, windows, names and furniture are grey, and the symbols have heavier lines (lights, spots and leds are a bit larger). The white around a marking keeps lines behind it from running through it, in the PDF too.
+- Situatieschema and bedradingsschema: the grid is only visible while you draw, place or move something, and for a moment after a step with the arrow keys or another *Raster*.
 
 ### Fixed
 
@@ -55,6 +65,17 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - *Eendraadschema maken* finds circuits with any name: LAADPAAL2 is point 2 of LAADPAAL, and K1-2 is point 2 of K1 (it became point 12 of K).
 - EDS import: a differential circuit with a board without a name or an earth becomes a differentieel that groups its circuits, as it was drawn, instead of one with a sub board *Verdeelbord*.
 - Eendraadschema: a *Differentieel* that groups circuits is drawn on the sheet, with its specs (Δ30mA, 4P - 40A, Type A) and its circuits on a rail of its own. It was only in *Opbouw*, so the printed schema missed a protection the AREI asks for (3.1.2.2 a). Existing projects with such a differentieel look different and may take more sheets. A circuit dropped on the rail joins the group.
+- Saving: opening another project while a save was on its way gave that project the number of the saved one, and the next (automatic) save overwrote it.
+- Saving: a save that waited for a connection was sent after a newer one, and came back as a copy with the older drawing. Also no copy any more when the server had the work already and only its answer was lost, and one refused save does not hold up the others.
+- Saving: two saves at the same time no longer count as a conflict, a new project saved twice in a row is created once, and a save on a hanging connection is given up and kept on the device.
+- The same user on two devices (or with an AI assistant): a newer version saved elsewhere is offered, also when there are unsaved changes, and right after a refused save.
+- Drawing while a newer version, a project or a plan (PDF, picture) loads, or while *Opslaan als* is on its way, is no longer lost.
+- A copied sheet leaves out its background plan when the plans together would be too large to save, and a project that is too large says so.
+- PDF: small texts stood a bit too high and beside their place, so a marking could touch its symbol. They now stand where the screen shows them.
+- The page a QR code opens prints every sheet from the edge of its paper. The room around the sheets on the screen shifted them, so the print began with an empty page.
+- Symbols drawn with arcs (a spot, a bell, a toilet) were taken for larger than they are, so the marking of a spot stood too far away.
+- Situatieschema: a marking makes room for one that has fewer free places, so they overlap less on a full plan.
+- Situatieschema and bedradingsschema: after dragging a selection box over markings, the next drag moved the selected text instead of the symbols.
 
 ## [1.2.0] - 2026-12-11
 

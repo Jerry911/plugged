@@ -27,7 +27,7 @@ Use `list_symbols` (where: `plan`) for the keys. The usual ones:
 | what | key |
 |---|---|
 | socket outlet with earth and child protection (the normal one today) | `stopcontact_pekid` |
-| double / triple socket outlet | `stopcontact2`, `stopcontact3` |
+| double / triple / quadruple socket outlet | `stopcontact2`, `stopcontact3`, `stopcontact4` |
 | light point (ceiling), wall light, spot | `lichtpunt`, `wandlamp`, `spot` |
 | switch, two-way switch, double two-way, intermediate (cross) | `schakelaar`, `wissel`, `wissel2`, `kruis` |
 | push button, motion detector, dimmer | `drukknop`, `beweging`, `dimmer` |
@@ -75,4 +75,6 @@ JSON, owned by the editor: keep what you do not understand exactly as it is.
   optional) or else `footer.schaal`. Items: `{kind: "sym", type, x, y, r, s, mark, node}`,
   `{kind: "text", txt, x, y, s, r, area}`, `{kind: "door" | "window", x, y, r, w, f, m}`. `node` links a symbol to an element of the
   eendraadschema. A page may have `symScale` (default 1.5): the plan draws its symbols at `s` times that, so keep `s` at 7.
+- `planStyle`: how the plans are drawn, `{colours: false}` = all symbols black (default: a colour per kind); `paper` =
+  `duplex` (A4, sockets and appliances on the front, lighting and controls on the back) or `a3` (default: A4). Only for printing.
 - `wire`: pages of the bedradingsschema.

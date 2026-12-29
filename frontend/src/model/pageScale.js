@@ -30,7 +30,8 @@ export const pageHasDrawing = (page) => !!middleOf(page)
  * so the real sizes stay. The plan behind it (underlay) follows.
  */
 export function rescaledPage(page, factor) {
-    const middle = middleOf(page)
+    const underlay = page.underlay,
+        middle = middleOf(page) || (underlay ? {x: underlay.x + underlay.w / 2, y: underlay.y + underlay.h / 2} : null)
     if (!middle || !(factor > 0) || factor === 1) return page
     const x = (value) => round2(middle.x + (value - middle.x) * factor),
         y = (value) => round2(middle.y + (value - middle.y) * factor),
@@ -52,4 +53,22 @@ export function rescaledPage(page, factor) {
     if (page.boxes) scaled.boxes = page.boxes.map(line)
     if (page.underlay) scaled.underlay = {...page.underlay, x: x(page.underlay.x), y: y(page.underlay.y), w: round2(page.underlay.w * factor), h: round2(page.underlay.h * factor)}
     return scaled
+}
+
+/** The page with everything drawn on it moved by `(dx, dy)` mm on the sheet (e.g. to centre a plan on A3). */
+export function translatedPage(page, dx, dy) {
+    if (!dx && !dy) return page
+    const x = (value) => round2(value + dx),
+        y = (value) => round2(value + dy),
+        point = (end) => (end && end.item == null && Number.isFinite(end.x) ? {...end, x: x(end.x), y: y(end.y)} : end),
+        line = (wall) => ({...wall, x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2)})
+    const moved = {
+        ...page,
+        walls: (page.walls || []).map(line),
+        items: (page.items || []).map((item) => (item.kind === 'din' || item.kind === 'rail' ? item : {...item, x: x(item.x), y: y(item.y)})),
+    }
+    if (page.wires) moved.wires = page.wires.map((wire) => ({...wire, a: point(wire.a), b: point(wire.b), points: (wire.points || []).map(point)}))
+    if (page.boxes) moved.boxes = page.boxes.map(line)
+    if (page.underlay) moved.underlay = {...page.underlay, x: x(page.underlay.x), y: y(page.underlay.y)}
+    return moved
 }

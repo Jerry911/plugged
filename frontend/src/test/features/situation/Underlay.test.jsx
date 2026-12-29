@@ -1,4 +1,5 @@
 import {fireEvent, render, waitFor} from '@testing-library/react'
+import PageBar from '../../../app/PageBar.jsx'
 import SituationSchema from '../../../features/situation/SituationSchema.jsx'
 import {SituationSheet} from '../../../features/situation/SituationSheet.jsx'
 import {underlayFromFile, UnderlayError} from '../../../features/situation/underlayImage.js'
@@ -109,6 +110,38 @@ test('limits: a file that cannot be used tells why; all plans of a project toget
     choose()
     await waitFor(() => expect(underlayFromFile).toHaveBeenCalledTimes(3))
     expect(onStatus).not.toHaveBeenCalled()
+})
+
+test('what is drawn while the plan is read stays', async () => {
+    let read
+    underlayFromFile.mockReturnValueOnce(new Promise((resolve) => (read = resolve)))
+    const Both = (props) => (
+        <>
+            <button id="draw" onClick={() => props.setProject((current) => ({...current, footer: {titel: 'Intussen'}, sit: current.sit.map((page) => ({...page, walls: [{id: 'w', x1: 20, y1: 20, x2: 60, y2: 20}]}))}))} />
+            <SituationSchema {...props} />
+        </>
+    )
+    const {spy} = mount(Both, baseProject(), {pageIndex: 0, onStatus: vi.fn()})
+    choose()
+    fireEvent.click(getById('draw'))
+    read({src: picture(), width: 100, height: 100})
+    await waitFor(() => expect(underlay(spy)).toBeTruthy())
+    expect(spy.project.footer.titel).toBe('Intussen')
+    expect(spy.project.sit[0].walls).toHaveLength(1)
+})
+
+test('a copied page only takes its plan along when the plans together still fit in a save', () => {
+    const page = (bytes) => ({...baseProject(), sit: [{id: 's1', name: 'Plan 1', walls: [], items: [], underlay: {src: picture(bytes), x: 0, y: 0, w: 10, h: 10}}]})
+    const copy = (bytes) => {
+        const onStatus = vi.fn(),
+            {spy, unmount} = mount(PageBar, page(bytes), {listKey: 'sit', pageIndex: 0, setPageIndex: () => {}, onStatus})
+        fireEvent.click(getById('sit-page-duplicate'))
+        const result = [spy.project.sit.map((one) => !!one.underlay), onStatus.mock.calls]
+        unmount()
+        return result
+    }
+    expect(copy(1000)).toEqual([[true, true], []])
+    expect(copy(MAX_PROJECT_IMAGE_BYTES * 0.6)).toEqual([[true, false], [[t('underlay.notCopied', {max: 3})]]])
 })
 
 test('the bedradingsschema has no plan behind it', () => {

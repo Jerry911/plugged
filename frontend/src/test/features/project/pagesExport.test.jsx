@@ -173,3 +173,44 @@ test('file names: the title of the kader, and nothing a file system refuses', ()
     expect(safeFileName('a/b\\c:d*e?"f"<g>|h')).toBe('a-b-c-d-e-f-g-h')
     expect(safeFileName('   ')).toBe('-')
 })
+
+test('duplex zip omits blank alignment pages and gives each side a unique clear name', async () => {
+    const project = {...house(), planStyle: {paper: 'duplex'}},
+        {container} = render(<AllSheets project={project} />)
+    // 1 een + 1 blank + 2 duplex sides of Gelijkvloers + 1 empty Verdieping/zolder = 5 DOM svgs, 4 zip files
+    expect(container.querySelectorAll('svg.sheet')).toHaveLength(5)
+    expect(container.querySelectorAll('svg.sheet.sheet-blank')).toHaveLength(1)
+    const unzipped = unzipSync(await sheetsSvgZip(project, container))
+    expect(Object.keys(unzipped)).toEqual([
+        `01 ${t('pagesExport.oneWireFile')} - Hoofd.svg`,
+        `02 ${t('pagesExport.situationFile')} - Gelijkvloers - stopcontacten en toestellen.svg`,
+        `03 ${t('pagesExport.situationFile')} - Gelijkvloers - verlichting en bediening.svg`,
+        `04 ${t('pagesExport.situationFile')} - Verdieping-zolder.svg`,
+    ])
+})
+
+test('A3 zip exports A3 plans at 420x297 mm / 2480x1754 px and keeps A4 sheets at A4, including the Legend sheet', async () => {
+    const project = house()
+    project.planStyle = {paper: 'a3'}
+    project.een[0].tree[0].children[0].children[0].children.push(node('R', 'relais'))
+    const {container} = render(<AllSheets project={project} />),
+        unzipped = unzipSync(await sheetsSvgZip(project, container)),
+        names = Object.keys(unzipped)
+    expect(names).toEqual([
+        `01 ${t('pagesExport.oneWireFile')} - Hoofd.svg`,
+        `02 ${t('pagesExport.situationFile')} - Gelijkvloers.svg`,
+        `03 ${t('pagesExport.situationFile')} - Verdieping-zolder.svg`,
+        `04 ${t('planPrint.legend.title')}.svg`,
+    ])
+    const dims = names.map((name) => {
+        const root = new DOMParser().parseFromString(strFromU8(unzipped[name]), 'image/svg+xml').documentElement
+        return [root.getAttribute('width'), root.getAttribute('height')]
+    })
+    expect(dims).toEqual([
+        ['297mm', '210mm'],
+        ['420mm', '297mm'],
+        ['420mm', '297mm'],
+        ['297mm', '210mm'],
+    ])
+    expect(pngSize(150, {width: 420, height: 297})).toEqual({width: 2480, height: 1754})
+})

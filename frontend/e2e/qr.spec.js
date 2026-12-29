@@ -138,3 +138,24 @@ test('a project in the trash cannot be seen through its code', async ({page, app
     await expect(scanned.page.locator('#schema-notfound')).toBeVisible()
     await scanned.close()
 })
+
+test('the page of the code prints every sheet on its own paper, from the edge: A3 for the plans, or both sides', async ({page, app, backend, browser, baseURL}) => {
+    const placed = (id, x) => ({id: 'i' + id, kind: 'sym', node: id, x, y: 60, r: 0, s: 7}),
+        plan = {sit: [{id: 's1', name: 'Gelijkvloers', walls: [], items: [placed('S', 60), placed('L', 120)]}]}
+    for (const [paper, id, expected] of [
+        ['a3', 1, ['A4', 'A3']],
+        // an empty page before the front, so the plan is one piece of paper
+        ['duplex', 2, ['A4', 'A4', 'A4', 'A4']],
+    ]) {
+        await app.open(backend, withCircuit({...plan, planStyle: {paper}}), id)
+        await openQr(page, app)
+        const scanned = await scan(browser, baseURL, backend, backend.id(id), await backend.qrKey(id))
+        await expect(scanned.page.locator('.schema-sheets .sheet').first()).toBeVisible()
+        const pdf = (await scanned.page.pdf({preferCSSPageSize: true})).toString('latin1')
+        expect([...pdf.matchAll(/\/MediaBox ?\[0 0 ([\d.]+) [\d.]+\]/g)].map((match) => (Number(match[1]) > 1000 ? 'A3' : 'A4'))).toEqual(expected)
+        await scanned.page.emulateMedia({media: 'print'})
+        const left = await scanned.page.locator('.schema-sheets .sheet').evaluateAll((sheets) => sheets.map((sheet) => Math.round(sheet.getBoundingClientRect().left)))
+        expect(left).toEqual(expected.map(() => 0))
+        await scanned.close()
+    }
+})

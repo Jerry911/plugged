@@ -115,7 +115,8 @@ class StandardSymbolsTest {
             assertEquals(((Number) symbol.socket().getOrDefault("n", 1)).longValue(), arches, symbol.key());
         }
         assertTrue(sockets >= 6, "the sockets are in the catalog");
-        assertEquals(Map.of("pe", true, "n", 3), StandardSymbols.find("stopcontact3").socket());
+        assertEquals(Map.of("pe", true, "kid", true, "n", 3), StandardSymbols.find("stopcontact3").socket());
+        assertEquals(Map.of("pe", true, "kid", true, "n", 4), StandardSymbols.find("stopcontact4").socket());
     }
 
     @Test

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Every theme is readable: the colours that are used on each other have a contrast of at least 4.5 (WCAG AA for text).
-import {readFileSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 
 const css = readFileSync('src/styles/theme.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
     variables = (selector) => Object.fromEntries([...css.matchAll(new RegExp(selector.replace(/[[\]"]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'g'))].flatMap(([, body]) => [...body.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map(([, name, value]) => [name, value.trim()]))),
@@ -39,7 +39,17 @@ test.each(Object.keys(THEMES))('%s', (name) => {
             ['--unknown', '--unknown-bg'],
             ['--danger', '--danger-bg'],
             ['--warn', '--warn-bg'],
+            ['--rail-icon', '--rail-bg'],
+            ['--rail-on-icon', '--rail-on-bg'],
+            ['--page-text', '--bg'],
+            // the place shown in the bar at the bottom of a phone
+            [name === 'werkbank' ? '--accent' : '--top-on-text', '--top-bg'],
         ],
         poor = pairs.map(([text, background]) => [text, background, Math.round(contrast(theme, text, background) * 10) / 10]).filter(([, , ratio]) => ratio < 4.5)
     expect(poor).toEqual([])
+})
+
+test('the colours of a theme are in one place: no other stylesheet changes them', () => {
+    const others = readdirSync('src/styles').filter((file) => file !== 'theme.css' && /(:root|\[data-theme="\w+"\])\s*\{[^}]*--(top-|page-|rail-|btn-|text|bg|surface|accent|primary)[\w-]*:/.test(readFileSync('src/styles/' + file, 'utf8')))
+    expect(others).toEqual([])
 })

@@ -351,7 +351,7 @@ export default function InspectionPage({
                                 </div>
                                 <div className="cluster">
                                     {proposal.assignedCount > 0 && (
-                                        <button id="inspect-letters-apply" type="button" className="btn main" onClick={applyProposal}>
+                                        <button id="inspect-letters-apply" type="button" className="btn go" onClick={applyProposal}>
                                             <Icon name="check" size={16} /> {t('letters.applyButton', {count: proposal.assignedCount})}
                                         </button>
                                     )}
@@ -526,7 +526,7 @@ export default function InspectionPage({
                         )}
                     </div>,
                     <>
-                        <button id="inspect-pdf" type="button" className="btn main" onClick={() => onPdf?.()}>
+                        <button id="inspect-pdf" type="button" className="btn go" onClick={() => onPdf?.()}>
                             <Icon name="pdf" size={16} /> {t('inspection.print.pdf')}
                         </button>
                         <button id="inspect-print-btn" type="button" className="btn" onClick={() => onPrint?.()}>

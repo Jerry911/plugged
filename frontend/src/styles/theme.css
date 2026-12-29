@@ -184,7 +184,12 @@
     --shadow-sheet: 0 8px 24px rgba(0, 0, 0, .35);
     --shadow-float: 0 10px 30px rgba(0, 0, 0, .5);
 
-    --symbol-tile: #fff
+    --symbol-tile: #fff;
+    --page-icon: #9fb3cc;
+    --rail-on-bg: #ffd54a;
+    --rail-sep: #2a4569;
+    --rail-hover: #23426a;
+    --rail-extra: #ffd54a
 }
 
 /* Helder: white bars with navy text; yellow only marks what is active or selected */
@@ -225,5 +230,6 @@
     --rail-hover: #eef1f5;
     --rail-on-icon: #1f3a5f;
     --rail-sep: #e2e6ec;
-    --rail-extra: #1f3a5f
+    --rail-extra: #1f3a5f;
+    --rail-on-bg: #ffd54a
 }

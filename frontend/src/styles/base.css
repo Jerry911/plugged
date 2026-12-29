@@ -1,18 +1,4 @@
 /* Contrast fixes for Werkbank (dark) and Helder tokens not yet updated in theme.css */
-[data-theme="werkbank"] {
-    --top-text: #e6edf5;
-    --top-on-bg: #ffd54a;
-    --page-icon: #9fb3cc;
-    --rail-on-bg: #ffd54a;
-    --rail-sep: #2a4569;
-    --rail-hover: #23426a;
-    --rail-extra: #ffd54a
-}
-
-[data-theme="helder"] {
-    --rail-on-bg: #ffd54a
-}
-
 /* Global resets, typography and the look of the plain controls. The controls use :where() (no specificity), so every rule of a part of
    the application that styles its own buttons or fields still wins; the colours come from theme.css. */
 /* a tablet: a swipe that reaches the edge of the page must not go back in the history or reload the page (pull to refresh), which

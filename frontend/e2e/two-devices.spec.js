@@ -65,9 +65,9 @@ test('both rename the same page: a question, and the answer is what everybody ge
     await other.context().close()
 })
 
-// more days: E2E_DAYS=11,12,13
+// more days: E2E_DAYS=11,12,13; days with pauses long enough for the automatic save (20 s): E2E_LONG=1
 for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a random day (${day}) of work on two devices, with a connection that comes and goes: nothing is lost, and then it is quiet`, async ({page, app, backend, browser, baseURL}) => {
-    test.setTimeout(180_000)
+    test.setTimeout(process.env.E2E_LONG ? 420_000 : 180_000)
     await app.open(backend, withCircuit())
     const other = await secondDevice(page, browser, baseURL, backend.userId),
         devices = [page, other],
@@ -90,7 +90,13 @@ for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a
             await addPage(device, name)
             written.push(name)
         } else if (action < 8) await save(device)
-        else await connect(which, !online[which])
+        else if (action < 9) await connect(which, !online[which])
+        else if (process.env.E2E_LONG && random(2)) await device.waitForTimeout(21_000)
+        else if (online[which] && !(await device.locator('#bar-save.dirty').count())) {
+            // closed and opened again
+            await device.waitForTimeout(300)
+            await open(device)
+        } else await connect(which, !online[which])
         await device.waitForTimeout(150 + random(500))
     }
     for (const which of [0, 1]) await connect(which, true)

@@ -20,6 +20,8 @@ const withTimeout = async (time, ask) => {
 const projectUrl = (id) => '/api/projects/' + id
 // browsers refuse a keepalive request with more than 64 KiB of body
 export const KEEPALIVE_LIMIT = 60_000
+/** Can this document still be sent while the page closes? */
+export const fitsKeepalive = (document) => new TextEncoder().encode(JSON.stringify(document)).length < KEEPALIVE_LIMIT
 
 // The version of every project this browser loaded or saved (the ETag of the server). A save sends it back (If-Match): when somebody else
 // saved the project in between, the server refuses the save (409) instead of overwriting that work.

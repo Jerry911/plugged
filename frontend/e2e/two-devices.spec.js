@@ -104,5 +104,8 @@ for (const day of (process.env.E2E_DAYS || '11').split(',').map(Number)) test(`a
     for (const device of devices) device.on('request', (request) => request.method() === 'PUT' && request.url().includes('/api/projects/') && saves.push(request.url()))
     await page.waitForTimeout(32_000)
     expect(saves.length).toBeLessThanOrEqual(1)
+    // still everything: an automatic save, half a minute later, once wiped what had just been put together
+    expect((await backend.saved(1)).een.map((sheet) => sheet.name).sort()).toEqual(everything)
+    for (const device of devices) expect((await names(device)).sort()).toEqual(everything)
     await other.context().close()
 })

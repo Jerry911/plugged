@@ -649,6 +649,7 @@ export default {
         other: 'Iemand anders',
         mine: 'Van jou',
         theirs: 'Van {name}',
+        notPossible: 'Zo zou er niets overblijven. Kies de nieuwere versie, of bewaar je werk met Opslaan als.',
         keep: 'Zo samenvoegen',
         empty: 'leeg',
         yes: 'ja',

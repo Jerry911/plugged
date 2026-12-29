@@ -8,7 +8,7 @@
 import {flatten} from './tree.js'
 import {keepOrphanSymbols} from './project.js'
 import {circuitInfo} from './boardLayout.js'
-import {differentialNote, differentialProperties, differentialText} from './differentialValues.js'
+import {differentialInfo} from './differentialValues.js'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 export const same = (a, b) => {
@@ -22,7 +22,8 @@ const hasIds = (list) => Array.isArray(list) && list.length > 0 && list.every((e
 
 // The text of a circuit or differential that is written from its properties says nothing by itself: one who changes the cable and one who changes
 // the breaker would seem to disagree about it. It is written again from the properties of both.
-const writtenText = (node) => (!node.p ? null : node.type === 'kring' ? circuitInfo(node.p) : node.type === 'diff' ? differentialText(differentialProperties(node), differentialNote(node)) : null)
+// (Not one with more in it: a differential 'S' has that in its text only.)
+const writtenText = (node) => (!node.p ? null : node.type === 'kring' ? circuitInfo(node.p) : node.type === 'diff' ? differentialInfo(node.p) : null)
 const isWritten = (node) => !!node.info && node.info === writtenText(node)
 const ROOT = '\u0000page:'
 
@@ -74,8 +75,8 @@ export const mergeProjects = (base, mine, theirs, choices = {}) => {
         return result
     }
     const mergeElement = (was, own, other, path) => {
-        if (!isWritten(own) || !isWritten(other)) return mergeObjects(was, own, other, path)
-        const merged = {...mergeObjects(was, own, other, path, ['info']), info: ''}
+        if (same(own, other) || same(was, own) || same(was, other) || !isWritten(own) || !isWritten(other)) return mergeObjects(was, own, other, path)
+        const merged = mergeObjects(was, own, other, path, ['info'])
         return {...merged, info: writtenText(merged)}
     }
     // a list of things with an id: symbols, walls, wires, texts, own symbols
@@ -211,7 +212,8 @@ export const mergeProjects = (base, mine, theirs, choices = {}) => {
 
 /** Is this still a project to work with: pages, no element twice, nothing lost of what both have? */
 export const isSound = (project, ...sides) => {
-    if (!Array.isArray(project?.een) || !project.een.length || !Array.isArray(project.sit)) return false
+    // (each took away the sheet the other one kept: a project without sheets cannot be shown)
+    if (!Array.isArray(project?.een) || !project.een.length || !project.sit?.length || (project.wire && !project.wire.length)) return false
     const ids = project.een.flatMap((page) => flatten(page.tree)).map((node) => node.id),
         present = new Set(ids)
     if (present.size !== ids.length) return false

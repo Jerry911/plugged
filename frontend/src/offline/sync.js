@@ -10,9 +10,10 @@
 // large) stays, and the others still get their turn. Every outcome goes to `report`: {entry, outcome: 'saved' | 'merged' | 'created' | 'copied' | 'refused', id, version, project}
 // (version and project: what the server has now).
 // An entry waits for a save of the same project from the editor (inTurn), and is not sent any more when that one replaced it.
+import {newProject} from '../app/projectDocument.js'
 import {isSound, mergeProjects, same} from '../model/merge.js'
 import {acceptVersion, createProject, fetchStored, inTurn, knownVersion, sendProject} from '../api/projectApi.js'
-import {createdSave, dropSave, isOffline, pendingSaves, sentSave} from './offlineStore.js'
+import {createdSave, isOffline, pendingSaves, sentSave} from './offlineStore.js'
 
 let running = null
 
@@ -22,13 +23,21 @@ export const newProjectTurn = (localId) => 'new-' + localId
 /** The name of the copy that keeps the work of this device when the project changed on the server in the meantime. */
 export const offlineCopyName = (name, translate, locale) => translate('offline.copyName', {name: name || translate('offline.unnamed'), date: new Date().toLocaleString(locale)})
 
+// A student in educational mode cannot create a project with content (App.jsx, store): it is created empty, then his work is saved in it.
+// Resolves to the number, or null.
+const createWith = async (document, restricted) => {
+    if (!restricted) return createProject(document, {offlineError: true})
+    const id = await createProject({...newProject(), name: document.name, footer: document.footer}, {offlineError: true})
+    return id != null && (await sendProject(id, document)) ? id : null
+}
+
 // sends the entry with this key; true when it needs no more attention, false when the server refused it
-const sendEntry = async (userId, key, {report, translate, locale}) => {
+const sendEntry = async (userId, key, {report, translate, locale, restricted}) => {
     // as it is now: the editor may have saved the project, or kept a newer save, since the list was read
     const entry = (await pendingSaves(userId)).find((waiting) => waiting.key === key)
     if (!entry) return true
     if (entry.id == null) {
-        const id = await createProject(entry.document, {offlineError: true})
+        const id = await createWith(entry.document, restricted)
         if (id == null) return false
         await createdSave(entry, id, knownVersion(id))
         report({entry, outcome: 'created', id, version: knownVersion(id)})
@@ -62,21 +71,22 @@ const sendEntry = async (userId, key, {report, translate, locale}) => {
         }
     }
     const name = offlineCopyName(entry.name || entry.document?.name, translate, locale),
-        id = await createProject({...entry.document, name}, {offlineError: true})
+        copy = {...entry.document, name},
+        id = await createWith(copy, restricted)
     if (id == null) return false
-    await dropSave(entry)
+    await createdSave(entry, id, knownVersion(id), copy)
     report({entry, outcome: 'copied', id, name, version: knownVersion(id)})
     return true
 }
 
 /** Sends what is kept for `userId`; resolves to the number of entries that are still waiting. One run at a time. */
-export const syncPending = (userId, {report = () => {}, translate = (key) => key, locale} = {}) => {
+export const syncPending = (userId, {report = () => {}, translate = (key) => key, locale, restricted = false} = {}) => {
     running ||= (async () => {
         try {
             let refused = null
             for (const entry of await pendingSaves(userId)) {
                 try {
-                    const send = () => sendEntry(userId, entry.key, {report, translate, locale})
+                    const send = () => sendEntry(userId, entry.key, {report, translate, locale, restricted})
                     if (!(await inTurn(entry.id ?? newProjectTurn(entry.localId), send))) refused ||= entry
                 } catch (error) {
                     if (isOffline(error)) break

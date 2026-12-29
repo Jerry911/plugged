@@ -1042,6 +1042,7 @@ export default {
         other: 'Quelqu’un d’autre',
         mine: 'De vous',
         theirs: 'De {name}',
+        notPossible: 'Il ne resterait rien ainsi. Chargez la version plus récente, ou gardez votre travail avec Enregistrer sous.',
         keep: 'Réunir ainsi',
         empty: 'vide',
         yes: 'oui',

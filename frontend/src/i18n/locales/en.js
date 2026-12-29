@@ -648,6 +648,7 @@ export default {
         other: 'Somebody else',
         mine: 'Yours',
         theirs: 'From {name}',
+        notPossible: 'Nothing would be left like this. Load the newer version, or keep your work with Save as.',
         keep: 'Put it together like this',
         empty: 'empty',
         yes: 'yes',

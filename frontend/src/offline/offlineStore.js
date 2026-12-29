@@ -59,6 +59,13 @@ export const pendingKey = (userId, id, localId) => userId + ':' + (id != null ? 
 /** A new local id for a project that was never on the server. */
 export const newLocalId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
+// an entry of before the sessions were in the key, of this same session
+const oldEntry = async (store, {userId, id, localId}) => {
+    if (id == null || !localId) return null
+    const entry = await read(store, pendingKey(userId, id))
+    return entry?.localId === localId ? entry : null
+}
+
 /**
  * Keeps a save on this device: {userId, id, localId, version, base, name, document}. An entry that is already there for this project keeps its
  * version and base (the ones the first unsent change was based on). Resolves to the stored entry.
@@ -66,9 +73,11 @@ export const newLocalId = () => Date.now().toString(36) + Math.random().toString
 export const keepSave = (save) =>
     transaction('readwrite', async (store) => {
         const key = pendingKey(save.userId, save.id, save.localId),
-            earlier = await read(store, key),
+            old = await oldEntry(store, save),
+            earlier = (await read(store, key)) || old,
             entry = {...save, key, version: earlier ? earlier.version : save.version, base: earlier ? earlier.base : save.base, savedAt: Date.now()}
         await write(store, entry)
+        if (old) await remove(store, old.key)
         return entry
     })
 
@@ -89,21 +98,29 @@ export const sentSave = (entry, version) =>
     })
 
 /**
- * The entry of a never stored project got a number on the server: the entry moves to that key (when a newer save came in meanwhile) or goes.
+ * What this entry holds became project `id` on the server (a project that was never stored, or a copy): the entry goes, or moves to that number when
+ * a newer save came in meanwhile. document: how it is on the server.
  */
-export const createdSave = (entry, id, version) =>
+export const createdSave = (entry, id, version, document = entry.document) =>
     transaction('readwrite', async (store) => {
         const current = await read(store, entry.key)
         if (!current) return
         await remove(store, entry.key)
         if (current.savedAt !== entry.savedAt) {
-            const moved = {...current, id, version, base: entry.document, key: pendingKey(current.userId, id, current.localId)}
+            const moved = {...current, id, version, base: document, key: pendingKey(current.userId, id, current.localId)}
             await write(store, moved)
         }
     })
 
 /** Forgets an entry (whatever its state). */
 export const dropSave = (entry) => transaction('readwrite', (store) => remove(store, entry.key))
+/** Forgets the save of session `localId` of a project: it is on the server now, in a newer save. */
+export const dropSession = (session) =>
+    transaction('readwrite', async (store) => {
+        const old = await oldEntry(store, session)
+        await remove(store, pendingKey(session.userId, session.id, session.localId))
+        if (old) await remove(store, old.key)
+    })
 
 /** A failed fetch() because there is no connection (not an answer of the server). */
 export const isOffline = (error) => error instanceof TypeError || error?.name === 'TypeError' || error?.name === 'AbortError'

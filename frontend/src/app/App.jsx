@@ -418,7 +418,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         draft.refresh()
     }
     // a loaded or new project replaces the open one: the undo history and the page selection start over
-    // keepTab: the first project at the start (a link to the Info page stays there)
+    // keepTab: the first project at the start (a link to the Info page stays there, and so does a place clicked while it was loading)
+    const placeChosen = useRef(false)
     const openProject = (loaded, id, own = true, {keepTab = false} = {}) => {
         // the user had no unsaved changes, or agreed to lose them
         draft.drop()
@@ -436,7 +437,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         // drawn by an AI assistant: the situatieschema opens and offers to make the eendraadschema (SituationSchema, project.pending)
         if (loaded.pending?.generateOneWire) setTab(SITUATION_TAB)
         // work that is under way opens with what comes next; an empty project with how to begin (StartCard)
-        else setTab((shown) => (keepTab && shown !== ONE_WIRE_TAB ? shown : isProjectEmpty(loaded) ? ONE_WIRE_TAB : HOME_TAB))
+        else setTab((shown) => (keepTab && (shown !== ONE_WIRE_TAB || placeChosen.current) ? shown : isProjectEmpty(loaded) ? ONE_WIRE_TAB : HOME_TAB))
     }
     // set when that work turns out to be based on an older version: put together with the newer one once the project is open (below)
     const newerAfterOpening = useRef(false)
@@ -1175,6 +1176,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     }
     // a place of the bar: it opens as it was left; the one that is open already starts again (from a test round back to the list of the circuits)
     const openPlace = (next) => {
+        placeChosen.current = true
         if (next === tab && next === CIRCUITS_TAB) return navigate({to: 'circuits'})
         setTarget(null)
         goToTab(next)

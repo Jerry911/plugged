@@ -358,6 +358,16 @@ describe('drawing while something else loads', () => {
         expect(pages()).toContain('Huis van Bob')
         expect(byId('newer-version')).toBeNull()
     })
+    test('a place clicked while the first project loads stays open', async () => {
+        const server = backend({1: project('Huis')}),
+            answer = server.hold('GET /api/projects/1')
+        await mount(null)
+        clickId('tab-een')
+        await answer()
+        await waitFor(() => expect(pages()).toContain('Huis'))
+        expect(getById('tab-een')).toHaveClass('on')
+        expect(getById('tab-home')).not.toHaveClass('on')
+    })
     test('the first project at the start: what was drawn already stays', async () => {
         const server = backend({1: project('Huis')}),
             answer = server.hold('GET /api/projects/1')

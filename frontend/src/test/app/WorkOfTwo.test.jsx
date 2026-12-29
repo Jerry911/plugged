@@ -396,3 +396,32 @@ test('another project opened while the question is open: the question goes, noth
     expect(byId('newer-version')).toBeNull()
     expect(server.stored[2].document.een[0].name).toBe('Tuinhuis van Bob')
 })
+test('a question to the server that never gets an answer (wifi that drops) does not stop following the others', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true})
+    const server = backend({1: doc('Huis')})
+    await mountApp(1)
+    const real = global.fetch.getMockImplementation()
+    let hanging = 0
+    // the next heartbeat hangs: only giving up on it ends it
+    global.fetch.mockImplementation((url, options = {}) =>
+        url.includes('/presence') && options.method === 'POST' && !hanging++
+            ? new Promise((resolve, reject) => options.signal?.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError'))))
+            : real(url, options),
+    )
+    await act(async () => vi.advanceTimersByTimeAsync(PRESENCE_INTERVAL))
+    expect(hanging).toBe(1)
+    server.stored[1] = {document: doc('Huis van Bob'), version: 2}
+    await act(async () => vi.advanceTimersByTimeAsync(3 * PRESENCE_INTERVAL))
+    await waitFor(() => expect(getById('eds-pagebar')).toHaveTextContent('Huis van Bob'))
+})
+test('back on this page, or back online: what the others did is there at once, before anything is drawn on an old version', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true})
+    const server = backend({1: doc('Huis')})
+    await mountApp(1)
+    server.stored[1] = {document: doc('Huis van Bob'), version: 2}
+    await act(async () => dispatchEvent(new Event('online')))
+    await waitFor(() => expect(getById('eds-pagebar')).toHaveTextContent('Huis van Bob'))
+    server.stored[1] = {document: doc('Huis van Els'), version: 3}
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(getById('eds-pagebar')).toHaveTextContent('Huis van Els'))
+})

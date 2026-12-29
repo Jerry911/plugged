@@ -4,6 +4,19 @@
 // (/api/info). The server decides which projects the user sees: his own, those shared with one of his groups, and every one for an admin.
 import {apiFetch, JSON_HEADERS} from './http.js'
 
+// A question that gets no answer and no error (a phone that walks out of reach of the wifi) is given up after this long; else whoever waits for
+// it waits forever. What is asked while nothing else depends on it (the heartbeat) gets less.
+const ANSWER_TIMEOUT = 30_000,
+    HEARTBEAT_TIMEOUT = 8_000
+const withTimeout = async (time, ask) => {
+    const controller = new AbortController(),
+        timer = setTimeout(() => controller.abort(), time)
+    try {
+        return await ask(controller.signal)
+    } finally {
+        clearTimeout(timer)
+    }
+}
 const projectUrl = (id) => '/api/projects/' + id
 // browsers refuse a keepalive request with more than 64 KiB of body
 export const KEEPALIVE_LIMIT = 60_000
@@ -27,11 +40,12 @@ export const acceptVersion = (id, etag) => {
  * the caller, once he shows the document (acceptVersion). Otherwise the next save would overwrite a version nobody has seen here. Throws when
  * the backend cannot be reached.
  */
-export const fetchStored = async (id) => {
-    const response = await apiFetch(projectUrl(id))
-    if (!response.ok) return null
-    return {document: await response.json(), etag: response.headers?.get?.('ETag') || undefined}
-}
+export const fetchStored = (id) =>
+    withTimeout(ANSWER_TIMEOUT, async (signal) => {
+        const response = await apiFetch(projectUrl(id), {signal})
+        if (!response.ok) return null
+        return {document: await response.json(), etag: response.headers?.get?.('ETag') || undefined}
+    })
 
 /** The stored project document, or null when it does not exist; its version is known from now on. Throws when the backend cannot be reached. */
 export const fetchProject = async (id) => {
@@ -230,8 +244,10 @@ let presenceSeq = 0
  */
 export const reportPresence = async (id, editing) => {
     try {
-        const response = await apiFetch(projectUrl(id) + '/presence', {method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({window: WINDOW_ID, editing: !!editing, seq: ++presenceSeq})})
-        return response.ok ? await response.json() : null
+        return await withTimeout(HEARTBEAT_TIMEOUT, async (signal) => {
+            const response = await apiFetch(projectUrl(id) + '/presence', {method: 'POST', headers: JSON_HEADERS, signal, body: JSON.stringify({window: WINDOW_ID, editing: !!editing, seq: ++presenceSeq})})
+            return response.ok ? await response.json() : null
+        })
     } catch {
         return null
     }

@@ -21,10 +21,14 @@ export function usePresence({projectId, isDirty, onNewerVersion, interval = PRES
         setOthers([])
         if (projectId == null) return
         let live = true,
-            timer = null
+            timer = null,
+            // the heartbeat that is on its way: an earlier one that was overtaken says nothing any more
+            turn = 0
         const beat = async () => {
-            const answer = await reportPresence(projectId, latest.current.isDirty())
-            if (!live) return
+            clearTimeout(timer)
+            const mine = ++turn,
+                answer = await reportPresence(projectId, latest.current.isDirty())
+            if (!live || mine !== turn) return
             if (answer) {
                 setOthers(Array.isArray(answer.others) ? answer.others : [])
                 const known = versionNumber(knownVersion(projectId))
@@ -35,11 +39,17 @@ export function usePresence({projectId, isDirty, onNewerVersion, interval = PRES
             timer = setTimeout(beat, interval)
         }
         beat()
-        const onLeave = () => leavePresence(projectId)
+        // Back on this page (a phone stops the timers of a page that is not shown) or back online: ask at once, so nobody draws on an old version
+        const onReturn = () => document.visibilityState !== 'hidden' && beat(),
+            onLeave = () => leavePresence(projectId)
+        document.addEventListener('visibilitychange', onReturn)
+        addEventListener('online', onReturn)
         addEventListener('pagehide', onLeave)
         return () => {
             live = false
             clearTimeout(timer)
+            document.removeEventListener('visibilitychange', onReturn)
+            removeEventListener('online', onReturn)
             removeEventListener('pagehide', onLeave)
             leavePresence(projectId)
         }

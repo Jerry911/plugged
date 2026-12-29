@@ -3,6 +3,7 @@
 // Getting drawings in and out: PDF export, printing and the import of an Eendraadschema.be (.eds) file.
 import {readFileSync} from 'node:fs'
 import {strFromU8, unzipSync} from 'fflate'
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {test, expect, t} from './fixtures.js'
 import {edsFile, node, project, withCircuit} from './data.js'
 
@@ -25,6 +26,22 @@ test.describe('PDF and printing', () => {
         expect(pages(pdf)).toBe(3) // 2 eendraadschema sheets + 1 plattegrond
         // the temporary export sheets are removed again
         await expect(page.locator('.export svg.sheet')).toHaveCount(0)
+    })
+    test('the PDF has the characters of the schema: Δ, Ω, the arrows and names with accents', async ({page, app, backend}) => {
+        const circuits = Array.from({length: 40}, (_, i) => node('K' + i, 'kring', [node('s' + i, 'stopcontact')], {p: {polen: 2, amp: 16}}))
+        await app.open(
+            backend,
+            withCircuit({
+                footer: {titel: 'Villa', eigenaar: 'Zoë Çelik', aardingsweerstand: '25'},
+                een: [{id: 'e1', name: 'Blad 1', tree: [node('A', 'aansluiting', [node('B', 'bord', circuits)], {p: {bescherming: 'differentieel', delta: 300, amp: 40, polen: 4}})]}],
+            }),
+        )
+        const [download] = await Promise.all([page.waitForEvent('download'), pdfButton(page).click()]),
+            pdf = await getDocument({data: new Uint8Array(readFileSync(await download.path())), verbosity: 0}).promise,
+            text = (await (await pdf.getPage(1)).getTextContent()).items.map((item) => item.str)
+        expect(text).toEqual(expect.arrayContaining(['Δ300mA', 'Zoë Çelik', t('sheet.continuedOn', {number: 2})]))
+        expect(text.join(' ')).toContain('Ω')
+        expect(t('sheet.continuedOn', {number: 2})).toContain('→')
     })
     test('without a title the file is called schema.pdf', async ({page, app, backend}) => {
         await app.open(backend, project({footer: {}}))

@@ -4,13 +4,14 @@
 import {BoardSheet} from '../oneWire/BoardSheet.jsx'
 import {SituationSheet} from '../situation/SituationSheet.jsx'
 import {sheetPlan} from '../../model/boardLayout.js'
+import {addPdfFont, inPdfFont} from './pdfFonts.js'
 
 /** All sheets of the project, rendered for the PDF and for printing (see styles/print.css). `className`: where they are (off screen by default). */
 export const AllSheets = ({project, className = 'export'}) => (
     <div className={className}>
         {sheetPlan(project).map((sheet) =>
             sheet.kind === 'een' ? (
-                <BoardSheet key={sheet.number} project={project} board={sheet.board} slice={sheet.slice} number={sheet.number} total={sheet.total} />
+                <BoardSheet key={sheet.number} project={project} page={sheet.page} board={sheet.board} slice={sheet.slice} number={sheet.number} total={sheet.total} />
             ) : (
                 <SituationSheet key={sheet.number} project={project} page={sheet.page} number={sheet.number} total={sheet.total} />
             ),
@@ -28,9 +29,10 @@ export async function buildPdf(container) {
     const [{jsPDF}, {svg2pdf}] = await Promise.all([import('jspdf'), import('svg2pdf.js')]),
         sheets = container.querySelectorAll('svg.sheet'),
         pdf = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4'})
+    await addPdfFont(pdf)
     for (let index = 0; index < sheets.length; index++) {
         if (index) pdf.addPage()
-        await svg2pdf(sheets[index], pdf, {x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT})
+        await svg2pdf(inPdfFont(sheets[index]), pdf, {x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT})
     }
     return pdf
 }

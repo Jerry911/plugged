@@ -492,6 +492,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                             <div style={{width: `${Math.max(zoom, 1) * 100}%`, position: 'relative'}}>
                                 <BoardSheet
                                     project={project}
+                                    page={sheet.page}
                                     board={sheet.board}
                                     slice={sheet.slice}
                                     number={sheet.number}
@@ -507,6 +508,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                                     <div id="eds-drop-preview" style={{position: 'absolute', inset: 0, background: '#fff', pointerEvents: 'none', zIndex: 2}}>
                                         <BoardSheet
                                             project={project}
+                                            page={dropPreview.sheet.page}
                                             board={dropPreview.sheet.board}
                                             slice={dropPreview.sheet.slice}
                                             number={sheet.number}

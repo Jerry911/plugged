@@ -137,6 +137,11 @@ body:has(.bottomnav):has(.side .props) {
     color: var(--text)
 }
 
+/* (the themes give the tabs of the top bar a softer colour; here all rows are alike) */
+#more-menu button {
+    color: var(--text)
+}
+
 .moremenu-panel button.on {
     background: var(--select);
     font-weight: 600
@@ -149,12 +154,24 @@ body:has(.bottomnav):has(.side .props) {
 }
 
 .moremenu-language {
-    padding: 6px 4px 2px
+    position: relative;
+    display: block
 }
 
-.moremenu-language select {
+/* over the picker, so the whole row opens it; its text starts where that of the other rows does */
+.moremenu-language .ico {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--btn-icon);
+    pointer-events: none
+}
+
+.moremenu-panel .moremenu-language select {
     width: 100%;
-    min-height: 38px
+    min-height: 40px;
+    padding-left: 29px
 }
 
 /* ---- a page of the work ---- */

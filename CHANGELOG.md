@@ -11,6 +11,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ### Fixed
 
+- The menu (⋯) on a phone: the language has an icon and lines up with the other rows.
 - Kaderinfo: on a phone or tablet *Isolatieweerstand* and *Aardingsweerstand* now take `>50` or `<0,5` too, as it stands on an inspection report. They opened the number keypad, which has no > and <.
 - A unit typed along as `50M ohm`, `50 M` or with the other Ω sign is no longer printed twice in the title block.
 - Controleer and Naar keuring: an earth resistance with a sign is read as such: `<100` is below 100 Ω (it was reported as too high), and `>30` is above 30 Ω (it passed as 30).

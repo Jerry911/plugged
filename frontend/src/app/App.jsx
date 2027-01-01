@@ -1095,7 +1095,14 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
     // the language, Info, Account and signing out: at the right of the bar, or in its menu
     const barRest = (
         <>
-            <LanguageSelect />
+            {narrowScreen ? (
+                <span className="moremenu-language">
+                    <Icon name="language" size={18} />
+                    <LanguageSelect />
+                </span>
+            ) : (
+                <LanguageSelect />
+            )}
             <button id="tab-info" className={tab === INFO_TAB ? 'on' : ''} title={t('tabs.infoTitle')} onClick={() => setTab(INFO_TAB)}>
                 <Icon name="info" size={18} /> <span className="bar-text minor">{t('tabs.info')}</span>
             </button>

@@ -82,6 +82,9 @@ test.describe('a phone', () => {
         await page.locator('#btn-more').tap()
         await expect(page.locator('#tab-wire')).toHaveText(t('tabs.wiringShort'))
         await expect(page.locator('#tab-account .bar-text')).toBeVisible()
+        // every row has its icon, the language too
+        await expect(page.locator('#more-menu button:not(:has(.ico))')).toHaveCount(0)
+        await expect(page.locator('#more-menu .moremenu-language .ico')).toBeVisible()
         await page.locator('#btn-more').tap()
         await expect(page.locator('#tab-wire')).toHaveCount(0)
         // nothing is wider than the screen

@@ -1,0 +1,89 @@
+# The Docker image of Plugged, built by GitHub and published as ghcr.io/jerry911/plugged:
+#   - a push to main (or master): `latest`, and the version of backend/pom.xml (1.2.0 and 1.2) when that version has no image yet
+#   - a push to develop: `develop`, what comes in the next release
+#   - a pull request: tested and built, nothing is published
+# An image is only published when the tests of the backend and the frontend pass.
+name: Docker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+# a newer push to the same branch replaces the build that is still running
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
+      # the tests of the backend and the frontend; without the end-to-end tests in a browser
+      - run: mvn -B -ntp -f backend/pom.xml package -Dfrontend.e2e.skip=true
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && contains(fromJSON('["refs/heads/main", "refs/heads/master", "refs/heads/develop"]'), github.ref) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: tags
+        name: The version of backend/pom.xml and the tags of the image
+        run: |
+          # (the name of an image is in lower case)
+          image=$(echo "ghcr.io/$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          version=$(tr -d '\r' < backend/pom.xml | sed -n 's:^    <version>\([^<]*\)</version>:\1:p' | head -1)
+          [ -n "$version" ] || { echo "::error::No <version> found in backend/pom.xml"; exit 1; }
+          case "$GITHUB_REF_NAME" in
+            main|master)
+              tags="$image:latest"
+              # a version stays the image it was released with
+              if [ "$PUBLISH" = true ] && ! docker buildx imagetools inspect "$image:$version" >/dev/null 2>&1; then
+                tags="$tags,$image:$version,$image:${version%.*}"
+              fi ;;
+            develop)
+              tags="$image:develop"
+              version="$version-develop-${GITHUB_SHA::7}" ;;
+            *)
+              tags="$image:test" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "$version: $tags (published: $PUBLISH)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          # a PC or NAS, and a Raspberry Pi or other ARM computer
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ steps.tags.outputs.version }}
+          tags: ${{ steps.tags.outputs.tags }}
+          push: ${{ env.PUBLISH == 'true' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

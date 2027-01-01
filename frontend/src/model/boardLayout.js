@@ -9,12 +9,17 @@
 //   {kind: 'rect', x, y, w, h, id}  {kind: 'circ', x, y, r}
 //   {kind: 'hit', ...} / {kind: 'stem', ...}                                   click area / drag & drop latch zone of a circuit (editor only)
 // `id` links a drawn item to its element of the tree (click to select).
+import {differentialNote, differentialProperties} from './differentialValues.js'
 import {placedShapesOf, socketStackOf} from '../symbols/symbolShapes.js'
 import {pathPoints} from '../symbols/pathPoints.js'
 import {symbolName, typeOf} from '../symbols/symbolLibrary.js'
 import {getLocale, t} from '../i18n/translate.js'
 import {circuitLength, lengthText} from './calculations.js'
 import {flatten, newId} from './tree.js'
+import {pageTitle} from './pageTitle.js'
+import {duplexPartsOf, duplexTitle, planPaperOf} from './planPaper.js'
+import {mergeLegendSheetEntries, projectNonStandardEntries, sheetLegendFor} from './legend.js'
+import {circuitMarks, placeableNodes} from './project.js'
 
 // The full size of the drawing, which is also its smallest: its smallest text (13 units, also the details) is then as large as the titles of
 // the footer (2.2 mm), so a printed sheet stays readable. At this size a circuit with the maximum of 8 points (each with a name and a count)
@@ -82,6 +87,10 @@ const withRoom = (base, room, work) => {
 
 /** Elements drawn as a box with their own circuits inside (a domotics cabinet, a sub board). */
 export const BOX_TYPES = new Set(['domotica', 'subbord'])
+// The rail of a differentieel that groups circuits: only in the layout (see groupAsCircuit), never an element of the project. It is laid out
+// like a box with the circuits on top of it, but drawn as a bus.
+const RAIL = 'rail'
+const holdsCircuits = (node) => BOX_TYPES.has(node.type) || node.type === RAIL
 const textWidth = (text) => String(text || '').length * 6.6
 
 // Details of an element (brand, type, serial number, Pmax, Umax, ...): one line per entry. Lines are separated by Enter (a real new line)
@@ -103,12 +112,12 @@ export const circuitLetter = (index) =>
 export const circuitInfo = (properties = {}) =>
     [(properties.curve || '') + (properties.amp || ''), properties.polen ? properties.polen + 'P' : '', properties.kabel || ''].filter(Boolean).join(' ')
 
-/** The first circuit letter that is not used yet in the tree. */
+/** The first circuit letter that is not used yet in the tree (or the trees of all pages together: a letter is one circuit of the house). */
 export const nextCircuitLetter = (tree) => {
     const used = new Set(
         flatten(tree)
             .filter((node) => node.type === 'kring')
-            .map((node) => node.label),
+            .map((node) => node.label?.trim().toUpperCase()),
     )
     let index = 0
     while (used.has(circuitLetter(index))) index++
@@ -163,12 +172,15 @@ export const breakerItem = (project, typeKey, x, y, extra = {}) => ({
 })
 
 /**
- * A differentieel either groups circuits (it has none under it yet, or circuits: they are drawn side by side and the differentieel itself is
- * not drawn) or is a circuit of its own: a breaker with what it feeds under it (sub boards, elements, another differentieel). The main line
- * (a board under it) is not a circuit.
+ * A differentieel either groups circuits (see isDiffGroup; one with nothing under it yet is not drawn) or is a circuit of its own: a breaker
+ * with what it feeds under it (sub boards, elements, another differentieel). The main line (a board under it) is not a circuit.
  */
 export const isDiffCircuit = (node) =>
     node.type === 'diff' && node.children.length > 0 && !node.children.some((child) => child.type === 'kring' || child.type === 'bord')
+
+/** A differentieel that groups circuits: it is drawn as a breaker on the bus with a rail of its own above it, and its circuits on that rail. */
+export const isDiffGroup = (node) =>
+    node.type === 'diff' && node.children.some((child) => child.type === 'kring') && !node.children.some((child) => child.type === 'bord')
 
 const curveText = (curve) => t('board.curve', {curve})
 const typeText = (type) => t('board.diffType', {type})
@@ -190,6 +202,14 @@ export const differentialSpecs = (properties = {}, info = '') =>
               properties.diffType ? typeText(properties.diffType) : '',
           ].filter(Boolean)
         : [info].filter(Boolean)
+
+// the lines of an element that is a differentieel (or a circuit protected by one): with properties, those, completed from its text and with
+// what the text says more; without, its text as it is
+const specsOfDifferential = (node) => {
+    const properties = node.p || {}
+    if (!(node.type === 'diff' || node.diff) || !(properties.delta || properties.amp)) return differentialSpecs(properties, node.info)
+    return [...differentialSpecs(differentialProperties(node)), differentialNote(node)].filter(Boolean)
+}
 
 const lineItem = (x1, y1, x2, y2) => ({kind: 'line', x1, y1, x2, y2}),
     textItem = (x, y, text, options = {}) => ({kind: 'text', x, y, text, ...options})
@@ -291,6 +311,7 @@ export const connectionReach = (shapes) => {
 // how far what hangs under a point (count, name, details) reaches below its line: see drawNode; a box (sub board) reaches 25 below its line,
 // a breaker on the line its specs and cable (see drawInlineBreaker)
 const textBelow = (node) => {
+    if (node.type === RAIL) return 4
     if (BOX_TYPES.has(node.type)) return 26
     if (node.type === 'kring' || node.type === 'diff') return 28 + 13 * Math.max(0, inlineSpecs(node).length - 1)
     const counted = Number(node.p?.aantal) > 1
@@ -303,7 +324,7 @@ const ownHeight = (node) => {
 }
 // A sub board needs the room of its circuits, which are drawn like the circuits on the bus: measure them (at least 300 for a board with circuits)
 const elementHeight = (project, node) =>
-    BOX_TYPES.has(node.type)
+    holdsCircuits(node)
         ? node.children.length
             ? Math.max(300, 30 - drawNode(project, node, 0, 0, []).top)
             : 100
@@ -324,7 +345,7 @@ function drawStack(project, children, stemX, y, out, stubLength, numbered, first
         used += elementHeight(project, child)
         lastY = childY
         out.push(lineItem(stemX, childY, stemX + stubLength, childY))
-        if (numbered) out.push(textItem(stemX - 4, childY - 10, child.p?.nr || String(firstNumber + index), {fontSize: 13, anchor: 'end'}))
+        if (numbered && child.type !== RAIL) out.push(textItem(stemX - 4, childY - 10, child.p?.nr || String(firstNumber + index), {fontSize: 13, anchor: 'end'}))
         const extent = drawNode(project, child, stemX + stubLength, childY, out)
         right = Math.max(right, extent.right)
         top = Math.min(top, extent.top)
@@ -397,7 +418,7 @@ const inlineSpecs = (node) => {
     const properties = node.p || {},
         specs =
             node.type === 'diff' || (node.type === 'kring' && isDifferentialProtection(properties))
-                ? differentialSpecs(properties, node.info)
+                ? specsOfDifferential(node)
                 : properties.amp
                   ? [ratingText(properties.polen, properties.amp), properties.curve ? curveText(properties.curve) : '']
                   : [node.info]
@@ -446,42 +467,54 @@ const differentialAsCircuit = (node) => ({
     p: {...node.p, bescherming: 'automatisch'},
     children: node.children,
 })
+// A differentieel that groups circuits is drawn the same way, with its circuits on a rail above its breaker (as in fig. 3.1 of the AREI).
+const groupAsCircuit = (node) => ({...differentialAsCircuit(node), children: [{id: node.id + '~rail', type: RAIL, groupId: node.id, label: '', info: '', children: node.children}]})
 // an anonymous circuit without breaker around one element (its id ends with '~': it has no properties and no click area)
 const anonymousCircuit = (node) => ({id: node.id + '~', type: 'kring', label: '', info: '', p: {bescherming: 'geen'}, children: [node]})
 // elements that are not drawn themselves: the circuits under them are (an empty element of the insert buttons keeps the circuits under it visible)
 const TRANSPARENT_TYPES = ['diff', 'zekering', 'hoofdschakelaar', 'leeg', 'overspanning']
 
-// The circuits under a bus or a sub board, in drawing order. A sub board (or, in a sub board, any other element) directly under it is drawn as
-// an anonymous circuit without breaker; a differentieel that groups circuits is not drawn itself.
+// The circuits under a bus, a sub board or the rail of a differentieel, in drawing order. A sub board (or, in a sub board or on a rail, any
+// other element) directly under it is drawn as an anonymous circuit without breaker.
 const circuitsOf = (parent, inBoard = false) =>
     parent.children.flatMap((child) => {
         if (child.type === 'kring') return [child]
         if (child.type === 'subbord') return [anonymousCircuit(child)]
         if (isDiffCircuit(child)) return [differentialAsCircuit(child)]
+        if (isDiffGroup(child)) return [groupAsCircuit(child)]
         if (TRANSPARENT_TYPES.includes(child.type)) return circuitsOf(child, inBoard)
         return inBoard ? [anonymousCircuit(child)] : []
     })
 
-// A box element (sub board, domotics): a rectangle with its title, its circuits drawn above it like the circuits on the bus.
+// A box element (sub board, domotics): a rectangle with its title, its circuits drawn above it like the circuits on the bus. The rail of a
+// differentieel is drawn like the bus instead: a thick line, from the stem of the differentieel on.
 function drawBox(project, node, x, y, out) {
-    const title = node.p?.tekst || node.label || symbolName(typeOf(project, node.type))
+    const rail = node.type === RAIL,
+        // how far the edge the circuits stand on lies above the line that feeds the box
+        edge = rail ? 0 : 25,
+        title = rail ? '' : node.p?.tekst || node.label || symbolName(typeOf(project, node.type))
     let nextX = x + 14,
-        top = y - 26
+        top = y - edge - 1
     // The circuits of a sub board are laid out by layoutCircuit(), exactly like the circuits on the bus (breaker, specs, plaatsing, in buis,
     // numbers of the elements, click area and latch zone), and moved so that their stem starts on the top edge of the board.
     // the circuits of the board stand on its top edge: that much higher above the bus of the sheet, and with that much less room above them
-    const base = circuitBase + 25 - y
+    const base = circuitBase + edge - y
     circuitsOf(node, true).forEach((circuit) => {
         const layout = withRoom(base, NESTED_HEIGHT - base, () => layoutCircuit(project, circuit)),
             bounds = layout.items.map(itemBounds).filter(Boolean),
             left = Math.min(...bounds.map((box) => box[0]), 0),
             right = Math.max(layout.w, ...bounds.map((box) => box[2])),
             dx = nextX - left,
-            dy = y - 25
+            dy = y - edge
         layout.items.forEach((item) => out.push(shiftItem(item, dx, dy)))
         top = Math.min(top, dy + layout.minY)
         nextX = dx + right + ELEMENT_GAP
     })
+    if (rail) {
+        // as thick as the bus (5); a click on it selects the differentieel
+        out.push({kind: 'rect', x: x - BRANCH_STUB, y: y - 1, w: nextX - x + BRANCH_STUB, h: 2, fill: 1, id: node.groupId})
+        return {right: nextX, top, bottom: y + 4}
+    }
     const width = Math.max(100, textWidth(title) * 1.4 + 30, node.children.length ? nextX - x - ELEMENT_GAP + 16 : 0)
     out.push(
         {kind: 'rect', x, y: y - 25, w: width, h: 50, id: node.id},
@@ -496,7 +529,7 @@ function drawNode(project, node, x, y, out) {
         properties = node.p || {},
         label = node.label || ''
     if (node.type === 'kring' || node.type === 'diff') return drawInlineBreaker(project, node, x, y, out)
-    if (BOX_TYPES.has(node.type)) return drawBox(project, node, x, y, out)
+    if (holdsCircuits(node)) return drawBox(project, node, x, y, out)
     const stackedSockets = socketStackOf(symbolType, properties)?.hor,
         shapes = placedShapesOf(symbolType, properties),
         countText = Number(properties.aantal) > 1 && !stackedSockets ? 'x' + properties.aantal : '',
@@ -584,7 +617,7 @@ export function layoutCircuit(project, node) {
         specs = unprotected
             ? []
             : differential
-              ? differentialSpecs(properties, node.info)
+              ? specsOfDifferential(node)
               : properties.amp
                 ? [ratingText(properties.polen, properties.amp), properties.curve ? curveText(properties.curve) : null]
                 : [node.info || null],
@@ -753,8 +786,8 @@ function layoutBus(project, nodes) {
 // How wide a circuit can be on a sheet of its own: a high circuit makes the sheet smaller anyway (sheetScale), which leaves more room in width.
 const widthFor = (height) => DRAWING_WIDTH / Math.min(MM_PER_UNIT, DRAWING_HEIGHT / (height + HEAD_DEPTH)) - BUS_START_X - CIRCUIT_SPACING
 
-const isBox = (node) => BOX_TYPES.has(node.type) && node.children.length > 0
-// does the drawing under `node` hold a box (sub board, domotics) with circuits?
+const isBox = (node) => holdsCircuits(node) && node.children.length > 0
+// does the drawing under `node` hold a box (sub board, domotics, the rail of a differentieel) with circuits?
 const holdsBox = (node) => node.children.some((child) => isBox(child) || holdsBox(child))
 // the circuits of the outermost box under `node` (where `node` can be cut), or none
 const cutPoints = (node) => {
@@ -861,27 +894,78 @@ export function sheetSlices(board) {
 }
 
 /**
- * Every printed sheet of the project: [{kind: 'een' | 'sit' | 'wire', page, board, slice, number, total}].
+ * Every printed sheet of the project: [{kind: 'een' | 'sit' | 'wire' | 'legend' | 'blank', page, board, slice, paper, kinds, title, duplexPart, entries, number, total}].
  * `perTab`: number the eendraad sheets and the situatieschema pages separately (as shown in their own tab: Blad 6/6 and Blad 1/1);
- * otherwise one continuous numbering over all printed sheets (PDF export). A page of the bedradingsschema with nothing on it is not printed (every
- * project has one, most never use it); in its own tab it still counts.
+ * otherwise one continuous numbering over all printed sheets (PDF export), following project.planStyle.paper ('a4', 'duplex', 'a3') and
+ * adding a final "Legende" sheet when symbols outside AREI Table 2.23 are used on the eendraadschema or did not fit on their plan.
+ * A page of the bedradingsschema with nothing on it is not printed (every project has one, most never use it); in its own tab it still counts.
  */
 export function sheetPlan(project, perTab = false) {
-    const plan = [
-        ...project.een.flatMap((page) => {
+    if (perTab) {
+        const plan = [
+            ...project.een.flatMap((page) => {
+                const board = layoutBoard(project, page)
+                return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice}))
+            }),
+            ...project.sit.map((page) => ({kind: 'sit', page})),
+            ...(project.wire || []).map((page) => ({kind: 'wire', page})),
+        ]
+        const counted = {},
+            totals = {}
+        plan.forEach((sheet) => (totals[sheet.kind] = (totals[sheet.kind] || 0) + 1))
+        return plan.map((sheet) => ({...sheet, number: (counted[sheet.kind] = (counted[sheet.kind] || 0) + 1), total: totals[sheet.kind]}))
+    }
+
+    const paper = planPaperOf(project),
+        nodes = placeableNodes(project),
+        marks = circuitMarks(project),
+        plan = project.een.flatMap((page) => {
             const board = layoutBoard(project, page)
-            return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice}))
-        }),
-        ...project.sit.map((page) => ({kind: 'sit', page})),
-        ...(project.wire || [])
-            .filter((page) => perTab || page.walls?.length || page.items?.length || page.wires?.length || page.boxes?.length)
-            .map((page) => ({kind: 'wire', page})),
-    ]
-    if (!perTab) return plan.map((sheet, index) => ({...sheet, number: index + 1, total: plan.length}))
-    const counted = {},
-        totals = {}
-    plan.forEach((sheet) => (totals[sheet.kind] = (totals[sheet.kind] || 0) + 1))
-    return plan.map((sheet) => ({...sheet, number: (counted[sheet.kind] = (counted[sheet.kind] || 0) + 1), total: totals[sheet.kind]}))
+            return sheetSlices(board).map((slice) => ({kind: 'een', page, board, slice, paper: 'a4'}))
+        })
+
+    for (const page of project.sit) {
+        const parts = paper === 'duplex' ? duplexPartsOf(project, page, nodes) : null
+        if (parts) {
+            // The front of a recto-verso floor plan must land on an odd PDF page so front and back share one physical sheet of paper.
+            if (plan.length % 2 === 1) plan.push({kind: 'blank', paper: 'a4'})
+            parts.forEach((part, index) =>
+                plan.push({
+                    kind: 'sit',
+                    page,
+                    paper: 'a4',
+                    kinds: part.kinds,
+                    duplexPart: part.id,
+                    title: duplexTitle(page, part.id),
+                    ...(index === 0 ? {recto: true} : {}),
+                }),
+            )
+        } else {
+            plan.push({kind: 'sit', page, paper: paper === 'a3' ? 'a3' : 'a4', kinds: null, title: pageTitle(page)})
+        }
+    }
+
+    for (const page of project.wire || [])
+        if (page.walls?.length || page.items?.length || page.wires?.length || page.boxes?.length) plan.push({kind: 'wire', page, paper: 'a4'})
+
+    // Collect what already fits in each plan sheet's legend so we only add a final "Legende" sheet when something outside Table 2.23 is missing.
+    const covered = new Set(),
+        unplaced = []
+    for (const sheet of plan) {
+        if (sheet.kind !== 'sit') continue
+        const result = sheetLegendFor(project, sheet.page, {paper: sheet.paper, kinds: sheet.kinds, title: sheet.title, nodes, marks})
+        result.covered.forEach((key) => covered.add(key))
+        unplaced.push(...result.unplaced)
+    }
+    const nonStandard = projectNonStandardEntries(project, nodes)
+    if (unplaced.length || nonStandard.some((entry) => !covered.has(entry.key))) {
+        const entries = mergeLegendSheetEntries(nonStandard, unplaced)
+        if (entries.length) plan.push({kind: 'legend', paper: 'a4', entries})
+    }
+
+    const total = plan.filter((sheet) => sheet.kind !== 'blank').length
+    let number = 0
+    return plan.map((sheet) => (sheet.kind === 'blank' ? {...sheet, number: null, total} : {...sheet, number: ++number, total}))
 }
 
 

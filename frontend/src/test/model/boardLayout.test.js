@@ -28,6 +28,7 @@ import {
     PLACEMENT_WIDTH,
     placementOf,
     isDiffCircuit,
+    isDiffGroup,
     connectionReach,
 } from '../../model/boardLayout.js'
 import {typeOf} from '../../symbols/symbolLibrary.js'
@@ -180,16 +181,16 @@ test('nested kring is transparent', () => {
     const c = layoutCircuit(baseProject(), kring('K', [node('k2', 'kring', [node('m', 'motor'), node('b', 'bel')])]))
     expect(syms(c.items)).toHaveLength(2)
 })
-test('layoutBoard finds the bus through the chain, flattens differentials and ignores other children', () => {
+test('layoutBoard finds the bus through the chain, draws a differentieel with its circuits as one circuit and ignores other children', () => {
     const t = tree([node('D', 'diff', [kring('K1'), kring('K2')]), kring('K3'), node('E', 'aarding'), node('Z', 'zekering', [kring('K4')])])
     const p = proj(t),
         b = layoutBoard(p, p.een[0])
-    expect(b.circuits.map((c) => c.node.id)).toEqual(['K1', 'K2', 'K3', 'K4'])
+    expect(b.circuits.map((c) => c.node.id)).toEqual(['D', 'K3', 'K4'])
     expect(b.bus.id).toBe('B')
     expect(b.head).toMatchObject({kwh: true, main: 'differentieel', ground: true})
     expect(b.circuits[0].x).toBe(BUS_START_X)
     b.circuits.slice(1).forEach((c, i) => expect(c.x).toBe(b.circuits[i].x + b.circuits[i].w + CIRCUIT_SPACING))
-    expect(b.end).toBe(b.circuits[3].x + b.circuits[3].w + CIRCUIT_SPACING)
+    expect(b.end).toBe(b.circuits[2].x + b.circuits[2].w + CIRCUIT_SPACING)
 })
 test('a differentieel that feeds sub boards is drawn as one layoutCircuit with a breaker; a plain sub layoutBoard is an anonymous layoutCircuit', () => {
     const d = node('D', 'diff', [node('S', 'subbord', [kring('U')]), node('S2', 'subbord')], {label: 'ZB', info: '2P C40 30mA type A', p: {kabel: 'XVB Cca 3G6'}})
@@ -205,7 +206,7 @@ test('a differentieel that feeds sub boards is drawn as one layoutCircuit with a
     expect(c.items.filter((i) => i.kind === 'rect' && ['S', 'S2'].includes(i.id))).toHaveLength(2)
     expect(b.circuits[1].items.some((i) => i.breaker)).toBe(false)
 })
-test('a differentieel with circuits under it only groups them; one without circuits is a layoutCircuit; an empty one is not drawn', () => {
+test('a differentieel with circuits under it groups them; one without circuits is a layoutCircuit; an empty one is not drawn', () => {
     const group = node('G', 'diff', [kring('K1'), node('S', 'subbord')]),
         own = node('O', 'diff', [node('m', 'motor')]),
         chain = node('C', 'diff', [node('C2', 'diff', [node('m2', 'motor')])]),
@@ -215,12 +216,57 @@ test('a differentieel with circuits under it only groups them; one without circu
     expect(isDiffCircuit(chain)).toBe(true)
     expect(isDiffCircuit(empty)).toBe(false)
     expect(isDiffCircuit(node('M', 'diff', [node('B', 'bord')]))).toBe(false)
+    expect([group, own, chain, empty, node('M', 'diff', [node('B', 'bord')])].map(isDiffGroup)).toEqual([true, false, false, false, false])
     const p = proj(tree([group, own, chain, empty])),
         b = layoutBoard(p, p.een[0])
-    expect(b.circuits.map((c) => c.node.id)).toEqual(['K1', 'S~', 'O', 'C'])
+    expect(b.circuits.map((c) => c.node.id)).toEqual(['G', 'O', 'C'])
     // the element hangs under its differentieel; a differentieel under a differentieel is a second breaker in series
-    expect(syms(b.circuits[2].items)).toHaveLength(1)
-    expect(b.circuits[3].items.filter((i) => i.breaker)).toHaveLength(2)
+    expect(syms(b.circuits[1].items)).toHaveLength(1)
+    expect(b.circuits[2].items.filter((i) => i.breaker)).toHaveLength(2)
+})
+describe('a differentieel that groups circuits is drawn: its breaker with its specs on the bus and its circuits on a rail above it', () => {
+    const p30 = {polen: 4, amp: 40, delta: 30, diffType: 'A'}
+    const railOf = (items, id = 'D') => items.find((i) => i.kind === 'rect' && i.id === id)
+    test('the breaker, the specs and the rail', () => {
+        const p = proj(tree([node('D', 'diff', [kring('K1', [node('s', 'stopcontact')]), kring('K2'), node('S', 'subbord')], {label: 'D1', p: p30}), kring('K3')])),
+            b = layoutBoard(p, p.een[0]),
+            [group] = b.circuits
+        expect(b.circuits.map((c) => c.node.id)).toEqual(['D', 'K3'])
+        expect(texts(group.items).map((x) => x.text)).toEqual(expect.arrayContaining(['D1', 'Δ30mA', '4P - 40A', 'Type A']))
+        // its own breaker and those of its two circuits; the sub board has none
+        expect(group.items.filter((i) => i.breaker)).toHaveLength(3)
+        const rail = railOf(group.items),
+            hitAreas = group.items.filter((i) => i.kind === 'hit' && i.id !== 'D')
+        // the circuits stand on the rail, within its ends
+        expect(hitAreas.map((i) => i.id)).toEqual(['K1', 'K2'])
+        hitAreas.forEach((area) => {
+            expect(area.y + area.h - 6).toBeCloseTo(rail.y + 1)
+            expect(area.x).toBeGreaterThanOrEqual(rail.x)
+            expect(area.x + area.w).toBeLessThanOrEqual(rail.x + rail.w)
+        })
+        // the rail is no point of a circuit: no number next to the stem of the differentieel
+        expect(texts(group.items).filter((x) => x.text === '1' && x.y > rail.y - 12)).toHaveLength(0)
+        // the elements of the project are untouched
+        expect(flatten(p.een[0].tree).find((n) => n.id === 'D').children.map((n) => n.id)).toEqual(['K1', 'K2', 'S'])
+    })
+    test('also on a sub board', () => {
+        const p = proj(tree([kring('K', [node('SB', 'subbord', [node('D', 'diff', [kring('K1')], {p: p30})])])])),
+            [circuit] = layoutBoard(p, p.een[0]).circuits
+        expect(texts(circuit.items).map((x) => x.text)).toContain('Δ30mA')
+        expect(railOf(circuit.items).y).toBeLessThan(circuit.items.find((i) => i.kind === 'rect' && i.id === 'SB').y)
+    })
+    test('a group that is too wide for a sheet is cut into parts; every part shows the differentieel', () => {
+        const wide = Array.from({length: 8}, (_, i) => kring('K' + i, [node('m' + i, 'stopcontact', [node('n' + i, 'stopcontact', [node('o' + i, 'stopcontact', [node('q' + i, 'stopcontact')])])])])),
+            p = proj(tree([node('D', 'diff', wide, {p: p30})])),
+            parts = layoutBoard(p, p.een[0]).circuits
+        expect(parts.length).toBeGreaterThan(1)
+        parts.forEach((part) => {
+            expect(part.node.id).toBe('D')
+            expect(texts(part.items).map((x) => x.text)).toContain('Δ30mA')
+            expect(sheetScale(part.w + 60, -part.minY)).toBeCloseTo(sheetScale(1, -part.minY), 2)
+        })
+        expect(parts.flatMap((part) => part.items.filter((i) => i.kind === 'hit' && i.id !== 'D').map((i) => i.id))).toEqual(wide.map((circuit) => circuit.id))
+    })
 })
 test('a layoutCircuit or differentieel under another one is a breaker on the line: lying on its side, with name above and specs under it', () => {
     const c = layoutCircuit(baseProject(), kring('AC', [node('K2', 'kring', [node('V', 'subbord')], {label: 'K2', p: {polen: 4, amp: 40, curve: 'C', kabel: 'XVB Cca 5G4'}})]))
@@ -731,4 +777,7 @@ test('in a sub board deep down a circuit bends into a next column when its point
     // on the bus of the sheet the same points stay straight (there the full height of a sheet at full size counts)
     const flat = proj(tree([kring('ZE', Array.from({length: n + 1}, (_, i) => node('ze' + i, 'stopcontact', [], {label: '', p: {aantal: i % 2 ? 2 : 1}})))]))
     expect(new Set(layoutBoard(flat, flat.een[0]).circuits[0].items.filter((item) => item.anchor === 'end').map((item) => item.x)).size).toBe(1)
+})
+test('a letter in use is in use in any case and with a space behind it', () => {
+    expect(nextCircuitLetter([kring('x', [], {}, {label: 'a'}), kring('y', [], {}, {label: 'B '})])).toBe('C')
 })

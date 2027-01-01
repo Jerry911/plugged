@@ -81,6 +81,7 @@ const STANDARD_SYMBOLS = [
     ['stopcontact_pekid|h', 1, [['socketHydro', 1]]],
     ['stopcontact2', 2, [['socket', 2], ['plateSocket', 2]]],
     ['stopcontact3', 3, [['socket', 3], ['plateSocket', 3]]],
+    ['stopcontact4', 4, [['socket', 4], ['plateSocket', 4]]],
     ['schakelaar', 1, [['switch', 1], ['rocker', 1]]],
     ['schakelaar2', 1, [['switch2p', 1], ['rocker', 1]]],
     ['wissel', 1, [['twoWay', 1], ['rocker', 1]]],

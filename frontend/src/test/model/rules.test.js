@@ -154,6 +154,42 @@ test('too many lichtpunten, including those behind a switch', () => {
     K.children[0].children.pop()
     expect(rule(p, 'kring.light')).toHaveLength(0)
 })
+test('a relay, dimmer or other module in the board only passes the current on: it does not count itself', () => {
+    const p = ok(),
+        K = get(p, 'K1'),
+        sockets = (count) => Array.from({length: count}, (_, i) => node('s' + i, 'stopcontact'))
+    // 8 sockets, two of them switchable: 8 points, not 10
+    K.children = [...sockets(6), node('r1', 'relais', [node('a', 'stopcontact')]), node('r2', 'relais', [node('b', 'stopcontact')])]
+    expect(rule(p, 'kring.stop')).toHaveLength(0)
+    K.children.push(node('c', 'stopcontact'))
+    expect(rule(p, 'kring.stop')[0].msg).toContain('9 stopcontacten')
+    // the lights behind one module are one group, whatever the module, also with a switch or a second module behind it
+    for (const type of ['relais', 'teleruptor', 'minuterie', 'dimmermodule', 'modulaire', 'klok']) {
+        K.children = [...sockets(7), node('m', type, [node('l1', 'lichtpunt'), node('sw', 'schakelaar', [node('l2', 'spot')]), node('m2', 'relais', [node('l3', 'led')])])]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+        K.children.push(node('l4', 'lichtpunt')) // without a switch: a point of its own
+        expect(rule(p, 'kring.stop')[0].msg, type).toContain('samen 9')
+    }
+    // a module may feed a socket: that is no switch without a light
+    K.children = [node('r', 'relais', [node('a', 'stopcontact')])]
+    expect(rule(p, 'switch.empty')).toHaveLength(0)
+    // and an oven behind a relay is alone on its circuit
+    K.children = [node('r', 'relais', [node('o', 'oven')])]
+    expect(rule(p, 'kring.dedicated')).toHaveLength(0)
+})
+test('a transformer, clock or domotics unit is an appliance on its own, not with something behind it', () => {
+    const p = ok(),
+        K = get(p, 'K1'),
+        sockets = Array.from({length: 7}, (_, i) => node('s' + i, 'stopcontact'))
+    for (const type of ['trafo', 'klok', 'domotica']) {
+        K.children = [...sockets, node('t', type)]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+        K.children = [...sockets, node('t', type), node('x', type)]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(1)
+        K.children = [...sockets, node('t', type, [node('l', 'led')])]
+        expect(rule(p, 'kring.stop'), type).toHaveLength(0)
+    }
+})
 test('dedicated appliances should have their own kring', () => {
     const p = ok(),
         K = get(p, 'K1')
@@ -467,6 +503,15 @@ describe('AREI Boek 1 (version 07)', () => {
         const i = rule(p, 'kring.stop')
         expect(i[0]).toMatchObject({level: 'error', nodeId: 'K1'})
         expect(i[0].msg).toContain('6 stopcontacten')
+        // an appliance that is one with the socket it hangs behind (a USB charger in the same frame) does not count itself; one that is not does
+        const u = ok()
+        get(u, 'K1').children = [...many('stopcontact', 7), node('U0', 'stopcontact', [node('USB', 'vrij', [], {p: {samen: true}})])]
+        expect(rule(u, 'kring.stop')).toHaveLength(0)
+        get(u, 'USB').p = {}
+        expect(rule(u, 'kring.stop')[0].msg).toContain('samen 9')
+        // only behind a socket: right under the circuit it is an appliance like any other
+        get(u, 'K1').children = [...many('stopcontact', 8), node('FREE', 'vrij', [], {p: {samen: true}})]
+        expect(rule(u, 'kring.stop')[0].msg).toContain('samen 9')
         // a circuit with only lights: a guideline, an info
         const q = ok()
         get(q, 'K2').children = many('lichtpunt', 9)
@@ -666,6 +711,10 @@ describe('AREI Boek 1 (version 07): what the schema states and the devices on it
         expect(rule(p, 'socket.earth')[0].msg).toMatch(/^2 /)
         expect(rule(p, 'socket.childSafe')[0]).toMatchObject({level: 'info'})
         expect(rule(p, 'socket.childSafe')[0].msg).toContain('K1')
+        // the double, triple and quadruple ones of the library have it
+        get(p, 'K1').children = [node('S2', 'stopcontact2'), node('S3', 'stopcontact3'), node('S4', 'stopcontact4')]
+        expect(rule(p, 'socket.childSafe')).toHaveLength(0)
+        expect(rule(p, 'socket.earth')).toHaveLength(0)
     })
 
     test('4.5 and 7.112: surge protection is advice, a PV installation gets its reminders', () => {
@@ -763,8 +812,8 @@ test('a socket is any symbol with socket properties, also an own one: a quadrupl
     // sockets on 1.5 mm² and behind 300 mA are found through the symbol too
     get(p, 'K1').info = 'B16 XVB Cca 3G1,5'
     expect(rule(p, 'kring.section').map((i) => i.nodeId)).toEqual(['K1'])
-    // a multiple socket is not asked to be child-safe; a single one without earth contact is reported
-    expect(rule(p, 'socket.childSafe')).toHaveLength(0)
+    // an own multiple socket without child protection is reported, as is a single one without earth contact
+    expect(rule(p, 'socket.childSafe')[0].msg).toMatch(/^9 /)
     get(p, 'K1').children = [node('b', 'custom:bare')]
     expect(rule(p, 'socket.earth')[0].nodeId).toBe('b')
     expect(rule(p, 'socket.childSafe')).toHaveLength(0)

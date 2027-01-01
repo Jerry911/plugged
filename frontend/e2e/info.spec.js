@@ -34,7 +34,7 @@ test.describe('Info page', () => {
             await app.open(backend)
             await page.locator('#tab-info').click()
             // the info page is loaded when it is first shown
-            await expect(page.locator('.shot img')).toHaveCount(14)
+            await expect(page.locator('.shot img')).toHaveCount(17)
             const sources = await page.locator('.shot img').evaluateAll((images) => images.map((image) => image.getAttribute('src')))
             for (const src of new Set(sources)) {
                 expect(src).toContain(`/info/${language}/`)
@@ -174,7 +174,7 @@ test.describe('Info page without an account', () => {
         await expect(page.locator('#info-page')).toBeVisible()
         await expect(page).toHaveURL(/#info$/)
         // everything is there, with its screenshots, the donate button and the source code
-        await expect(page.locator('#info-functies article.feature')).toHaveCount(13)
+        await expect(page.locator('#info-functies article.feature')).toHaveCount(15)
         await expect(page.locator('#donate-button')).toBeInViewport()
         await expect(page.locator('#donate-button')).toHaveAttribute('href', testInfo.donateUrl)
         await expect(page.locator('#source-link')).toHaveAttribute('href', 'https://github.com/Jerry911/plugged')

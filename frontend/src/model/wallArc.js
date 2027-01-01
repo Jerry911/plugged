@@ -50,6 +50,23 @@ export const pointOnWall = (wall, t) => {
     return {x: arc.cx + arc.r * Math.cos(angle), y: arc.cy + arc.r * Math.sin(angle)}
 }
 
+/** The line weight a wall without a thickness of its own is drawn with (mm on the sheet). */
+export const DEFAULT_THICKNESS = 1.6
+/** How thick a wall is on the sheet (mm): its own thickness `t`, else the standard line. */
+export const thicknessOf = (wall) => (Number(wall.t) > 0 ? Number(wall.t) : DEFAULT_THICKNESS)
+
+/** Half of what a wall takes on the sheet; standard = that of a wall without a thickness of its own (on A3 that line is wider too). */
+export const halfThickness = (wall, standard = DEFAULT_THICKNESS / 2) => (Number(wall.t) > 0 ? Number(wall.t) / 2 : standard)
+
+/** Where along the wall (0 at the first end, 1 at the second) the point of the wall nearest to `point` is. */
+export const positionOnWall = (wall, point) => {
+    const arc = arcOf(wall)
+    if (arc) return Math.max(0, Math.min(1, normalised(Math.atan2(point.y - arc.cy, point.x - arc.cx) - arc.start) / arc.sweep))
+    const dx = wall.x2 - wall.x1,
+        dy = wall.y2 - wall.y1
+    return Math.max(0, Math.min(1, ((point.x - wall.x1) * dx + (point.y - wall.y1) * dy) / (dx * dx + dy * dy || 1)))
+}
+
 /** The middle of the wall: where its bend handle is. */
 export const wallMiddle = (wall) => arcOf(wall)?.mid || chordOf(wall).mid
 

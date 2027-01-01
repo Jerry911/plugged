@@ -7,6 +7,7 @@ import Sheet from '../../components/Sheet.jsx'
 import {BUS_START_X, DRAWING_WIDTH, busPosition, sheetScale} from '../../model/boardLayout.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {earthLabel} from '../../model/measurements.js'
+import {pageTitle} from '../../model/pageTitle.js'
 
 const SELECTED_COLOUR = '#0a6cff'
 const FONT_FAMILY = 'Verdana, DejaVu Sans, sans-serif'
@@ -46,11 +47,14 @@ const DeleteButton = ({x, y, onDelete}) => {
 // symbols are drawn in a 24-unit box scaled by size/24: compensate so their stroke equals the connection lines
 const LINE_WIDTH = 2
 
+/** The element whose symbol is selected on the plan next to it (the same colour there: SituationSheet). */
+const COUNTERPART_COLOUR = '#e8890c'
+
 /**
  * One drawn item. `ghost` is the id of the element that is previewed while a symbol is dragged onto the drawing; `inGhostCircuit` draws the
  * whole item in blue (the elements of a circuit that is previewed).
  */
-const DrawnItem = ({item, selected, ghost, inGhostCircuit, onSelect, onDelete}) => {
+const DrawnItem = ({item, selected, counterpart, ghost, inGhostCircuit, onSelect, onDelete}) => {
     const isGhost = !!ghost && item.id === ghost,
         highlighted = isGhost || inGhostCircuit || (selected && item.id === selected),
         colour = highlighted ? SELECTED_COLOUR : '#000',
@@ -113,6 +117,9 @@ const DrawnItem = ({item, selected, ghost, inGhostCircuit, onSelect, onDelete}) 
                             strokeWidth="1"
                             strokeDasharray="4 3"
                         />
+                    )}
+                    {counterpart && item.id === counterpart && !highlighted && (
+                        <circle className="counterpart" cx={item.x} cy={item.y} r={Math.max(24, item.size * 0.75)} fill={COUNTERPART_COLOUR} fillOpacity=".15" stroke={COUNTERPART_COLOUR} strokeWidth="2.5" />
                     )}
                     <g {...clickable}>
                         {clickable.onClick && (
@@ -195,10 +202,10 @@ const BoardHead = ({head, selected, onSelect, earthText}) => {
 const HEAD_WIDTH = 262
 
 /**
- * board = the layout of the page, slice = the part of it on this sheet. In the editor: selected / onSelect (select an element), onDelete
- * (trash can on the selected element), ghost / busHighlighted (drag & drop preview), sheetId (ids of the clickable footer cells).
+ * page = the page of the project (its name goes on the sheet), board = its layout, slice = the part of it on this sheet. In the editor: selected / onSelect (select an element), onDelete
+ * (trash can on the selected element), counterpart (the element whose symbol is selected on the plan next to it), ghost / busHighlighted (drag & drop preview), sheetId (ids of the clickable footer cells).
  */
-export function BoardSheet({project, board, slice, number, total, selected, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
+export function BoardSheet({project, page, board, slice, number, total, selected, counterpart, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
     const {t} = useTranslation()
     const sliceWidth = Math.max(1, slice.x1 - slice.x0),
         scale = sheetScale(sliceWidth, -slice.minY),
@@ -209,7 +216,7 @@ export function BoardSheet({project, board, slice, number, total, selected, ghos
         busRight = slice.last ? slice.x1 : slice.x0 + DRAWING_WIDTH / scale,
         headX = slice.first ? 0 : slice.x0
     return (
-        <Sheet project={project} number={number} total={total} onFooter={onFooter} sheetId={sheetId}>
+        <Sheet project={project} number={number} total={total} onFooter={onFooter} sheetId={sheetId} title={pageTitle(page)}>
             <g transform={`translate(10,${busY}) scale(${scale}) translate(${-slice.x0},0)`} fontFamily={FONT_FAMILY}>
                 <line x1={busLeft} y1="0" x2={busRight} y2="0" stroke={busHighlighted ? SELECTED_COLOUR : '#000'} strokeWidth="5" />
                 {/* drop zone along the bus: a circuit that is dropped here becomes the last circuit (only takes the pointer while a symbol is dragged) */}
@@ -226,6 +233,7 @@ export function BoardSheet({project, board, slice, number, total, selected, ghos
                                 key={index}
                                 item={item}
                                 selected={selected}
+                                counterpart={counterpart}
                                 ghost={ghost}
                                 inGhostCircuit={!!ghost && circuit.node.id === ghost}
                                 onSelect={onSelect}

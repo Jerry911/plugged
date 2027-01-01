@@ -9,6 +9,89 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
+### Security
+
+- Spring Boot 4.2.1 (was 4.2.0), which brings Tomcat 11.0.30 (was 11.0.27) with the fix for CVE-2026-118028. Plugged does not use the part of Tomcat it is about (the RewriteValve), so existing installations were not exposed to it.
+
+### Added
+
+- **Overzicht**: a project that is under way opens on a page that says what is left before the inspection, with what to do in the house and what to do at the drawing apart, and how far you are. Every job leads to the place where you do it. An empty project still opens on the eendraadschema.
+- **Kringen**: all circuits in one list (search, filter, and the details of one circuit), a round to *test* them breaker by breaker with the plan at hand, and a table to fill in the *cables* of a whole board at once.
+- **Kringen → Zoeken**, for an existing house: put everything on the plan without numbers, switch off one breaker and tap what is off. It becomes B1, B2, B3 by itself. A lamp asks for its switch and a switch for its lamps, until you say that the point is done. *Eendraadschema maken* then makes the circuits.
+- **Naar keuring**: the last steps before the inspection one after the other: what is open, the letters of the circuits, the title block, the measurements, the PDF.
+- On a phone and a tablet held upright: the places (Overzicht, Kringen, Eendraad, Situatie, Keuring) are along the bottom, the rest is in a menu (⋯), so the top bar is one line. The schemas open to look at; *Bewerken* brings the tools.
+- Info: the new pages are explained there, and all screenshots show the current version.
+- A Docker image that GitHub builds and publishes: `ghcr.io/jerry911/plugged:latest` follows `main`, `:develop` follows `develop`, and every release keeps its own (`:1.3.0`). No more building it yourself.
+- The name of a page is printed on its sheets (and in the PDF, SVG and PNG), so with several boards or floors every sheet tells which one it shows. A page that still has the name it got by itself (*Blad 1*, *Plattegrond 1*) prints nothing.
+- Unsaved work is kept on the device while you draw, also of a project that was never saved. After a closed tab or a crash it is put back when you open the project again. The browser asks before closing a page with work that cannot be sent on the way out.
+- Situatieschema: an element of the list *Nergens geplaatst* goes where you click on the drawing, and the next one of its circuit follows (*Overslaan* leaves one for later, Esc stops). A second click on the element puts it in the middle of the sheet, as one click did before.
+- Situatieschema: *Kring* above the components gives every symbol you place the next number of that circuit. A socket or an appliance of a circuit of the eendraadschema is added to it at once; a switch and its lamps can keep one number and wait for *Eendraadschema maken*. After the last element of a circuit the drawing offers a new point of it, or one more of the same lamp (counted in *Aantal*).
+- Situatieschema: a long list *Nergens geplaatst* shows the circuits as headings and has a search field (circuit, name, or sheet of the eendraadschema); what it finds can be placed or hidden in one go.
+- Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
+- Eendraadschema: an appliance behind a socket has the setting *Telt samen met het stopcontact*, for a USB charger in the same frame or an appliance that is plugged into it. *Controleer* then counts the two as one of the 8 of a circuit.
+- Situatieschema: sockets, lighting, controls and appliances each have a colour. *Kleur* above the plan switches it off for the project: everything black.
+- Situatieschema: a *Filter* above the plan, right of *Afdrukken op*, shows some kinds of symbols only, or the symbols of one or more circuits: the rest is hidden, or faded if you prefer. Circuits go by their name, also before they have a letter, with the sheets they are on. *Met een vraagteken* and *Zonder kring* show what is still to find out, and the walls, doors and texts can be left out. A selected symbol names its circuit in the Eigenschappen, with *Toon deze kring*. Only on the screen: printing always shows everything.
+- Situatieschema: *Afdrukken op* above the plan chooses the paper of the plans: A4 as before, A4 on both sides (sockets and appliances on the front, lighting and controls on the back), or A3 (the plan larger, with more room between the symbols). The eendraadschema stays on A4, the drawing itself does not change.
+- A legend on every printed plan, in free room, with the meaning of the colours. The AREI asks one for symbols that are not in its table 2.23, such as a usb charger or a smoke detector; the ones that are on no plan come on a last sheet *Legende*, so a project with such symbols can take a page more.
+- Situatieschema: a double, triple, ... socket is the symbol of the AREI for it, one arch per socket on one line, with arches as large as the one of a single socket, so on a plan you see how many there are. The eendraadschema and the bedradingsschema keep the smaller arches.
+- A symbol for a quadruple socket (*Viervoudig stopcontact*), next to the double and the triple one: in the palettes, the price list and the .eds export. Any other number is still *Aantal* of a socket.
+- The double, triple and quadruple socket are drawn with child protection. Since 01/03/2025 every new socket up to 16 A has it (IPXX-D, AREI 5.3.5.2 a), so *Controleer* now counts them too when a symbol of your own has none.
+- Situatieschema: types of windows (fixed, side-hung, tilting, tilt and turn, double, sliding) and doors (hinged, double, sliding, pocket, folding, garage door, opening), chosen before drawing or in the Eigenschappen, with their opening direction and hinge side.
+- Situatieschema: walls with a real thickness (10 to 40 cm, or typed), for one wall, a selection or the next walls; they are drawn as one outline, and the area of a room counts inside its walls. Walls without a thickness look as before.
+- Situatieschema: stairs, kitchen and bathroom fixtures drawn to scale (*Op schaal: trap, keuken, sanitair* in the palette), with their width, depth and steps; they go with their back against a wall close by.
+- Situatieschema: a slider for the bend of a wall, and larger handles on a touch screen.
+- *Koppelen* and *Ontkoppelen* in the Eigenschappen on both schemas: link a symbol on the plan to an element of the eendraadschema by hand, or let them go again (both stay).
+- *Koppelen op nummer*: links every loose symbol with the same number and type as an element of the eendraadschema, after showing them.
+- *Toon in eendraadschema* and *Toon op plan*; side by side, the element selected in one schema is marked in the other.
+- Situatieschema: a double tap (or double click) in a room zooms in on it, another one shows the sheet again; *Passend* shows the whole drawing.
+- Situatieschema: a CAD drawing (DWG, DXF) as the plan behind a sheet: choose its layers and the part you need; it comes on the sheet at its true size. Read in the browser with LibreDWG (GPL-3.0-or-later).
+- Controleer: a warning when a symbol on the plan has another number than its element (*plan.mark*); its number can be taken over in the eendraadschema.
+- Eendraadschema: a circuit chooses the differentieel it is behind in its Eigenschappen (*Achter differentieel*: one of the board, a new one of 30 mA, or none), and a board gets a button *Groep van 30 mA toevoegen*. The poles, rating, sensitivity and type of a differentieel are fields of their own.
+- *Eendraadschema maken* asks under which board the new circuits come when there are several, and has a tick *30 mA* per circuit (off by default) that puts it behind a differentieel of 30 mA: a car charger alone, and at most eight together when the work started from 01/06/2023 (Kaderinfo → Installatie).
+- A circuit that has no letter yet goes by its name in *Opbouw*, in *Nergens geplaatst* (which lists its elements under that name) and in *Achter differentieel*, so an existing board can be drawn with the texts of its labels first and get its letters at the end.
+- Eendraadschema: *Volgende ?* next to *Opbouw* goes to the next element that still has a question mark in its text or values, on every page. For an existing installation that is drawn before everything is known.
+- Eendraadschema: the field *Kabel* of a circuit offers the usual cables; any other text can still be typed.
+
+### Changed
+
+- Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
+- Situatieschema: easier to read. Walls are a light grey band instead of thick black lines, doors, windows, names and furniture are grey, and the symbols have heavier lines (lights, spots and leds are a bit larger). The white around a marking keeps lines behind it from running through it, in the PDF too.
+- Situatieschema and bedradingsschema: the grid is only visible while you draw, place or move something, and for a moment after a step with the arrow keys or another *Raster*.
+- Pinching zooms smoothly instead of in steps (up to 800%), also with Ctrl + wheel or a trackpad; the zoom buttons keep the middle of the view in place.
+
+### Fixed
+
+- Development: `DEV_PORT` and `BACKEND_PORT` (environment or `frontend/.env.local`) work again for `npm run dev`, as the README says.
+- *Eendraadschema maken* links the board symbol on the plan to the board of the eendraadschema. It stayed a loose symbol, so *Controleer* and the list *Nergens geplaatst* said the board was not on the situatieschema (also on a plan an AI assistant drew).
+- PDF of the schema (also through the QR code): *Δ30mA*, *Ω* and the arrows of *vervolg op blad 2 →* came out as other characters, and letters such as *ğ* or *ł* in a name too. The PDF now has a font of its own (Arimo), in the title block as well, and centred texts stand where they stand on the screen.
+- Controleer: a relay or contactor, impulse switch, dimmer or other module in the board, and a transformer, time switch or domotics unit with something behind it, no longer count as an appliance. A switchable socket counted twice towards the 8 sockets per circuit, and an oven behind a relay was said to need a circuit of its own.
+- Saving: opening another project while a save was on its way gave that project the number of the saved one, and the next (automatic) save overwrote it.
+- Saving: a save that waited for a connection was sent after a newer one, and came back as a copy with the older drawing. Also no copy any more when the server had the work already and only its answer was lost, and one refused save does not hold up the others.
+- Saving: two saves at the same time no longer count as a conflict, a new project saved twice in a row is created once, and a save on a hanging connection is given up and kept on the device.
+- The same user on two devices (or with an AI assistant): a newer version saved elsewhere is offered, also when there are unsaved changes, and right after a refused save.
+- Drawing while a newer version, a project or a plan (PDF, picture) loads, or while *Opslaan als* is on its way, is no longer lost.
+- A copied sheet leaves out its background plan when the plans together would be too large to save, and a project that is too large says so.
+- Eendraadschema: a *Differentieel* that groups circuits is drawn on the sheet, with its specs (Δ30mA, 4P - 40A, Type A) and its circuits on a rail of its own. It was only in *Opbouw*, so the printed schema missed a protection the AREI asks for (3.1.2.2 a). Existing projects with such a differentieel look different and may take more sheets. A circuit dropped on the rail joins the group.
+- Situatieschema: the symbols used last stand next to each other as small tiles above the components again, instead of each on a line without a name.
+- Side by side, in a half narrower than 900 px, the plan you edit keeps a usable size: it was some 170 px wide between its panels. The panels now open one at a time, with two buttons above the plan.
+- Controleer: when more than five circuits have no breaker or cable section filled in, that is one message with their names instead of one for every circuit. A circuit without a letter (it feeds a board) goes by its text instead of *Kring (automaat)*.
+- Controleer: more than eight circuits behind the 30 mA protection of a circuit or of the connection itself are reported too, as behind a separate differentieel.
+- PDF: small texts stood a bit too high and beside their place, so a marking could touch its symbol. They now stand where the screen shows them.
+- The page a QR code opens prints every sheet from the edge of its paper. The room around the sheets on the screen shifted them, so the print began with an empty page.
+- Symbols drawn with arcs (a spot, a bell, a toilet) were taken for larger than they are, so the marking of a spot stood too far away.
+- Situatieschema: a marking makes room for one that has fewer free places, so they overlap less on a full plan.
+- Situatieschema and bedradingsschema: after dragging a selection box over markings, the next drag moved the selected text instead of the symbols.
+- Situatieschema: a new door or window has its real width (0.90 m, 1.20 m, ...) at every scale; it was always 10 mm on the paper. The width slider goes to 6 m.
+- Situatieschema: doors and windows stay on their wall when it is moved, or made longer or shorter.
+- Deleting an element of the eendraadschema no longer drops the *Verklikkerlamp* of its symbol on the plan; the same for *Plattegrond overnemen*.
+- Eendraadschema: a new circuit gets the first letter that no page uses. Every page started again at A, so two boards got circuits with the same letter.
+- EDS export: a differentieel that groups circuits is written (as a differential circuit with a board for its circuits); it was left out without a word, with the protection of those circuits.
+- EDS import: a differential circuit with a board without a name or an earth becomes a differentieel that groups its circuits, as it was drawn, instead of one with a sub board *Verdeelbord*.
+- Controleer: with an earth resistance above 30 Ω, the points behind the 30 mA protection of a circuit or of the connection are counted too.
+- *Eendraadschema maken* finds circuits with any name: LAADPAAL2 is point 2 of LAADPAAL, and K1-2 is point 2 of K1 (it became point 12 of K).
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

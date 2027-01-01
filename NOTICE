@@ -8,3 +8,8 @@ copyright/license headers in the source files, and any modified version must cre
 original author in its documentation or about page ("Based on Plugged by Pleysier Jeroen").
 Modified versions must be marked as such (section 5(a)), and, if made available to users
 over a network, must offer those users the corresponding source code (section 13).
+
+Third-party software that is part of the application:
+CAD drawings (DWG, DXF) are read with libredwg-web (https://github.com/mlightcad/libredwg-web), a WebAssembly
+build of GNU LibreDWG (https://www.gnu.org/software/libredwg/), licensed under the GNU General Public License v3.0
+or later. It runs in a worker of its own (frontend/src/features/situation/cad.worker.js).

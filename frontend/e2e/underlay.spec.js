@@ -72,7 +72,8 @@ test('a PDF page and a picture as the plan behind the page, set to scale and pri
     await app.clickSheet(60, 60)
     await app.clickSheet(100, 60)
     await expect(app.status()).toHaveText(t('underlay.scaled'))
-    expect(Number(await image.getAttribute('width'))).toBeCloseTo(width * 2, 0)
+    // (within a percent: the clicks fall on whole pixels of the screen)
+    expect(Math.abs(Number(await image.getAttribute('width')) / (width * 2) - 1)).toBeLessThan(0.01)
 
     // another plan: a picture; it keeps the opacity that was set
     await page.locator('#sit-rail-underlay').click()

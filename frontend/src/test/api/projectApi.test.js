@@ -1,6 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {createProject, fetchProject, fetchShareableGroups, knownVersion, saveProject, shareProject} from '../../api/projectApi.js'
+import {createProject, fetchProject, fetchShareableGroups, fetchStored, inTurn, knownVersion, SAVE_TIMEOUT, saveProject, saveUnderWay, shareProject} from '../../api/projectApi.js'
 
 const json = (body, status = 200, etag = null) => ({ok: status < 400, status, headers: {get: (name) => (name === 'ETag' ? etag : null)}, json: async () => body})
 
@@ -77,4 +77,41 @@ test('presence messages are numbered upward, so the server can ignore a heartbea
     expect(seqOf(leave)).toBeGreaterThan(seqOf(first))
     expect(seqOf(again)).toBeGreaterThan(seqOf(leave))
     expect(JSON.parse(again[1].body)).toMatchObject({editing: true})
+})
+
+test('fetchStored does not make a version known: that is up to who shows the document', async () => {
+    global.fetch = vi.fn(async () => ({ok: true, headers: {get: () => '"7"'}, json: async () => ({name: 'x'})}))
+    expect(await fetchStored(61)).toEqual({document: {name: 'x'}, etag: '"7"'})
+    expect(knownVersion(61)).toBeUndefined()
+    global.fetch = vi.fn(async () => ({ok: false}))
+    expect(await fetchStored(61)).toBeNull()
+})
+
+test('inTurn: at once when nobody is ahead, after the other with the same key, also when that one failed', async () => {
+    const done = []
+    let fail
+    const first = inTurn('a', () => (done.push('first'), new Promise((_, reject) => (fail = reject))))
+    expect(done).toEqual(['first'])
+    const second = inTurn('a', async () => done.push('second'))
+    await inTurn('b', async () => done.push('other key'))
+    expect(done).toEqual(['first', 'other key'])
+    fail(new Error('no'))
+    await expect(first).rejects.toThrow('no')
+    await second
+    expect(done).toEqual(['first', 'other key', 'second'])
+})
+
+test('a save whose connection hangs is given up after a while, as a failed fetch; a large one gets longer', async () => {
+    vi.useFakeTimers()
+    global.fetch = vi.fn((url, {signal}) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))))
+    const small = saveProject(62, {name: 'x'}).catch((error) => error),
+        large = saveProject(63, {name: 'x'.repeat(1_000_000)}).catch((error) => error)
+    expect(saveUnderWay(62)).toBe(true)
+    await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT + 100)
+    expect((await small).name).toBe('AbortError')
+    expect(saveUnderWay(62)).toBe(false)
+    expect(saveUnderWay(63)).toBe(true)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect((await large).name).toBe('AbortError')
+    vi.useRealTimers()
 })

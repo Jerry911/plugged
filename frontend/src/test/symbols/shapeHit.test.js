@@ -37,3 +37,11 @@ test('a diagonal line is not taken by a box that only touches its bounding box',
     expect(shapeTouches(blade, corner)).toBe(false)
     expect(shapeTouches(blade, {x1: 13, y1: 8, x2: 13.4, y2: 9})).toBe(true)
 })
+
+test('the flags of an arc in a path are no coordinates: a spot is as large as it is drawn', () => {
+    const box = shapeBounds({t: 'path', d: 'M8.48 12.02A3.5 3.5 0 0 1 11.98 8.52'})
+    expect(box.x1).toBeCloseTo(8.48, 1)
+    expect(box.y1).toBeCloseTo(8.52, 1)
+    expect(box.x2).toBeCloseTo(11.98, 5)
+    expect(box.y2).toBeCloseTo(12.02, 5)
+})

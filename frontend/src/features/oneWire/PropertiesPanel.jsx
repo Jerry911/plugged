@@ -3,10 +3,18 @@
 // The Eigenschappen panel of the selected element of the eendraadschema: its texts, type, properties and a toolbar to insert, move,
 // duplicate, turn and delete it.
 import CircuitCalculation from './CircuitCalculation.jsx'
+import PlanSymbols from './PlanSymbols.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
+import {feedChoices} from '../../model/boardFeeds.js'
+import {CABLES} from '../../model/generateOneWire.js'
+import {useRef} from 'react'
+import {differentialNote, differentialProperties, differentialText} from '../../model/differentialValues.js'
+import {differentialSpecs} from '../../model/boardLayout.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator, socketStackOf} from '../../symbols/symbolShapes.js'
 import {CABLE_PLACEMENTS, detailLines, hasPlacement, placementLabel} from '../../model/boardLayout.js'
+import {isFixedAppliance} from '../../model/rules.js'
+import {parentOf} from '../../model/insertion.js'
 import {ROTATION_STEP} from '../../model/tree.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {DISTRIBUTION_TYPES, fieldRows, fieldsOf} from './elementFields.js'
@@ -18,9 +26,18 @@ const fullWidth = {width: '100%', boxSizing: 'border-box'}
 // The title of an insert button: what it does, or why it cannot be used.
 const insertTitle = (t, possible, isEmpty, whatItDoes, whyNot) => (possible ? t(whatItDoes) : isEmpty ? t('oneWire.insert.chooseTypeFirst') : t(whyNot))
 
+/** The circuits of a group as its choice in the list tells them: their letters, or the names of the first two while they have no letters. */
+const circuitsBehind = (group) => {
+    const letters = group.children.map((circuit) => circuit.label?.trim()).filter(Boolean),
+        names = group.children.map((circuit) => circuit.p?.tekst).filter(Boolean)
+    if (letters.length) return letters.join(', ')
+    return names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ', …' : '') : '–'
+}
+
 /**
  * node = the selected element. swapTypes = the types it can become (Type dropdown); canInsertBefore / canInsertAfter / canAddBranch tell which
- * insert buttons work. The handlers change the tree in OneWireDiagram.
+ * insert buttons work. place = where a circuit hangs (model/differentials.js: placeOfCircuit), to choose the differentieel in front of it.
+ * The handlers change the tree in OneWireDiagram.
  */
 export default function PropertiesPanel({
     project,
@@ -42,16 +59,34 @@ export default function PropertiesPanel({
     onDuplicate,
     onDelete,
     onRotate,
+    onProject,
+    onShowOnPlan,
+    place = null,
+    onMoveBehind,
+    onAddGroup,
 }) {
     const {t} = useTranslation()
     const symbolType = typeOf(project, node.type),
-        properties = node.p || {},
+        properties = node.type === 'diff' ? differentialProperties(node) : node.p || {},
+        note = node.type === 'diff' ? differentialNote(node) : '',
         isEmpty = node.type === EMPTY_TYPE.k,
         isDistribution = DISTRIBUTION_TYPES.includes(node.type),
         socketStack = socketStackOf(symbolType, properties),
+        // a fixed appliance right behind a socket: it may be one with that socket (a USB charger in the same frame)
+        parent = project.een.map((page) => parentOf(page.tree, node.id)).find(Boolean),
+        canCountWithSocket = !!parent && !!typeOf(project, parent.type).sock && !symbolType.sock && !isEmpty && isFixedAppliance(node),
         swapCategories = [...new Set(swapTypes.map((candidate) => candidate.cat))],
         // the rooms its points are drawn in on the situatieschema: one click makes that the name of the circuit
-        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : ''
+        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : '',
+        // a page that is a board of another page: the sub boards it can be (Controleer then knows what lies in front of it)
+        isTop = node.type === 'aansluiting' && project.een.some((page) => page.tree.some((top) => top.id === node.id)),
+        feeds = isTop ? feedChoices(project, node) : [],
+        // a link to a board that is gone, or that would feed itself: it does nothing, and can be taken away
+        feedGone = !!properties.voeding && !feeds.some((feed) => feed.id === properties.voeding)
+    // the note of a differentieel is only there when it has a text; it stays while that text is cleared to type another one
+    const noteSeen = useRef(null)
+    if (note) noteSeen.current = node.id
+    const noteShown = noteSeen.current === node.id
     const shortField = ({key, label, maxLength}) => (
         <label key={key} style={{display: 'flex', alignItems: 'center', gap: 8}}>
             <span style={{minWidth: '8.5em'}}>{t(label)}</span>
@@ -97,7 +132,21 @@ export default function PropertiesPanel({
     const wideField = ({key, label}) => (
         <label key={key}>
             {t(label)}
-            <input id={'eds-field-' + key} value={properties[key] ?? ''} onChange={(event) => onPropertyChange(key, event.target.value)} style={fullWidth} />
+            {/* the cable of a circuit: the usual ones to choose from, any other text can be typed */}
+            <input
+                id={'eds-field-' + key}
+                list={key === 'kabel' && node.type === 'kring' ? 'eds-cables' : undefined}
+                value={properties[key] ?? ''}
+                onChange={(event) => onPropertyChange(key, event.target.value)}
+                style={fullWidth}
+            />
+            {key === 'kabel' && node.type === 'kring' && (
+                <datalist id="eds-cables">
+                    {CABLES.map((cable) => (
+                        <option key={cable} value={cable} />
+                    ))}
+                </datalist>
+            )}
         </label>
     )
     return (
@@ -146,6 +195,20 @@ export default function PropertiesPanel({
                     {t('oneWire.earthed')}
                 </label>
             )}
+            {node.type === 'aansluiting' && (feeds.length > 0 || properties.voeding) && (
+                <label title={t('oneWire.feedTitle')}>
+                    {t('oneWire.feed')}
+                    <select id="eds-feed" value={properties.voeding || ''} onChange={(event) => onPropertyChange('voeding', event.target.value || undefined)} style={fullWidth}>
+                        <option value="">{t('oneWire.feedNone')}</option>
+                        {feedGone && <option value={properties.voeding}>{t('oneWire.feedGone')}</option>}
+                        {feeds.map((feed) => (
+                            <option key={feed.id} value={feed.id}>
+                                {t('oneWire.feedOption', {board: feed.name, page: feed.page})}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
             {node.type === 'aansluiting' && (
                 <label>
                     <input id="eds-spd" type="checkbox" checked={!!properties.overspanning} onChange={(event) => onPropertyChange('overspanning', event.target.checked)} />{' '}
@@ -167,6 +230,25 @@ export default function PropertiesPanel({
                         <option value="geen">{t('oneWire.protections.geen')}</option>
                     </select>
                 </label>
+            )}
+            {place && onMoveBehind && (
+                <label title={t('oneWire.behindTitle')}>
+                    {t('oneWire.behind')}
+                    <select id="eds-behind" value={place.current ?? ''} onChange={(event) => onMoveBehind(event.target.value || null)} style={fullWidth}>
+                        <option value="">{t('oneWire.behindNone')}</option>
+                        {place.groups.map((group) => (
+                            <option key={group.id} value={group.id}>
+                                {[group.label, differentialSpecs(differentialProperties(group), group.info)[0], t('oneWire.behindCount', {circuits: circuitsBehind(group)})].filter(Boolean).join(' · ')}
+                            </option>
+                        ))}
+                        <option value="new">{t('oneWire.behindNew')}</option>
+                    </select>
+                </label>
+            )}
+            {onAddGroup && (
+                <button id="eds-add-group" type="button" title={t('oneWire.addGroupTitle')} onClick={onAddGroup}>
+                    {t('oneWire.addGroup')}
+                </button>
             )}
             {fieldRows(fieldsOf(node)).map((row) =>
                 row.short ? (
@@ -200,6 +282,15 @@ export default function PropertiesPanel({
                     </div>
                 </label>
             )}
+            {/* one with the socket it hangs behind: Controleer counts them as one of the 8 of a circuit (model/rules.js: circuitPoints) */}
+            {canCountWithSocket && (
+                <label title={t('oneWire.withSocketHint')}>
+                    <div>
+                        <input id="eds-with-socket" type="checkbox" checked={!!properties.samen} onChange={(event) => onPropertyChange('samen', event.target.checked)} />{' '}
+                        {t('oneWire.withSocket')}
+                    </div>
+                </label>
+            )}
             {/* a switch with an indicator (verklikkerlamp): the cross in its circle; it also follows on the situatieschema */}
             {hasIndicator(symbolType) && (
                 <label title={t('situation.indicatorHint')}>
@@ -226,7 +317,18 @@ export default function PropertiesPanel({
                     <small style={{color: '#666'}}>{t('oneWire.detailsHint')}</small>
                 </label>
             )}
-            {node.type !== 'kring' && (
+            {/* what the text of a differentieel says more than its fields (selective, a question mark) */}
+            {node.type === 'diff' && noteShown && (
+                <input
+                    id="eds-note"
+                    placeholder={t('oneWire.note')}
+                    aria-label={t('oneWire.note')}
+                    value={note}
+                    onChange={(event) => onInfoChange(differentialText(properties, event.target.value))}
+                    style={{...fullWidth, marginTop: 4}}
+                />
+            )}
+            {node.type !== 'kring' && node.type !== 'diff' && (
                 <input
                     id="eds-specs"
                     placeholder={t('oneWire.specsPlaceholder')}
@@ -308,6 +410,8 @@ export default function PropertiesPanel({
                 />
                 {!isDistribution && !!node.r && <small id="eds-rotation"> {node.r}°</small>}
             </div>
+            {/* where it is on the situatieschema, and the link with the symbol there */}
+            {symbolType.place && onProject && <PlanSymbols key={node.id} project={project} node={node} onProject={onProject} onShow={onShowOnPlan} />}
         </PropertiesBox>
     )
 }

@@ -39,11 +39,20 @@ const DIFFERENTIAL_CIRCUIT_FIELDS = CIRCUIT_FIELDS.flatMap((field) =>
         : [field],
 )
 
+// a differentieel: what is written next to it on the drawing
+const DIFFERENTIAL_FIELDS = [
+    {key: 'polen', label: 'oneWire.fields.poles', maxLength: 1},
+    {key: 'amp', label: 'oneWire.fields.rating', maxLength: 4},
+    {key: 'delta', label: 'oneWire.fields.sensitivity', maxLength: 4},
+    {key: 'diffType', label: 'oneWire.fields.diffType', maxLength: 2},
+]
+
 /** The fields of an element; a distribution board has none (only the 'earthed' checkbox). */
 export const fieldsOf = (node) => {
     if (node.type === 'kring') return node.p?.bescherming === 'differentieel' ? DIFFERENTIAL_CIRCUIT_FIELDS : CIRCUIT_FIELDS
     if (node.type === 'aansluiting') return CONNECTION_FIELDS
     if (node.type === 'bord') return []
+    if (node.type === 'diff') return DIFFERENTIAL_FIELDS
     return ELEMENT_FIELDS
 }
 

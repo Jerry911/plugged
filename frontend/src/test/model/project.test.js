@@ -1,6 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {hiddenNodes, migrateSurgeProtection, migrateWaterproof, placeableNodes, setNodeProperties, unplacedNodes} from '../../model/project.js'
+import {hiddenNodes, migrateSurgeProtection, migrateWaterproof, placeableNodes, setNodeProperties, unplacedNodes, openQuestions} from '../../model/project.js'
 import {flatten, newId, withNewIds} from '../../model/tree.js'
 import {baseProject, node} from '../utils.jsx'
 
@@ -84,4 +84,17 @@ test('an overvoltage protection symbol in the main line becomes the setting of t
     const under = {een: [{id: 'e', tree: [node('A', 'aansluiting', [node('B', 'bord', [node('SPD', 'overspanning')])])]}]}
     expect(migrateSurgeProtection(under)).toEqual(under)
     expect(migrateSurgeProtection({custom: []})).toEqual({custom: []})
+})
+test('the elements with a question mark, in the order of the pages', () => {
+    const project = {
+        een: [
+            {id: 'e1', name: '1', tree: [node('a', 'kring', [node('b', 'stopcontact', [], {label: 'aantal ?'}), node('c', 'oven')], {label: 'A', p: {amp: '?', polen: 2}})]},
+            {id: 'e2', name: '2', tree: [node('d', 'motor', [], {label: 'pomp', info: '1 kW ?'}), node('e', 'motor', [], {label: 'pomp'})]},
+        ],
+    }
+    expect(openQuestions(project)).toEqual([
+        {page: 0, id: 'a'},
+        {page: 0, id: 'b'},
+        {page: 1, id: 'd'},
+    ])
 })

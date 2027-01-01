@@ -6,6 +6,8 @@
 import {useState} from 'react'
 import {defaultTree} from '../model/boardLayout.js'
 import {newId, withNewIds} from '../model/tree.js'
+import {MAX_PROJECT_IMAGE_BYTES, imageBytes, projectImageBytes} from '../model/underlay.js'
+import {withoutFeeds} from '../model/boardFeeds.js'
 import {emptyWiringPage} from '../model/wiring.js'
 import {useTranslation} from '../i18n/I18nProvider.jsx'
 import Icon, {CountBadge} from '../components/Icon.jsx'
@@ -14,8 +16,8 @@ import Icon, {CountBadge} from '../components/Icon.jsx'
  * listKey = 'een' (eendraadschema pages), 'sit' (situatieschema pages) or 'wire' (bedradingsschema pages); pageIndex = the page that is shown.
  * verify = {errorCount, warningCount, onToggle} shows the Controleer button.
  */
-// extra: shown at the right end of the bar (App: the button that shows the other schema next to this one)
-export default function PageBar({project, setProject, listKey, pageIndex, setPageIndex, verify, extra = null}) {
+// extra: shown at the right end of the bar (App: the button that shows the other schema next to this one); onStatus(message): the toast
+export default function PageBar({project, setProject, listKey, pageIndex, setPageIndex, verify, onStatus, extra = null}) {
     const {t} = useTranslation()
     // the name being typed for the page shown (null: not renaming)
     const [renaming, setRenaming] = useState(null)
@@ -45,7 +47,7 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
             copyEnd = (end) => (end?.item != null && itemIds.has(end.item) ? {...end, item: itemIds.get(end.item)} : end),
             copy =
                 listKey === 'een'
-                    ? {...page, tree: withNewIds(page.tree)}
+                    ? {...page, tree: withoutFeeds(withNewIds(page.tree))}
                     : {
                           ...page,
                           walls: page.walls.map((wall) => ({...wall, id: newId()})),
@@ -57,6 +59,11 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
                                 }
                               : {}),
                       }
+        // the plan behind the page counts again: together the plans have to fit in a save
+        if (copy.underlay && projectImageBytes(project) + imageBytes(copy.underlay.src) > MAX_PROJECT_IMAGE_BYTES) {
+            delete copy.underlay
+            onStatus?.(t('underlay.notCopied', {max: MAX_PROJECT_IMAGE_BYTES / 1024 / 1024}))
+        }
         setPages([...pages.slice(0, pageIndex + 1), {...copy, id: newId(), name: t('common.copyOf', {name: page.name})}, ...pages.slice(pageIndex + 1)])
         setPageIndex(pageIndex + 1)
     }

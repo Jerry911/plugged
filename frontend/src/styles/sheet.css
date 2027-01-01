@@ -18,6 +18,236 @@
     fill-opacity: .45
 }
 
+/* above a plan: how it is drawn and printed, and the Filter (features/situation/PlanViewBar.jsx) */
+.viewbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin: 0 0 8px;
+    font-size: 13px
+}
+
+.viewbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer
+}
+
+.viewbar button, .viewbar select {
+    box-sizing: border-box;
+    min-height: 30px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer
+}
+
+.viewbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px
+}
+
+.viewbar button:hover:not(:disabled), .viewbar select:hover {
+    border-color: var(--accent)
+}
+
+.viewbar button:disabled {
+    opacity: .6;
+    cursor: default
+}
+
+.viewbar select {
+    max-width: 260px;
+    padding: 3px 4px
+}
+
+/* the button and its panel, which lies over the drawing */
+.filtermenu {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0
+}
+
+.filterbutton-text {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.viewbar .filterbutton.on, .viewbar .filterchip.on {
+    border-color: var(--accent-border);
+    background: var(--select);
+    font-weight: 600
+}
+
+.filterpanel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 20;
+    box-sizing: border-box;
+    width: 330px;
+    max-width: calc(100vw - 24px);
+    max-height: min(70vh, 620px);
+    overflow: auto;
+    padding: 10px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 6px 22px #0004
+}
+
+.filterkinds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px
+}
+
+.viewbar .filterchip {
+    justify-content: flex-start;
+    width: 100%;
+    margin: 0;
+    text-align: left
+}
+
+.filterchip > span:not(.filterchip-dot) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.filterchip small, .filterelsewhere small {
+    margin-left: auto;
+    color: var(--muted);
+    font-weight: 400
+}
+
+.filterchip-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid #fff;
+    flex: none
+}
+
+.filterchip.off .filterchip-dot {
+    opacity: .3
+}
+
+.filterhead {
+    display: block;
+    margin: 10px 0 4px
+}
+
+.filtercircuits > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 6px
+}
+
+.filterboard, .filternote {
+    color: var(--muted)
+}
+
+.filternote {
+    margin: 0 0 6px
+}
+
+.filterelsewhere {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 6px 0
+}
+
+.filteroptions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border)
+}
+
+.props-circuit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 6px 0
+}
+
+@media (pointer: coarse) {
+    .viewbar button, .viewbar select, .viewbar label {
+        min-height: 40px
+    }
+}
+
+/* a phone: the panel takes the width of the screen */
+@media (max-width: 700px) {
+    .viewbar {
+        position: relative;
+        gap: 6px 10px
+    }
+
+    .filtermenu {
+        position: static
+    }
+
+    .filterpanel {
+        width: 100%
+    }
+
+    .filterbutton-text {
+        max-width: 42vw
+    }
+
+    .filterall-text {
+        display: none
+    }
+}
+
+/* a plan with its tools over it */
+.drawingbox {
+    position: relative
+}
+
+/* the texts of a drawing are not text to select: after a selection box the next drag would take the selected markings along instead of the symbols */
+.drawingbox .sheet text {
+    -webkit-user-select: none;
+    user-select: none
+}
+
+/* the grid of the drawing: only there while drawing (SituationSchema: gridShown) */
+.sheet-grid {
+    opacity: 0;
+    transition: opacity .6s ease .25s
+}
+
+.sheet-grid.shown {
+    opacity: 1;
+    transition: opacity .12s
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-grid, .sheet-grid.shown {
+        transition: none
+    }
+}
+
 .gridsel {
     position: absolute;
     right: 2%;
@@ -352,10 +582,24 @@
 /* a row per circuit: the chevron, letter, what happens, breaker, cable, number of points */
 .genrow {
     display: grid;
-    grid-template-columns: 22px 3em minmax(0, .9fr) 6.5em minmax(0, 1.5fr) 6em;
+    grid-template-columns: 22px 3em minmax(0, .8fr) 6.5em minmax(0, 1.5fr) 3.6em 5.2em;
     align-items: center;
     gap: 8px;
     padding: 5px 8px
+}
+
+.genrow .gensens {
+    text-align: center
+}
+
+.genrow .gensens input {
+    width: auto
+}
+
+.genboard {
+    display: block;
+    margin: 0 0 8px;
+    font-size: 13px
 }
 
 .genheader {
@@ -498,10 +742,10 @@
 @media (max-width: 600px) {
     /* a phone: the letter, breaker and cable; what happens and the number of points show when the row is opened */
     .genrow {
-        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr)
+        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr) 3.4em
     }
 
-    .genrow > :nth-child(3), .genrow > :nth-child(6) {
+    .genrow > :nth-child(3), .genrow > :nth-child(7) {
         display: none
     }
 
@@ -913,4 +1157,332 @@
 .toolrail .railmenu-subtitle {
     padding: 2px 6px 0;
     font-weight: 600
+}
+
+/* what the next click places, over the title block (nothing is drawn there); its buttons can be clicked */
+.placingbar {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    z-index: 3;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    padding: 7px 8px 7px 14px;
+    background: var(--rail-tip-bg);
+    color: #fff;
+    font-size: 14px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .3)
+}
+
+.placingbar-text small {
+    display: block;
+    font-size: 12px;
+    opacity: .85
+}
+
+.placingbar button {
+    flex: none
+}
+
+/* little room (a phone, half a screen): a small bar, the text on one line */
+.row.compact .placingbar {
+    padding: 4px 6px 4px 10px;
+    font-size: 13px
+}
+
+.row.compact .placingbar-text small {
+    display: none
+}
+
+@media (max-width: 900px) {
+    .placingbar {
+        padding: 4px 6px 4px 10px;
+        font-size: 13px
+    }
+
+    .placingbar-text small {
+        display: none
+    }
+}
+
+/* ---- the floor plan: types of doors and windows, thickness, links, the CAD dialog ---- */
+.opentypes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 2px 0 4px
+}
+
+.opentypes button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    width: auto;
+    min-height: 54px;
+    margin: 0;
+    padding: 3px 2px;
+    font-size: 11px;
+    line-height: 1.15;
+    text-align: center
+}
+
+.opentypes button svg {
+    max-width: 100%
+}
+
+.opentypes button.on, .chips button.on {
+    background: var(--select);
+    box-shadow: inset 0 0 0 1.5px #0a6cff
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 3px 0
+}
+
+.chips button {
+    width: auto;
+    min-width: 2.6em;
+    min-height: 2.3em;
+    margin: 0;
+    padding: 3px 8px;
+    color: var(--text)
+}
+
+.bendslider {
+    margin: 2px 0 4px
+}
+
+/* the link of a symbol with the eendraadschema */
+.linkbox {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 6px 0 2px;
+    padding: 7px 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: 6px;
+    font-size: 13px
+}
+
+.linkbox.linked {
+    border-left-color: #2e9e5b
+}
+
+.linkbuttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px
+}
+
+.linkbuttons select {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%
+}
+
+.linkbox button {
+    width: auto;
+    margin: 0
+}
+
+.linkrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px
+}
+
+.linkrow > span {
+    flex: 1 1 100%
+}
+
+.linkwarn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 6px;
+    background: var(--warn-bg);
+    border-radius: 5px
+}
+
+.linkwarn > span {
+    flex: 1 1 100%
+}
+
+.linklist {
+    margin: 0;
+    padding: 0;
+    list-style: none
+}
+
+.linklist li {
+    padding: 5px 2px;
+    border-bottom: 1px solid var(--border)
+}
+
+.linklist label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer
+}
+
+.linklist b {
+    min-width: 3em
+}
+
+.linklist small {
+    margin-left: auto;
+    color: var(--muted)
+}
+
+.linklist em {
+    display: block;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.linkleft {
+    margin-top: 10px
+}
+
+/* a CAD drawing as the plan behind a page */
+.caddlg {
+    width: min(960px, 96vw)
+}
+
+.cadbody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px
+}
+
+.cadpreview {
+    flex: 3 1 340px;
+    min-width: 0
+}
+
+.cadframe {
+    position: relative;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    line-height: 0
+}
+
+.cadframe canvas {
+    width: 100%;
+    aspect-ratio: 560 / 400;
+    cursor: crosshair;
+    touch-action: none
+}
+
+.cadcrop {
+    position: absolute;
+    border: 1.5px dashed #0a6cff;
+    background: rgba(10, 108, 255, .1);
+    box-sizing: border-box;
+    pointer-events: none
+}
+
+.cadpart {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: var(--muted)
+}
+
+.cadpart button, .cadlayers-head button {
+    width: auto;
+    margin: 0
+}
+
+.cadside {
+    flex: 2 1 240px;
+    min-width: 0
+}
+
+.cadlayers-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 4px
+}
+
+.cadlayers-head b {
+    flex: 1
+}
+
+.cadlayers {
+    height: 210px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 6px
+}
+
+.cadlayers label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 0;
+    cursor: pointer
+}
+
+.cadlayers label span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.cadlayers small {
+    color: var(--muted)
+}
+
+.cadrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 7px
+}
+
+.cadsize {
+    margin: 8px 0 4px
+}
+
+/* on a narrow screen what is drawn next is set over the list of components: the drawing stays where it is, and in sight */
+@media (max-width: 900px) {
+    .side:has(.penbox) {
+        position: relative
+    }
+
+    .side .props.penbox {
+        position: absolute;
+        top: 0;
+        bottom: auto;
+        z-index: 5;
+        max-height: 100%;
+        border-width: 1px;
+        box-shadow: 0 4px 14px #0003
+    }
+
+    .opentypes {
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr))
+    }
 }

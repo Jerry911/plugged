@@ -31,9 +31,11 @@ const mount = async (project = PROJECT) => {
         return json(null, 404)
     })
     render(<App />)
-    await waitFor(() => getById('tab-comp'))
+    await waitFor(() => getById('tab-een'))
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/1', expect.anything()))
     await act(async () => {})
+    // work that is under way opens with the overview
+    fireEvent.click(getById('tab-een'))
 }
 
 beforeEach(() => {

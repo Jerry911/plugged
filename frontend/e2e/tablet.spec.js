@@ -40,15 +40,19 @@ for (const [name, width, height] of [
             }
             await app.open(backend, plan())
             await page.locator('#tab-sit').tap()
+            await app.edit()
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
             // a wall with three taps (the last one on the same point ends it)
             await page.locator('#sit-tool-wall').tap()
+            // a finger does not hover: the grid is there before the first tap
+            await expect(page.locator('#sit-gridlines')).toHaveCSS('opacity', '1')
             await tap(120, 60)
             await tap(200, 60)
             await tap(200, 60)
             expect((await app.save(backend)).sit[0].walls).toHaveLength(1)
             // a symbol: tapped it is selected, a finger drags it
             await page.locator('#sit-tool-select').tap()
+            await expect(page.locator('#sit-gridlines')).toHaveCSS('opacity', '0')
             const symbol = page.locator('svg.sheet g[style*="move"]').last()
             const box = await symbol.boundingBox()
             await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
@@ -59,6 +63,8 @@ for (const [name, width, height] of [
             // portrait: the Eigenschappen lie along the bottom, and the page scrolls far enough that the list of what is not placed comes above them
             const unplaced = page.locator('#sit-unplaced .compbtn')
             const count = await unplaced.count()
+            // (a second tap puts it in the middle of the sheet)
+            await unplaced.first().tap()
             await unplaced.first().tap()
             await expect(unplaced).toHaveCount(count - 1)
             // a swipe that starts on the tool rail does not go back in the history nor scroll the page
@@ -72,9 +78,10 @@ for (const [name, width, height] of [
             const pane = page.locator('.main .zoomscroll').first()
             const area = await pane.boundingBox()
             const cx = area.x + area.width / 2,
-                cy = Math.min(area.y + area.height / 2, height / 2)
+                cy = Math.min(area.y + area.height / 2, Math.max(height / 2, area.y + 100))
             await twoFingers([{x: cx - 30, y: cy}, {x: cx + 30, y: cy}], [{x: cx - 110, y: cy}, {x: cx + 110, y: cy}])
-            await expect(page.locator('#sit-zoom-reset')).toHaveText('400%')
+            // 220 / 60: as far as the fingers spread, not a step of the buttons
+            await expect(page.locator('#sit-zoom-reset')).toHaveText(/^3[4-9]\d%$/)
             // two fingers pan the zoomed drawing
             const before = await pane.evaluate((element) => [element.scrollLeft, element.scrollTop])
             await twoFingers([{x: cx - 40, y: cy}, {x: cx + 40, y: cy}], [{x: cx - 140, y: cy - 80}, {x: cx - 60, y: cy - 80}])
@@ -84,6 +91,6 @@ for (const [name, width, height] of [
             expect((await app.save(backend)).sit[0].walls).toHaveLength(1)
             // pinch back out
             await twoFingers([{x: cx - 90, y: cy}, {x: cx + 90, y: cy}], [{x: cx - 15, y: cy}, {x: cx + 15, y: cy}])
-            await expect(page.locator('#sit-zoom-reset')).toHaveText('75%')
+            await expect(page.locator('#sit-zoom-reset')).toHaveText(/^[56]\d%$/)
         })
     })

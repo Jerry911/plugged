@@ -49,5 +49,6 @@ export function useHistory(initialProject) {
         lastChangeAt.current = 0
         publish()
     }, [])
-    return {project: snapshot.project, setProject, undo, redo, reset, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo}
+    // latest.current: the project as it is now, also in a function of an earlier render (after waiting for the server)
+    return {project: snapshot.project, latest: current, setProject, undo, redo, reset, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo}
 }

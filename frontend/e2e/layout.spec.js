@@ -75,13 +75,15 @@ test.describe('a phone', () => {
 
     test('the top bar keeps to a few lines, the panels stand above and below the drawing, the Eigenschappen along the bottom', async ({page, app, backend}) => {
         await app.open(backend, plan())
-        // the less used buttons show only their icon; their text is the hover text
-        expect((await page.locator('#top-bar').boundingBox()).height).toBeLessThan(140)
-        // the schemas have a short name, the full one is the hover text
+        // one line: the places are along the bottom, what is used less is in the menu
+        expect((await page.locator('#top-bar').boundingBox()).height).toBeLessThan(70)
+        const nav = await page.locator('.bottomnav').boundingBox()
+        expect(nav.y + nav.height).toBeCloseTo(844, 0)
+        await page.locator('#btn-more').tap()
         await expect(page.locator('#tab-wire')).toHaveText(t('tabs.wiringShort'))
-        await expect(page.locator('#tab-wire')).toHaveAttribute('title', t('tabs.wiring'))
-        await expect(page.locator('#tab-account .bar-text')).toBeHidden()
-        expect([t('account.buttonTitle'), t('account.buttonTitleAdmin')]).toContain(await page.locator('#tab-account').getAttribute('title'))
+        await expect(page.locator('#tab-account .bar-text')).toBeVisible()
+        await page.locator('#btn-more').tap()
+        await expect(page.locator('#tab-wire')).toHaveCount(0)
         // nothing is wider than the screen
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
         // eendraadschema: the palette and Opbouw above the drawing, as wide as the screen
@@ -92,7 +94,9 @@ test.describe('a phone', () => {
         // a tap on an element opens its Eigenschappen at the bottom of the screen
         await page.locator('#eds-tree').getByText('Gang licht').tap()
         const props = await page.locator('#eds-props').boundingBox()
-        expect(props.y + props.height).toBeCloseTo(844, -1)
+        // (on the bar with the places, not behind it)
+        expect(props.y + props.height).toBeLessThanOrEqual(nav.y + 1)
+        expect(props.y + props.height).toBeGreaterThan(nav.y - 10)
         await expect(page.locator('#eds-delete')).toBeInViewport()
         await page.locator('#eds-close').tap()
         // situatieschema: the drawing as wide as the screen, the list of what is not placed under it, with words on its toggle
@@ -102,7 +106,10 @@ test.describe('a phone', () => {
         const right = await page.locator('#sit-unplaced-panel').boundingBox()
         expect(right.y).toBeGreaterThan(sheet.y + sheet.height - 1)
         await expect(page.locator('#sit-unplaced-toggle .paneltoggle-text')).toBeVisible()
-        // a tap places the socket and selects it: its Eigenschappen are in reach at the bottom
+        // a tap on the socket brings the drawing back on the screen, to tap where it goes
+        await page.locator('#sit-unplaced .unprow button').first().tap()
+        await expect(page.locator('#sit-placing')).toBeInViewport()
+        // a second tap places it in the middle and selects it: its Eigenschappen are in reach at the bottom
         await page.locator('#sit-unplaced .unprow button').first().tap()
         await expect(page.locator('#sit-props')).toBeInViewport()
         await page.locator('#sit-rotate-90').tap()
@@ -121,7 +128,9 @@ test.describe('a phone', () => {
         }
         await app.open(backend)
         for (const language of ['nl', 'fr', 'en']) {
+            await page.locator('#btn-more').tap()
             await page.locator('#language-select').selectOption(language)
+            if (await page.locator('#more-menu').isVisible()) await page.locator('#btn-more').tap()
             await app.tab('account')
             await expect(page.locator('#admin-tab-symbols')).toBeVisible()
             for (const id of ['account-tab-account', 'account-tab-rules', 'admin-tab-users', 'admin-tab-groups', 'admin-tab-symbols']) {

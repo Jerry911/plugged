@@ -30,7 +30,7 @@ test.describe('the tab', () => {
         const tabs = await page.locator('#tab-een, #tab-sit, #tab-wire, #tab-comp').evaluateAll((elements) => elements.map((element) => element.id))
         expect(tabs).toEqual(['tab-een', 'tab-sit', 'tab-wire', 'tab-comp'])
         await app.tab('wire')
-        await expect(page.locator('#tab-wire')).toHaveText('Bedradingsschema')
+        await expect(page.locator('#tab-wire')).toHaveAttribute('title', 'Bedradingsschema')
         await expect(tool(page, 'wire')).toBeVisible()
         await expect(tool(page, 'box')).toBeVisible()
         await expect(page.locator('#wire-page-1')).toHaveText('Bedrading 1')

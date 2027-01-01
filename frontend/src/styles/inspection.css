@@ -1,0 +1,353 @@
+/* Inspection checklist page (Naar keuring): numbered steps built on ui.css tokens and cards. */
+.inspect-page {
+    padding-bottom: 56px
+}
+
+.inspect-head {
+    display: grid;
+    gap: 10px
+}
+
+.inspect-summary {
+    display: grid;
+    gap: 10px
+}
+
+.inspect-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px
+}
+
+.inspect-step {
+    scroll-margin-top: calc(var(--topbar-height) + 16px);
+    display: grid;
+    gap: 12px;
+    transition: border-color .2s ease, box-shadow .2s ease
+}
+
+.inspect-step.focused {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--select), var(--shadow-card)
+}
+
+.inspect-step-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px
+}
+
+.inspect-num {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--unknown-bg);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums
+}
+
+.inspect-num.done {
+    background: var(--tested-bg);
+    color: var(--tested)
+}
+
+.inspect-num.attention {
+    background: var(--danger-bg);
+    color: var(--danger)
+}
+
+.inspect-step-titles {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px
+}
+
+.inspect-step-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px
+}
+
+.inspect-note {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 13.5px;
+    line-height: 1.45
+}
+
+.inspect-note.warn {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn)
+}
+
+.inspect-note.bad {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger)
+}
+
+/* step 2: letter proposal preview */
+.inspect-proposal {
+    display: grid;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    border: 1px solid var(--border)
+}
+
+.inspect-board-list {
+    display: grid;
+    gap: 10px
+}
+
+.inspect-board-group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden
+}
+
+.inspect-board-group > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    font-weight: 600;
+    color: var(--head);
+    list-style: none;
+    user-select: none
+}
+
+.inspect-board-group > summary::-webkit-details-marker {
+    display: none
+}
+
+.inspect-board-group > summary:hover {
+    background: var(--hover)
+}
+
+.inspect-table-wrap {
+    overflow-x: auto;
+    border-top: 1px solid var(--border)
+}
+
+.inspect-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px
+}
+
+.inspect-table th {
+    text-align: left;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border)
+}
+
+.inspect-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle
+}
+
+.inspect-table tr:last-child td {
+    border-bottom: 0
+}
+
+.inspect-letter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: var(--select);
+    color: var(--text)
+}
+
+.inspect-letter-badge.kept {
+    background: var(--unknown-bg);
+    color: var(--text-2)
+}
+
+.inspect-letter-badge.dup {
+    background: var(--danger-bg);
+    color: var(--danger)
+}
+
+/* step 3 & 4: interactive field tiles */
+.inspect-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px
+}
+
+.inspect-field-tile {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer
+}
+
+.inspect-field-tile:hover {
+    background: var(--hover);
+    border-color: var(--border-strong)
+}
+
+.inspect-field-tile.missing {
+    border-style: dashed;
+    border-color: var(--warn-border);
+    background: var(--warn-bg)
+}
+
+.inspect-field-tile.bad {
+    border-color: var(--danger-border);
+    background: var(--danger-bg)
+}
+
+.inspect-field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted)
+}
+
+.inspect-field-tile.missing .inspect-field-label {
+    color: var(--warn)
+}
+
+.inspect-field-tile.bad .inspect-field-label {
+    color: var(--danger)
+}
+
+.inspect-field-value {
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.inspect-field-tile.missing .inspect-field-value {
+    color: var(--muted);
+    font-weight: 450
+}
+
+.inspect-field-hint {
+    font-size: 12px;
+    color: var(--text-2);
+    margin-top: 2px
+}
+
+/* step 5: sticker labels grid */
+.inspect-stickers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+    padding: 10px
+}
+
+.inspect-sticker {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-2)
+}
+
+.inspect-sticker-letter {
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--head)
+}
+
+.inspect-sticker-letter.empty {
+    color: var(--muted);
+    border-style: dashed
+}
+
+.inspect-sticker-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.inspect-sticker-meta {
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inspect-step {
+        transition: none
+    }
+}
+
+@media (max-width: 900px) {
+    .inspect-fields {
+        grid-template-columns: 1fr
+    }
+
+    .inspect-stickers {
+        grid-template-columns: 1fr
+    }
+
+    .inspect-field-tile {
+        min-height: 48px
+    }
+
+    .inspect-board-group > summary {
+        min-height: 44px
+    }
+}

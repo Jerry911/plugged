@@ -34,7 +34,7 @@ test.describe('Info page', () => {
             await app.open(backend)
             await page.locator('#tab-info').click()
             // the info page is loaded when it is first shown
-            await expect(page.locator('.shot img')).toHaveCount(14)
+            await expect(page.locator('.shot img')).toHaveCount(17)
             const sources = await page.locator('.shot img').evaluateAll((images) => images.map((image) => image.getAttribute('src')))
             for (const src of new Set(sources)) {
                 expect(src).toContain(`/info/${language}/`)

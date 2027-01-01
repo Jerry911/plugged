@@ -1618,6 +1618,26 @@ export default {
                     ],
                 },
                 {
+                    id: 'kringen',
+                    title: 'Circuits',
+                    text: 'All circuits of the project in one list, with their breaker, cable and rooms. Useful for an existing house, with your phone in hand.',
+                    points: [
+                        '**Find**: put everything on the plan without a number, switch off one breaker and tap what goes off. It becomes B1, B2, B3 by itself. A lamp asks for its switch, a switch for its lamps. **Make single-line diagram** then turns them into circuits.',
+                        '**Test**: go through a board, breaker by breaker, and check whether the diagram is right.',
+                        '**Cables**: fill in the cable, placement and breaker of a whole board in one table.',
+                        'Only switch breakers off: leave the board closed and do not touch any wires.',
+                    ],
+                },
+                {
+                    id: 'overzicht',
+                    title: 'Overview and inspection',
+                    text: 'A project under way opens on **Overview**: what is left before the inspection, with what you do in the house apart from what you do at the drawing. Every job leads to the place where you do it.',
+                    points: [
+                        'Three bars show how far you are: circuits tested, cables filled in, symbols on the plan.',
+                        '**To the inspection** goes through the last steps one by one: what is still open, the letters of the circuits, the title block, the measurements and the PDF.',
+                    ],
+                },
+                {
                     id: 'bedradingsschema',
                     title: 'Wiring diagram',
                     text: 'A third tab for the technical drawing of how the wires run: the wiring of a distribution board, a control circuit with contactors and push buttons, or the cable runs on a floor plan. It works like the site plan, with grid, zoom, scale and the same toolbar on the drawing, plus **Wire** ([[L]]) and **Frame** ([[F]]).',
@@ -1723,7 +1743,7 @@ export default {
                     id: 'talen',
                     title: 'Languages and screens',
                     text: 'Choose Nederlands, Français or English on the right of the top bar. Projects are not tied to a language; the names of the standard symbols follow the language, what you type yourself stays as you wrote it.',
-                    points: ['Plugged works on a laptop and a tablet, and in a basic way on a smartphone: on a narrow screen the panels are above the drawing.', 'On a **tablet** you draw, select and drag with one finger; with **two fingers** you move the zoomed drawing and pinch to zoom in and out. Tap a tool to see its name and help.'],
+                    points: ['Plugged works on a laptop and a tablet, and in a basic way on a smartphone: on a phone and an upright tablet the pages are along the bottom and a diagram opens to look at; **Edit** brings the tools.', 'On a **tablet** you draw, select and drag with one finger; with **two fingers** you move the zoomed drawing and pinch to zoom in and out. Tap a tool to see its name and help.'],
                 },
             ],
         },

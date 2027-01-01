@@ -417,6 +417,15 @@ for (const language of LANGUAGES) {
         await shoot(page.locator('#template-dialog'), language, 'sjablonen')
         await page.keyboard.press('Escape')
 
+        // Overzicht and the list of Kringen, with a circuit open
+        await app.tab('home')
+        await page.waitForTimeout(300)
+        await shoot(page, language, 'overzicht')
+        await app.tab('circuits')
+        await page.locator('#circuit-A').click()
+        await page.waitForTimeout(300)
+        await shoot(page, language, 'kringen')
+
         // the bedradingsschema: drawing a wire, with the connection points of the symbols and the line style
         await app.tab('wire')
         await expect(page.locator('#wire-sheet')).toBeVisible()
@@ -465,6 +474,24 @@ for (const language of LANGUAGES) {
         await page.locator('#account-tab-rules').click()
         await page.waitForTimeout(200)
         await shoot(page, language, 'controleregels')
+    })
+
+    test(`Info screenshot of finding the circuits (${language})`, async ({page, app, backend}) => {
+        await page.addInitScript((lang) => localStorage.setItem('plugged.language', lang), language)
+        // the same house before anything is known: its symbols are on the plan without a number
+        const nodes = {},
+            read = (list) => list.forEach((each) => ((nodes[each.id] = each.type), read(each.children || [])))
+        read(tree())
+        const {sit, ...rest} = house(language),
+            loose = sit.map((sheet) => ({...sheet, items: sheet.items.map(({node: id, ...item}) => (id ? {...item, type: nodes[id]} : item))}))
+        await app.open(backend, {...rest, een: [{...rest.een[0], tree: [node('M', 'aansluiting', [node('B', 'bord')])]}], sit: loose})
+        await app.tab('circuits')
+        await page.locator('#circuits-view-find').click()
+        await page.locator('#find-letter').fill('B')
+        await page.locator('#find-start').click()
+        for (const id of ['A1', 'A2', 'B2']) await page.locator(`[data-symbol="i${id}"]`).click()
+        await page.waitForTimeout(300)
+        await shoot(page.locator('#find-tapping'), language, 'zoeken')
     })
 
     test(`Info screenshots of the groups (${language})`, async ({page, app, backend}) => {

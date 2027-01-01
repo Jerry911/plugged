@@ -1620,6 +1620,26 @@ export default {
                     ],
                 },
                 {
+                    id: 'kringen',
+                    title: 'Kringen',
+                    text: 'Alle kringen van het project in één lijst, met hun automaat, kabel en kamers. Handig voor een bestaande woning, met je gsm in de hand.',
+                    points: [
+                        '**Zoeken**: zet alles zonder nummer op het plan, zet één automaat uit en tik aan wat uitvalt. Het wordt vanzelf B1, B2, B3. Een lamp vraagt naar haar schakelaar, een schakelaar naar zijn lampen. **Eendraadschema maken** maakt er daarna de kringen van.',
+                        '**Testen**: loop een bord af, automaat per automaat, en kijk na of het schema klopt.',
+                        '**Kabels**: vul kabel, plaatsing en automaat van een heel bord in één tabel in.',
+                        'Zet enkel automaten uit: laat de kast dicht en raak geen draden aan.',
+                    ],
+                },
+                {
+                    id: 'overzicht',
+                    title: 'Overzicht en keuring',
+                    text: 'Ben je aan een project bezig, dan opent het op **Overzicht**: wat er nog moet gebeuren voor de keuring, met wat je in huis doet apart van wat je aan de tekening doet. Elke klus leidt naar de plaats waar je ze doet.',
+                    points: [
+                        'Drie balken tonen hoever je staat: kringen getest, kabels ingevuld, symbolen op het plan.',
+                        '**Naar keuring** loopt de laatste stappen één voor één af: wat nog openstaat, de letters van de kringen, Kaderinfo, de metingen en de PDF.',
+                    ],
+                },
+                {
                     id: 'bedradingsschema',
                     title: 'Bedradingsschema',
                     text: 'Een derde tabblad voor de technische tekening van hoe de draden lopen: de bedrading van een verdeelbord, een sturing met contactoren en drukknoppen, of de leidingen op een plattegrond. Het werkt zoals het situatieschema, met raster, zoom, schaal en dezelfde gereedschapsbalk op de tekening, met erbij **Draad** ([[L]]) en **Kader** ([[B]]).',
@@ -1725,7 +1745,7 @@ export default {
                     id: 'talen',
                     title: 'Talen en schermen',
                     text: 'Kies rechts in de bovenbalk Nederlands, Français of English. Projecten zijn niet aan een taal gebonden; de namen van de standaardsymbolen volgen de taal, wat je zelf intypt blijft zoals je het schreef.',
-                    points: ['Plugged werkt op een laptop en een tablet, en eenvoudig op een smartphone: op een smal scherm staan de panelen boven de tekening.', 'Op een **tablet** teken, kies en versleep je met één vinger; met **twee vingers** schuif je de ingezoomde tekening op en zoom je in en uit door te knijpen. Tik op een gereedschap om zijn naam en uitleg te zien.'],
+                    points: ['Plugged werkt op een laptop en een tablet, en eenvoudig op een smartphone: op een gsm en een rechtopstaande tablet staan de pagina’s onderaan en opent een schema om te bekijken; met **Bewerken** komt het gereedschap erbij.', 'Op een **tablet** teken, kies en versleep je met één vinger; met **twee vingers** schuif je de ingezoomde tekening op en zoom je in en uit door te knijpen. Tik op een gereedschap om zijn naam en uitleg te zien.'],
                 },
             ],
         },

@@ -1619,6 +1619,26 @@ export default {
                     ],
                 },
                 {
+                    id: 'kringen',
+                    title: 'Circuits',
+                    text: 'Tous les circuits du projet dans une seule liste, avec leur disjoncteur, leur câble et leurs pièces. Pratique pour une maison existante, le téléphone en main.',
+                    points: [
+                        '**Chercher** : placez tout sur le plan sans numéro, coupez un disjoncteur et touchez ce qui s’éteint. Cela devient B1, B2, B3 tout seul. Une lampe demande son interrupteur, un interrupteur ses lampes. Plugged en fait ensuite le schéma unifilaire.',
+                        '**Tester** : parcourez un tableau, disjoncteur par disjoncteur, et vérifiez si le schéma est juste.',
+                        '**Câbles** : remplissez le câble, la pose et le disjoncteur de tout un tableau dans une seule table.',
+                        'Coupez uniquement des disjoncteurs : laissez le tableau fermé et ne touchez aucun fil.',
+                    ],
+                },
+                {
+                    id: 'overzicht',
+                    title: 'Aperçu et contrôle',
+                    text: 'Un projet en cours s’ouvre sur **Aperçu** : ce qu’il reste à faire avant le contrôle, avec d’un côté ce que vous faites dans la maison et de l’autre ce que vous faites sur le dessin. Chaque tâche mène à l’endroit où vous la faites.',
+                    points: [
+                        'Trois barres montrent où vous en êtes : circuits testés, câbles remplis, symboles sur le plan.',
+                        '**Vers le contrôle** parcourt les dernières étapes une à une : ce qui reste ouvert, les lettres des circuits, le cartouche, les mesures et le PDF.',
+                    ],
+                },
+                {
                     id: 'bedradingsschema',
                     title: 'Schéma de câblage',
                     text: "Un troisième onglet pour le dessin technique du passage des fils : le câblage d’un tableau, une commande avec contacteurs et boutons-poussoirs, ou le passage des câbles sur un plan. Il fonctionne comme le plan de position, avec grille, zoom, échelle et la même barre d’outils sur le dessin, plus **Fil** ([[L]]) et **Cadre** ([[C]]).",
@@ -1724,7 +1744,7 @@ export default {
                     id: 'talen',
                     title: 'Langues et écrans',
                     text: 'Choisissez à droite dans la barre du haut Nederlands, Français ou English. Les projets ne sont pas liés à une langue ; les noms des symboles standard suivent la langue, ce que vous tapez vous-même reste tel quel.',
-                    points: ['Plugged fonctionne sur un ordinateur portable et une tablette, et simplement sur un smartphone : sur un écran étroit, les panneaux sont au-dessus du dessin.', 'Sur une **tablette**, vous dessinez, sélectionnez et déplacez avec un doigt ; avec **deux doigts**, vous déplacez le dessin agrandi et pincez pour zoomer. Touchez un outil pour voir son nom et son aide.'],
+                    points: ['Plugged fonctionne sur un ordinateur portable et une tablette, et simplement sur un smartphone : sur un téléphone et une tablette à la verticale, les pages sont en bas et un schéma s’ouvre pour être consulté ; **Modifier** affiche les outils.', 'Sur une **tablette**, vous dessinez, sélectionnez et déplacez avec un doigt ; avec **deux doigts**, vous déplacez le dessin agrandi et pincez pour zoomer. Touchez un outil pour voir son nom et son aide.'],
                 },
             ],
         },

@@ -12,7 +12,7 @@
 // Pure: the symbol types come in through `typeOf(project, key)`.
 import {ancestorIdsOf, findNode, flatten, newId} from './tree.js'
 import {CONTROL_TYPES, LIGHT_TYPES} from './circuitTypes.js'
-import {asksOwnDifferential, isSensitive, withCircuits} from './differentials.js'
+import {asksOwnDifferential, circuitsPerGroup, isSensitive, withCircuits} from './differentials.js'
 import {circuitInfo, defaultProperties, defaultTree} from './boardLayout.js'
 import {itemRooms, roomList} from './rooms.js'
 import {childrenAcrossPages, elementsBefore} from './boardFeeds.js'
@@ -324,7 +324,7 @@ export const generateOneWire = (project, typeOf, choices = {}, {boardId: wantedB
             additions.has(node.id)
                 ? {...node, children: [...node.children, ...additions.get(node.id)]}
                 : node.id === boardId
-                  ? {...node, children: withCircuits(node.children, covered ? fresh.map((entry) => ({...entry, sensitive: entry.sensitive && entry.alone})) : fresh, childrenAcrossPages(withTheBoard))}
+                  ? {...node, children: withCircuits(node.children, covered ? fresh.map((entry) => ({...entry, sensitive: entry.sensitive && entry.alone})) : fresh, childrenAcrossPages(withTheBoard), circuitsPerGroup(project))}
                   : node,
         ),
     }))

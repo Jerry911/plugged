@@ -1,9 +1,10 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Differentials of 30 mA that group circuits on a board (AREI 4.2.4.3 b): a new group, spreading the new circuits that are
-// meant for one over groups of at most eight, and moving a circuit in or out of a group. Pure: every function returns new nodes.
+// meant for one over groups, and moving a circuit in or out of a group. Pure: every function returns new nodes.
 import {differentialInfo, differentialProperties} from './differentialValues.js'
-import {differentialSensitivity, finalCircuits, LIMITS} from './rules.js'
+import {appliesTo, parseInstallationDate} from './installationDate.js'
+import {differentialSensitivity, finalCircuits, LIMITS, SINCE_2023} from './rules.js'
 import {ancestorIdsOf, findNode, flatten, newId, updateNode} from './tree.js'
 
 const BOARDS = new Set(['bord', 'subbord'])
@@ -26,21 +27,30 @@ const isGroup = (node) => node.type === 'diff' && !node.children.some((child) =>
 const childrenOfNode = (node) => node.children
 
 /**
+ * How many circuits Plugged itself puts behind one differential of 30 mA: eight for an installation that is known to have started from
+ * 01/06/2023 (AREI 4.2.4.3 b, 6.5.8.1; Kaderinfo -> Installatie), no limit for an older one or while the date is not (exactly enough) known.
+ */
+export const circuitsPerGroup = (project) => {
+    const period = parseInstallationDate(project.footer?.installatiedatum)
+    return period && appliesTo(SINCE_2023, period) === 'yes' ? LIMITS.circuitsPerDifferential : Infinity
+}
+
+/**
  * The children of a board with new circuits added: [{circuit, sensitive, alone}]. The sensitive ones go behind the differentials of 30 mA the
- * board has while there is room, the others over new groups of at most eight, evenly filled; `alone` gets a group for itself; the rest goes
+ * board has while there is room, the others over new groups of at most `limit` (circuitsPerGroup), evenly filled; `alone` gets a group for itself; the rest goes
  * straight on the board. The order of the circuits stays. childrenOf: what hangs under an element, also on other pages (model/boardFeeds.js).
  */
-export const withCircuits = (children, fresh, childrenOf = childrenOfNode) => {
+export const withCircuits = (children, fresh, childrenOf = childrenOfNode, limit = Infinity) => {
     const together = fresh.filter((entry) => entry.sensitive && !entry.alone),
         filled = children.map((child) => {
             if (!isGroup(child) || !isSensitive(child) || !child.children.length) return child
             const behind = finalCircuits(child, childrenOf),
                 // a differential with a car charger keeps it for itself
                 charger = behind.some((circuit) => flatten(circuit.children).some((element) => element.type === 'laadpaal')),
-                added = charger ? [] : together.splice(0, Math.max(0, LIMITS.circuitsPerDifferential - behind.length))
+                added = charger ? [] : together.splice(0, Math.max(0, limit - behind.length))
             return added.length ? {...child, children: [...child.children, ...added.map((entry) => entry.circuit)]} : child
         }),
-        groups = Math.ceil(together.length / LIMITS.circuitsPerDifferential),
+        groups = limit === Infinity ? Math.min(1, together.length) : Math.ceil(together.length / limit),
         groupOf = new Map()
     for (let index = 0, start = 0; index < groups; index++) {
         const size = Math.ceil((together.length - start) / (groups - index)),

@@ -1,7 +1,7 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
 // Differentials of 30 mA that group circuits: spreading new circuits, and moving a circuit in or out of a group.
-import {asksOwnDifferential, differentialInfo, differentialProperties, moveBehind, placeOfCircuit, withCircuits} from '../../model/differentials.js'
+import {asksOwnDifferential, circuitsPerGroup, differentialInfo, differentialProperties, moveBehind, placeOfCircuit, withCircuits} from '../../model/differentials.js'
 import {differentialNote} from '../../model/differentialValues.js'
 import {generateOneWire, planOneWire} from '../../model/generateOneWire.js'
 import {verify} from '../../model/rules.js'
@@ -18,18 +18,36 @@ const letters = (count, from = 0) => Array.from({length: count}, (_, index) => '
 test('a car charger asks for a differential of its own', () => {
     expect([types('laadpaal'), types('stopcontact_pekid')].map(asksOwnDifferential)).toEqual([true, false])
 })
-test('at most eight circuits behind one differential, evenly over new ones; the rest straight on the board, in their order', () => {
-    expect(layout(withCircuits([], [entry('A'), entry('B', {sensitive: false}), entry('C')]))).toEqual([['A', 'C'], 'B'])
-    expect(layout(withCircuits([], letters(8).map((id) => entry(id))))).toEqual([letters(8)])
-    expect(layout(withCircuits([], letters(17).map((id) => entry(id)))).map((circuits) => circuits.length)).toEqual([6, 6, 5])
-    expect(layout(withCircuits([], [entry('A'), entry('L', {alone: true}), entry('B')]))).toEqual([['A', 'B'], ['L']])
+// the third argument: what hangs under an element, here on the same page
+const under = (element) => element.children
+test('at most eight circuits behind one differential when the rule applies, evenly over new ones; the rest straight on the board, in their order', () => {
+    expect(layout(withCircuits([], [entry('A'), entry('B', {sensitive: false}), entry('C')], under, 8))).toEqual([['A', 'C'], 'B'])
+    expect(layout(withCircuits([], letters(8).map((id) => entry(id)), under, 8))).toEqual([letters(8)])
+    expect(layout(withCircuits([], letters(17).map((id) => entry(id)), under, 8)).map((circuits) => circuits.length)).toEqual([6, 6, 5])
+    expect(layout(withCircuits([], [entry('A'), entry('L', {alone: true}), entry('B')], under, 8))).toEqual([['A', 'B'], ['L']])
 })
 test('a differential of 30 mA that is there is filled first; one of 300 mA, or the one of a car charger, is not', () => {
-    expect(layout(withCircuits([group('d1', letters(6)), node('K', 'kring', [])], [entry('X'), entry('Y'), entry('Z')]))).toEqual([[...letters(6), 'X', 'Y'], 'K', ['Z']])
-    expect(layout(withCircuits([group('d1', ['A'], {delta: 300})], [entry('X')]))).toEqual([['A'], ['X']])
+    expect(layout(withCircuits([group('d1', letters(6)), node('K', 'kring', [])], [entry('X'), entry('Y'), entry('Z')], under, 8))).toEqual([[...letters(6), 'X', 'Y'], 'K', ['Z']])
+    expect(layout(withCircuits([group('d1', ['A'], {delta: 300})], [entry('X')], under, 8))).toEqual([['A'], ['X']])
     const charger = group('d1', ['A'])
     charger.children[0].children = [node('ev', 'laadpaal')]
-    expect(layout(withCircuits([charger], [entry('X')]))).toEqual([['A'], ['X']])
+    expect(layout(withCircuits([charger], [entry('X')], under, 8))).toEqual([['A'], ['X']])
+})
+test('the eight is a rule from 01/06/2023: without that date, or for an older installation, nothing is split', () => {
+    const limit = (installatiedatum) => circuitsPerGroup({footer: {installatiedatum}})
+    expect([limit(undefined), limit(''), limit('2015'), limit('2023'), limit('05/2023'), limit('06/2023'), limit('2026')]).toEqual([Infinity, Infinity, Infinity, Infinity, Infinity, 8, 8])
+    expect(layout(withCircuits([], letters(10).map((id) => entry(id))))).toEqual([letters(10)])
+    expect(layout(withCircuits([group('d1', letters(8))], [entry('X')]))).toEqual([[...letters(8), 'X']])
+    const ten = Array.from({length: 10}, (_, index) => String.fromCharCode(65 + index)),
+        groupsFor = (installatiedatum) => {
+            const doc = withPlan(ten.map((letter) => sym('stopcontact_pekid', letter + '1')))
+            const {project} = generateOneWire({...doc, footer: {...doc.footer, installatiedatum}}, typeOf, ticked(...ten))
+            return {sizes: project.een[0].tree[0].children[0].children.map((child) => child.children.length), errors: verify(project).filter((issue) => issue.rule === 'diff.circuits').length}
+        }
+    expect(groupsFor('2026')).toEqual({sizes: [5, 5], errors: 0})
+    expect(groupsFor('2015')).toEqual({sizes: [10], errors: 0})
+    // no date filled in: not split, and Controleer, which then counts on a new installation, says so
+    expect(groupsFor('')).toEqual({sizes: [10], errors: 1})
 })
 test('the specs of a differential: its properties, else its text', () => {
     expect(differentialInfo({polen: 2, amp: 40, delta: 30, diffType: 'A'})).toBe('2P 40A 30mA type A')
@@ -111,7 +129,7 @@ test('no errors about the differentials either on a board behind 30 mA, next to 
     const full = structuredClone(behind)
     full[0].tree[0].children[0].children[0].children.unshift(...sockets('H', 1))
     full[1].tree[0].children[0].children = sockets('I', 6)
-    expect(about(generateOneWire(withPlan([sym('stopcontact_pekid', 'X1'), sym('stopcontact_pekid', 'Y1')], full), typeOf, ticked('X', 'Y')).project)).toEqual([])
+    expect(about(generateOneWire({...withPlan([sym('stopcontact_pekid', 'X1'), sym('stopcontact_pekid', 'Y1')], full), footer: {installatiedatum: '2026'}}, typeOf, ticked('X', 'Y')).project)).toEqual([])
     // a charger behind a relay keeps its differential for itself
     const charger = [{id: 'e1', name: '1', tree: [node('v1', 'aansluiting', [node('b1', 'bord', [node('d1', 'diff', [node('L', 'kring', [node('r', 'relais', [node('ev', 'laadpaal')])], {label: 'L'})], p30)])], net)]}]
     expect(about(generateOneWire(withPlan([sym('stopcontact_pekid', 'A1')], charger), typeOf, ticked('A')).project)).toEqual([])

@@ -554,6 +554,26 @@ test('in the latch zone a smeltveiligheid goes before the circuit and a differen
     expect(find(spy.project.een[0].tree, 'S').children.map((c) => c.type)).toEqual(['wandlamp'])
 })
 
+// ---- an appliance that is one with the socket it hangs behind (a USB charger in the same frame) ----
+test('Telt samen met het stopcontact: only for an appliance right behind a socket, sets p.samen', () => {
+    const {container, spy} = mount(
+        OneWireDiagram,
+        withTree([node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('P', 'stopcontact', [node('U', 'vrij'), node('P2', 'stopcontact'), node('L', 'lichtpunt')]), node('V', 'vrij')])])])]),
+        {pageIndex: 0},
+    )
+    const box = () => document.getElementById('eds-with-socket'),
+        select = (id) => fireEvent.click(container.querySelector(`[data-nid="${id}"]`))
+    ;['P', 'P2', 'L', 'V'].forEach((id) => {
+        select(id)
+        expect(box(), id).toBeNull()
+    })
+    select('U')
+    expect(box().checked).toBe(false)
+    fireEvent.click(box())
+    expect(find(spy.project.een[0].tree, 'U').p.samen).toBe(true)
+    expect(box().checked).toBe(true)
+})
+
 // ---- waterproof (h) is a checkbox of a socket, not a symbol of its own ----
 test('Waterdicht checkbox: only for sockets, sets p.h and draws the little h in the diagram', () => {
     const {container, spy} = mount(OneWireDiagram, withTree([node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('P', 'stopcontact'), node('S', 'schakelaar')])])])]), {pageIndex: 0})
@@ -739,6 +759,36 @@ describe('dropping a circuit onto a sub board', () => {
         expect(onBoard.map((c) => c.type)).toEqual(['diff', 'kring', 'kring'])
         expect(onBoard[1].p.bescherming).toBe('differentieel')
         expect(onBoard[2].id).toBe('K')
+    })
+})
+describe('a differentieel that groups circuits', () => {
+    const group = () =>
+        withTree([
+            node('A', 'aansluiting', [
+                node('B', 'bord', [node('D', 'diff', [node('K1', 'kring', [node('S1', 'stopcontact')], {label: 'A'})], {p: {polen: 2, amp: 40, delta: 30, diffType: 'A'}}), node('K2', 'kring', [], {label: 'B'})]),
+            ]),
+        ])
+    const childrenOf = (spy, id) => find(spy.project.een[0].tree, id).children.map((c) => c.type)
+    test('a click on its rail selects it', () => {
+        const {container} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        fireEvent.click(container.querySelector('rect[data-nid="D"]'))
+        expect(container.querySelector('rect[data-nid="D"]').getAttribute('stroke')).toBe('#0a6cff')
+    })
+    test.each(['kring', 'diff'])('a %s dropped on its rail or stem becomes its last circuit', (key) => {
+        const {container, spy} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        for (const selector of ['rect[data-nid="D"]', '[data-stem="D"]']) {
+            fireEvent.dragStart(pal(key))
+            fireEvent.drop(container.querySelector(selector), {clientX: 10})
+        }
+        expect(childrenOf(spy, 'D')).toEqual(['kring', 'kring', 'kring'])
+        expect(childrenOf(spy, 'B')).toEqual(['diff', 'kring'])
+    })
+    test('a symbol dropped in the empty space above the bus goes to the nearest circuit, not on the rail', () => {
+        const {container, spy} = mount(OneWireDiagram, group(), {pageIndex: 0})
+        fireEvent.dragStart(pal('stopcontact'))
+        fireEvent.drop(container.querySelector('svg.sheet'), {clientX: 10})
+        expect(childrenOf(spy, 'D')).toEqual(['kring'])
+        expect(childrenOf(spy, 'K1')).toEqual(['stopcontact', 'stopcontact'])
     })
 })
 test('anywhere on the sheet works: above the bus the nearest circuit counts, below it the bus', () => {

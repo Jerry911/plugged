@@ -914,3 +914,56 @@
     padding: 2px 6px 0;
     font-weight: 600
 }
+
+/* what the next click places, over the title block (nothing is drawn there); its buttons can be clicked */
+.placingbar {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    z-index: 3;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    padding: 7px 8px 7px 14px;
+    background: var(--rail-tip-bg);
+    color: #fff;
+    font-size: 14px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .3)
+}
+
+.placingbar-text small {
+    display: block;
+    font-size: 12px;
+    opacity: .85
+}
+
+.placingbar button {
+    flex: none
+}
+
+/* little room (a phone, half a screen): a small bar, the text on one line */
+.row.compact .placingbar {
+    padding: 4px 6px 4px 10px;
+    font-size: 13px
+}
+
+.row.compact .placingbar-text small {
+    display: none
+}
+
+@media (max-width: 900px) {
+    .placingbar {
+        padding: 4px 6px 4px 10px;
+        font-size: 13px
+    }
+
+    .placingbar-text small {
+        display: none
+    }
+}

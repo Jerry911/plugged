@@ -7,6 +7,7 @@ import {useState} from 'react'
 import {defaultTree} from '../model/boardLayout.js'
 import {newId, withNewIds} from '../model/tree.js'
 import {MAX_PROJECT_IMAGE_BYTES, imageBytes, projectImageBytes} from '../model/underlay.js'
+import {withoutFeeds} from '../model/boardFeeds.js'
 import {emptyWiringPage} from '../model/wiring.js'
 import {useTranslation} from '../i18n/I18nProvider.jsx'
 import Icon, {CountBadge} from '../components/Icon.jsx'
@@ -46,7 +47,7 @@ export default function PageBar({project, setProject, listKey, pageIndex, setPag
             copyEnd = (end) => (end?.item != null && itemIds.has(end.item) ? {...end, item: itemIds.get(end.item)} : end),
             copy =
                 listKey === 'een'
-                    ? {...page, tree: withNewIds(page.tree)}
+                    ? {...page, tree: withoutFeeds(withNewIds(page.tree))}
                     : {
                           ...page,
                           walls: page.walls.map((wall) => ({...wall, id: newId()})),

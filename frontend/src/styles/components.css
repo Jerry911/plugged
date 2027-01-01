@@ -1056,3 +1056,59 @@ button.danger:hover:not(:disabled) .ico {
     flex: 1;
     min-width: 0
 }
+
+/* placing by circuit (features/situation/PlaceByCircuit.jsx): the circuit of the next symbols, above the palette */
+.pal .circuitfield {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0 0 6px;
+    font-size: 12px
+}
+
+.pal .circuitfield label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 100%;
+    min-width: 0
+}
+
+.pal .circuitfield select {
+    flex: 1;
+    min-width: 0
+}
+
+.pal .circuitnext b {
+    font-size: 14px
+}
+
+/* the search field and the headings of a long list 'nergens geplaatst' */
+.unpsearch {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 6px 0 2px
+}
+
+.unpheading small {
+    font-weight: 400;
+    color: var(--muted)
+}
+
+.unpheading {
+    margin: 8px 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2)
+}
+
+/* the last used symbols are small tiles, not full rows of the palette */
+.pal .recentstrip button {
+    width: auto;
+    margin: 0
+}
+
+#sit-hide-shown {
+    margin-bottom: 4px
+}

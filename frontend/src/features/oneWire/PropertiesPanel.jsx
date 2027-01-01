@@ -4,9 +4,12 @@
 // duplicate, turn and delete it.
 import CircuitCalculation from './CircuitCalculation.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
+import {feedChoices} from '../../model/boardFeeds.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator, socketStackOf} from '../../symbols/symbolShapes.js'
 import {CABLE_PLACEMENTS, detailLines, hasPlacement, placementLabel} from '../../model/boardLayout.js'
+import {isFixedAppliance} from '../../model/rules.js'
+import {parentOf} from '../../model/insertion.js'
 import {ROTATION_STEP} from '../../model/tree.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {DISTRIBUTION_TYPES, fieldRows, fieldsOf} from './elementFields.js'
@@ -49,9 +52,17 @@ export default function PropertiesPanel({
         isEmpty = node.type === EMPTY_TYPE.k,
         isDistribution = DISTRIBUTION_TYPES.includes(node.type),
         socketStack = socketStackOf(symbolType, properties),
+        // a fixed appliance right behind a socket: it may be one with that socket (a USB charger in the same frame)
+        parent = project.een.map((page) => parentOf(page.tree, node.id)).find(Boolean),
+        canCountWithSocket = !!parent && !!typeOf(project, parent.type).sock && !symbolType.sock && !isEmpty && isFixedAppliance(node),
         swapCategories = [...new Set(swapTypes.map((candidate) => candidate.cat))],
         // the rooms its points are drawn in on the situatieschema: one click makes that the name of the circuit
-        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : ''
+        roomNames = node.type === 'kring' ? circuitRoomNames(project, node) : '',
+        // a page that is a board of another page: the sub boards it can be (Controleer then knows what lies in front of it)
+        isTop = node.type === 'aansluiting' && project.een.some((page) => page.tree.some((top) => top.id === node.id)),
+        feeds = isTop ? feedChoices(project, node) : [],
+        // a link to a board that is gone, or that would feed itself: it does nothing, and can be taken away
+        feedGone = !!properties.voeding && !feeds.some((feed) => feed.id === properties.voeding)
     const shortField = ({key, label, maxLength}) => (
         <label key={key} style={{display: 'flex', alignItems: 'center', gap: 8}}>
             <span style={{minWidth: '8.5em'}}>{t(label)}</span>
@@ -146,6 +157,20 @@ export default function PropertiesPanel({
                     {t('oneWire.earthed')}
                 </label>
             )}
+            {node.type === 'aansluiting' && (feeds.length > 0 || properties.voeding) && (
+                <label title={t('oneWire.feedTitle')}>
+                    {t('oneWire.feed')}
+                    <select id="eds-feed" value={properties.voeding || ''} onChange={(event) => onPropertyChange('voeding', event.target.value || undefined)} style={fullWidth}>
+                        <option value="">{t('oneWire.feedNone')}</option>
+                        {feedGone && <option value={properties.voeding}>{t('oneWire.feedGone')}</option>}
+                        {feeds.map((feed) => (
+                            <option key={feed.id} value={feed.id}>
+                                {t('oneWire.feedOption', {board: feed.name, page: feed.page})}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
             {node.type === 'aansluiting' && (
                 <label>
                     <input id="eds-spd" type="checkbox" checked={!!properties.overspanning} onChange={(event) => onPropertyChange('overspanning', event.target.checked)} />{' '}
@@ -197,6 +222,15 @@ export default function PropertiesPanel({
                     <div>
                         <input id="eds-waterproof" type="checkbox" checked={!!properties.h} onChange={(event) => onPropertyChange('h', event.target.checked)} />{' '}
                         {t('oneWire.waterproof')}
+                    </div>
+                </label>
+            )}
+            {/* one with the socket it hangs behind: Controleer counts them as one of the 8 of a circuit (model/rules.js: circuitPoints) */}
+            {canCountWithSocket && (
+                <label title={t('oneWire.withSocketHint')}>
+                    <div>
+                        <input id="eds-with-socket" type="checkbox" checked={!!properties.samen} onChange={(event) => onPropertyChange('samen', event.target.checked)} />{' '}
+                        {t('oneWire.withSocket')}
                     </div>
                 </label>
             )}

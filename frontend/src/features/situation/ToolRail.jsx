@@ -138,7 +138,9 @@ export const toolKey = (t, name) => t('situation.toolKeys.' + name).toUpperCase(
  */
 export const toolOfKey = (event, tools, t) => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.key?.length !== 1) return undefined
-    if (/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName) || event.target?.isContentEditable) return undefined
+    // (a checkbox or button that was just clicked is no field to type in)
+    const typed = event.target?.tagName === 'INPUT' ? !['checkbox', 'radio', 'button'].includes(event.target.type) : /TEXTAREA|SELECT/.test(event.target?.tagName)
+    if (typed || event.target?.isContentEditable) return undefined
     return tools.find((name) => toolKey(t, name) === event.key.toUpperCase())
 }
 

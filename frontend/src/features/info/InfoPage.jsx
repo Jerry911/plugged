@@ -26,6 +26,8 @@ const scrollToSection = (id) => document.getElementById(id)?.scrollIntoView?.({b
 export const FEATURE_IMAGES = {
     eendraadschema: ['eendraadschema'],
     situatieschema: ['situatieschema', 'sjablonen'],
+    kringen: ['kringen', 'zoeken'],
+    overzicht: ['overzicht'],
     bedradingsschema: ['bedradingsschema'],
     controleren: ['controleren', 'controleregels'],
     projecten: ['projecten'],
@@ -43,6 +45,19 @@ export const ROLE_IMAGE = 'groepen'
 // The icons of the features and roles: simple line drawings in the colour of the text (yellow on the dark blue circle), not emoji, which
 // every system draws in its own colours (dark ones on Windows, hardly visible on the circle)
 const ICON_PATHS = {
+    kringen: (
+        <>
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <path d="M4.5 6v.01M4.5 12v.01M4.5 18v.01" />
+        </>
+    ),
+    overzicht: (
+        <>
+            <path d="m3 11 9-7 9 7" />
+            <path d="M5 9.5V20h14V9.5" />
+            <path d="M10 20v-6h4v6" />
+        </>
+    ),
     eendraadschema: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
     situatieschema: (
         <>

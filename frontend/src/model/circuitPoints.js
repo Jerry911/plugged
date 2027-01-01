@@ -20,11 +20,13 @@ export const circuitsWithLetter = (project) =>
             .map((node) => ({id: node.id, letter: node.label.trim(), name: node.p?.tekst || '', page: page.name, pageIndex})),
     )
 
-/** The first circuit letter that is used nowhere: not on any page of the eendraadschema and not in a text (B4) on the plans. */
-export const freeCircuitLetter = (project) => {
+/** The first circuit letter that is used nowhere: not on any page of the eendraadschema and not in a text (B4) on the plans; `after`: one that comes after this letter. */
+export const freeCircuitLetter = (project, after = '') => {
     const used = new Set([...circuitsWithLetter(project).map((circuit) => circuit.letter.toUpperCase()), ...loosePlanMarks(project).map((mark) => parseMark(mark, circuitNames(project))?.letter)])
     let index = 0
-    while (used.has(circuitLetter(index))) index++
+    // (A..Z before AA)
+    const before = (letter) => letter.length < after.length || (letter.length === after.length && letter <= after)
+    while (used.has(circuitLetter(index)) || (after && before(circuitLetter(index)))) index++
     return circuitLetter(index)
 }
 
@@ -35,7 +37,7 @@ const pointNumbers = (circuit) => circuit.children.map((point, index) => Number(
  * `circuitId` that circuit only (its name may be anything: K1, LAADPAAL), else every circuit with this letter.
  */
 export const nextPointNumber = (project, letter, circuitId = null) => {
-    const wanted = letter.trim().toUpperCase(),
+    const wanted = (letter || '').trim().toUpperCase(),
         names = circuitNames(project),
         marks = loosePlanMarks(project).map((mark) => parseMark(mark, names)),
         circuits = project.een

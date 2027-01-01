@@ -9,13 +9,21 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
 ### Security
 
 - Spring Boot 4.2.1 (was 4.2.0), which brings Tomcat 11.0.30 (was 11.0.27) with the fix for CVE-2026-118028. Plugged does not use the part of Tomcat it is about (the RewriteValve), so existing installations were not exposed to it.
 
 ### Added
 
-- A Docker image that GitHub builds and publishes: `ghcr.io/jerry911/plugged:latest` follows `main`, `:develop` follows `develop`, and every release keeps its own (`:1.2.0`). No more building it yourself.
+- **Overzicht**: a project that is under way opens on a page that says what is left before the inspection, with what to do in the house and what to do at the drawing apart, and how far you are. Every job leads to the place where you do it. An empty project still opens on the eendraadschema.
+- **Kringen**: all circuits in one list (search, filter, and the details of one circuit), a round to *test* them breaker by breaker with the plan at hand, and a table to fill in the *cables* of a whole board at once.
+- **Kringen → Zoeken**, for an existing house: put everything on the plan without numbers, switch off one breaker and tap what is off. It becomes B1, B2, B3 by itself. A lamp asks for its switch and a switch for its lamps, until you say that the point is done. *Eendraadschema maken* then makes the circuits.
+- **Naar keuring**: the last steps before the inspection one after the other: what is open, the letters of the circuits, the title block, the measurements, the PDF.
+- On a phone and a tablet held upright: the places (Overzicht, Kringen, Eendraad, Situatie, Keuring) are along the bottom, the rest is in a menu (⋯), so the top bar is one line. The schemas open to look at; *Bewerken* brings the tools.
+- Info: the new pages are explained there, and all screenshots show the current version.
+- A Docker image that GitHub builds and publishes: `ghcr.io/jerry911/plugged:latest` follows `main`, `:develop` follows `develop`, and every release keeps its own (`:1.3.0`). No more building it yourself.
 - The name of a page is printed on its sheets (and in the PDF, SVG and PNG), so with several boards or floors every sheet tells which one it shows. A page that still has the name it got by itself (*Blad 1*, *Plattegrond 1*) prints nothing.
 - Unsaved work is kept on the device while you draw, also of a project that was never saved. After a closed tab or a crash it is put back when you open the project again. The browser asks before closing a page with work that cannot be sent on the way out.
 - Situatieschema: an element of the list *Nergens geplaatst* goes where you click on the drawing, and the next one of its circuit follows (*Overslaan* leaves one for later, Esc stops). A second click on the element puts it in the middle of the sheet, as one click did before.

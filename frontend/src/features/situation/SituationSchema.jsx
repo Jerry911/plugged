@@ -184,6 +184,8 @@ const typesHere = (target) =>
 const DOUBLE_TAP = {ms: 380, px: 28}
 // the sheet: A4 landscape (mm)
 const SHEET = {w: 297, h: 210}
+// a whole sheet as wide as a phone is too small to read: about as high as the room there is (a tablet shows it whole)
+const phoneZoom = () => (innerWidth > 600 ? 1 : Math.min(3, Math.max(1, Math.round(((innerHeight - 280) / ((innerWidth - 16) * (SHEET.h / SHEET.w))) * 10) / 10)))
 // the building is drawn with these, so it shows whatever the Filter says
 const BUILDING_TOOLS = ['wall', 'room', 'door', 'window', 'text']
 // a wall with this bend (model/wallArc.js); 0 makes it straight again (the key is left out)
@@ -231,6 +233,7 @@ export const clearClipboard = () => {
 // keyboard: false while the eendraadschema next to it (App: side by side) has the keyboard; its keys then do nothing here
 // compact: no room for the panels on both sides (side by side on a normal screen): the drawing takes the width, one panel at a time is opened
 // with a button above it
+// looking: on a phone, to look at only: it opens as high as the screen, and on the circuits that stand out (App)
 // view, onView: what the plan shows on the screen (model/planView.js), kept by App for all plans
 // onShowElement(nodeId): show an element in the eendraadschema; focus = {itemIds}: symbols to select and bring into view, onFocused() when
 // that is done; counterpart: the element selected in the eendraadschema next to it; onSelectElement(nodeId or null): the element of the
@@ -246,6 +249,7 @@ export default function SituationSchema({
     listKey = 'sit',
     keyboard = true,
     compact = false,
+    looking = false,
     view: givenView,
     onView,
     onShowElement,
@@ -1144,6 +1148,13 @@ export default function SituationSchema({
             ])
         showBox(box ? {x0: box.x0 - 5, y0: box.y0 - 5, x1: box.x1 + 5, y1: box.y1 + 5} : {x0: 0, y0: 0, x1: SHEET.w, y1: SHEET.h})
     }
+    useEffect(() => {
+        if (!looking) return
+        const chosen = focused && shownItems(page).filter((item) => focused.has(item.id)),
+            box = chosen?.length ? unionBox(chosen.map(itemBox)) : null
+        if (box) return showBox({x0: box.x0 - 25, y0: box.y0 - 20, x1: box.x1 + 25, y1: box.y1 + 20})
+        setZoom(phoneZoom())
+    }, [looking])
     const onTap = (event) => {
         if (wiring) return
         const tap = {at: event.timeStamp || Date.now(), x: event.clientX, y: event.clientY},

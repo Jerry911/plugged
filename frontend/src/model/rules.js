@@ -75,8 +75,8 @@ const PV_TYPES = new Set(['zonnepanelen', 'omvormer'])
 // (anywhere in the text: a circuit without properties writes its breaker first, e.g. 'B32 VOB 3x6')
 const SINGLE_CONDUCTOR = /(?:^|\s)(VOB|VOBST|VOBSt|VOBs|H0[57]V(?![A-Z]{2})|VTB)\b/i
 // how a cable designation tells its type (letters, e.g. XVB, EXVB, H07V-K) and its number of conductors (3G2,5, 4x16)
-const cableTypeOf = (text = '') => text.split(/\s+/).find((token) => /^[A-Z][A-Z0-9-]*[A-Z]/.test(token) && !/^[BCDK]\d+$/.test(token)) || null
-const hasConductorCount = (text = '') => /\d\s*[GgxX×]\s*\d/.test(text)
+export const cableTypeOf = (text = '') => text.split(/\s+/).find((token) => /^[A-Z][A-Z0-9-]*[A-Z]/.test(token) && !/^[BCDK]\d+$/.test(token)) || null
+export const hasConductorCount = (text = '') => /\d\s*[GgxX×]\s*\d/.test(text)
 const polesOf = (node) => Number(node.p?.polen) || Number(/\b(\d)\s*P\b/i.exec(node.info || '')?.[1]) || null
 const ratingOf = (node) => Number(node.p?.amp) || parseSpecs(node.info).amp
 const listed = (names) => (names.length > 6 ? names.slice(0, 6).join(', ') + ', …' : names.join(', '))

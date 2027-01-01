@@ -124,7 +124,7 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
 // the plan next to it; onSelectElement(nodeId or null): what is selected here; onGoTo(pageIndex, id): shows and selects an element, also of another
 // page
 // keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, onShowOnPlan, onStatus, counterpart = null, onSelectElement}) {
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, looking = false, onShowOnPlan, onStatus, counterpart = null, onSelectElement}) {
     const {t} = useTranslation()
     const page = project.een[pageIndex],
         tree = page.tree,
@@ -133,7 +133,8 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
         [selectedId, setSelectedId] = useState(null),
         [free, setFree] = useState(false),
         [search, setSearch] = useState(''),
-        [zoom, setZoom] = useState(1),
+        // (to look at on a phone: larger than the width of the screen, or it cannot be read)
+        [zoom, setZoom] = useState(looking && innerWidth <= 600 ? 2 : 1),
         // the sheet a zoom was asked on and the point of it that was in view, so it stays in view after the zoom (see keepZoomAnchor)
         zoomAnchor = useRef(null),
         [folded, setFolded] = useState(() => new Set()),

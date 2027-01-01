@@ -460,12 +460,24 @@ export class App {
         // subscribe before navigating: the project is fetched right after the page has started
         const loaded = doc ? this.page.waitForResponse((r) => r.url().endsWith('/api/projects/' + backend.id(id)) && r.request().method() === 'GET') : null
         await this.page.goto('/')
-        await expect(this.page.locator('#tab-comp')).toBeVisible()
+        await expect(this.page.locator('#tab-een')).toBeVisible()
         await loaded
+        // work that is under way opens with the overview; the tests start on the eendraadschema
+        if (doc) await this.tab('een')
     }
     /** opens a tab of the top bar: 'een' (eendraadschema), 'sit' (situatieschema), 'comp' (componenten) or 'info' */
-    tab(id) {
-        return this.page.locator('#tab-' + id).click()
+    async tab(id) {
+        // on a narrow screen the less used ones are in the menu of the top bar
+        // (after a reload the bar still has to come)
+        await this.page.locator('#tab-' + id + ', #btn-more').first().waitFor()
+        if (!(await this.page.locator('#tab-' + id).isVisible())) await this.page.locator('#btn-more').click()
+        await this.page.locator('#tab-' + id).click()
+        await this.edit()
+    }
+    /** on a narrow screen a schema opens to look at: this brings its tools */
+    async edit() {
+        const button = this.page.locator('#phone-edit[aria-pressed="false"]')
+        if (await button.isVisible()) await button.click()
     }
     /** the message in the top bar */
     status() {
@@ -556,4 +568,4 @@ export class App {
         await this.page.mouse.move(b.x, b.y, {steps: 4})
         await this.page.mouse.up()
     }
-}
+}

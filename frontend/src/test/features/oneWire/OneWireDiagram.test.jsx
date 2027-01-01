@@ -554,6 +554,26 @@ test('in the latch zone a smeltveiligheid goes before the circuit and a differen
     expect(find(spy.project.een[0].tree, 'S').children.map((c) => c.type)).toEqual(['wandlamp'])
 })
 
+// ---- an appliance that is one with the socket it hangs behind (a USB charger in the same frame) ----
+test('Telt samen met het stopcontact: only for an appliance right behind a socket, sets p.samen', () => {
+    const {container, spy} = mount(
+        OneWireDiagram,
+        withTree([node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('P', 'stopcontact', [node('U', 'vrij'), node('P2', 'stopcontact'), node('L', 'lichtpunt')]), node('V', 'vrij')])])])]),
+        {pageIndex: 0},
+    )
+    const box = () => document.getElementById('eds-with-socket'),
+        select = (id) => fireEvent.click(container.querySelector(`[data-nid="${id}"]`))
+    ;['P', 'P2', 'L', 'V'].forEach((id) => {
+        select(id)
+        expect(box(), id).toBeNull()
+    })
+    select('U')
+    expect(box().checked).toBe(false)
+    fireEvent.click(box())
+    expect(find(spy.project.een[0].tree, 'U').p.samen).toBe(true)
+    expect(box().checked).toBe(true)
+})
+
 // ---- waterproof (h) is a checkbox of a socket, not a symbol of its own ----
 test('Waterdicht checkbox: only for sockets, sets p.h and draws the little h in the diagram', () => {
     const {container, spy} = mount(OneWireDiagram, withTree([node('A', 'aansluiting', [node('B', 'bord', [node('K', 'kring', [node('P', 'stopcontact'), node('S', 'schakelaar')])])])]), {pageIndex: 0})

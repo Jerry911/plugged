@@ -114,6 +114,8 @@ test('a student: on the situatieschema the elements to place are a plain list, w
     expect(getById('sit-unplaced').querySelector('[data-icon="warning"]')).toBeNull()
     expect(getById('sit-place-all')).toHaveTextContent(t('situation.placeAllNeutral'))
     // the element is still placed with a click
+    // twice: in the middle of the sheet
+    fireEvent.click(getById('unplaced-l1'))
     fireEvent.click(getById('unplaced-l1'))
     await waitFor(() => expect(getById('sit-nothing-to-place')).toHaveTextContent(t('situation.nothingToPlace')))
     expect(byId('sit-all-placed')).toBeNull()

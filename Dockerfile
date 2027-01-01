@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build: Maven builds the React frontend (frontend-maven-plugin) and the Spring Boot jar ----
-FROM maven:3.9-eclipse-temurin-25 AS build
+# (on the system that builds: the jar is the same for every kind of processor)
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25 AS build
 # the Node that the build downloads (26) needs libatomic, which the Maven image does not have
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
@@ -14,7 +15,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 # ---- Runtime ----
 FROM eclipse-temurin:25-jre
-# the version of backend/pom.xml, passed by docker-build.sh (docker inspect shows it)
+# the version of backend/pom.xml, passed by docker-build.sh and .github/workflows/docker.yml (docker inspect shows it)
 ARG VERSION=unknown
 LABEL org.opencontainers.image.title="Plugged" \
       org.opencontainers.image.version="$VERSION" \

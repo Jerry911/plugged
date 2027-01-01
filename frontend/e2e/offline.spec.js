@@ -21,6 +21,7 @@ test('without a connection a save is kept on the device, survives a reload and r
     await page.reload()
     await expect(page.locator('#tab-comp')).toBeVisible()
     await expect(app.status()).toHaveText(t('offline.restored'))
+    await app.tab('een')
     await expect(page.locator('#eds-tree')).not.toContainText('Gang licht')
     await goOnline(page, backend)
     await expect(app.status()).toHaveText(t('offline.synced'))

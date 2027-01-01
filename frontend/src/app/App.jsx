@@ -47,6 +47,8 @@ import {useFillHeight, useNarrowScreen, useWindowWidth} from '../hooks/useFillHe
 import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable, verify} from '../model/rules.js'
 import {keepOrphanSymbols, unplacedNodes} from '../model/project.js'
 import {flatten} from '../model/tree.js'
+import {circuitRows} from '../model/circuitRows.js'
+import {readiness} from '../model/workList.js'
 import {embedSymbols, OWN_CATEGORY, setLibrary, symbolName} from '../symbols/symbolLibrary.js'
 import {I18nProvider, useTranslation} from '../i18n/I18nProvider.jsx'
 import LanguageSelect from '../i18n/LanguageSelect.jsx'
@@ -65,15 +67,22 @@ const SymbolEditor = lazyComponent(() => import('../features/symbolEditor/Symbol
     InvoiceDialog = lazyComponent(() => import('../features/invoice/InvoiceDialog.jsx').then((module) => module.default)),
     SignPage = lazyComponent(() => import('../features/quote/SignPage.jsx').then((module) => module.default)),
     QrDialog = lazyComponent(() => import('../features/project/QrDialog.jsx').then((module) => module.QrDialog)),
+    OverviewPage = lazyComponent(() => import('../features/overview/OverviewPage.jsx').then((module) => module.default)),
+    CircuitsPage = lazyComponent(() => import('../features/circuits/CircuitsPage.jsx').then((module) => module.default)),
+    InspectionPage = lazyComponent(() => import('../features/inspection/InspectionPage.jsx').then((module) => module.default)),
     SchemaPdfPage = lazyComponent(() => import('../features/project/SchemaPdfPage.jsx').then((module) => module.default))
 import {isProjectEmpty, newProject, normalizeProject} from './projectDocument.js'
 import {exportStamp, isNewerVersion, PLUGGED_VERSION} from './version.js'
 
+// the tabs of the top bar, in their order; place: on a phone it is in the bar at the bottom (the others are in the menu of the top bar)
 const TABS = [
-    {id: 'een', label: 'tabs.oneWire', short: 'tabs.oneWireShort'},
-    {id: 'sit', label: 'tabs.situation', short: 'tabs.situationShort'},
-    {id: 'wire', label: 'tabs.wiring', short: 'tabs.wiringShort'},
-    {id: 'comp', label: 'tabs.components'},
+    {id: 'home', tab: 7, label: 'nav.home', icon: 'home', place: true},
+    {id: 'circuits', tab: 8, label: 'nav.circuits', icon: 'list', place: true},
+    {id: 'een', tab: 0, label: 'tabs.oneWire', short: 'tabs.oneWireShort', icon: 'schema', place: true},
+    {id: 'sit', tab: 1, label: 'tabs.situation', short: 'tabs.situationShort', icon: 'plan', place: true},
+    {id: 'wire', tab: 2, label: 'tabs.wiring', short: 'tabs.wiringShort', icon: 'cable'},
+    {id: 'inspect', tab: 9, label: 'nav.inspect', short: 'nav.inspectShort', icon: 'clipboard', place: true},
+    {id: 'comp', tab: 3, label: 'tabs.components', icon: 'palette'},
 ]
 const ONE_WIRE_TAB = 0,
     SITUATION_TAB = 1,
@@ -81,11 +90,16 @@ const ONE_WIRE_TAB = 0,
     COMPONENTS_TAB = 3,
     INFO_TAB = 4,
     ACCOUNT_TAB = 5,
-    TEACHER_TAB = 6
+    TEACHER_TAB = 6,
+    HOME_TAB = 7,
+    CIRCUITS_TAB = 8,
+    INSPECT_TAB = 9
 
 // Side by side: the eendraadschema and a plan on one screen. Whether it is on is kept in this browser; the divider (percent of the width for
 // the eendraadschema) starts half and half every time.
 const DUO_KEY = 'plugged.duo',
+    // narrower than this (px) the tabs have their short names, so the bar keeps to one line
+    SHORT_NAMES = 1680,
     DUO_LIMITS = [20, 80],
     // side by side, a half narrower than this (px) opens its panels one at a time (SituationSchema: compact)
     HALF_WITH_PANELS = 900,
@@ -245,10 +259,29 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [planFocus, setPlanFocus] = useState(null),
         [selectedElement, setSelectedElement] = useState(null),
         [selectedSymbolElement, setSelectedSymbolElement] = useState(null),
+        // where a job of Overzicht leads (navigate): the page that opens shows it
+        [target, setTarget] = useState(null),
+        // a tab was clicked, maybe while the project was still on its way: it stays there
+        placeChosen = useRef(false),
+        // on a narrow screen the schemas open to look at; Bewerken brings the tools
+        [phoneEditing, setPhoneEditing] = useState(false),
+        [moreOpen, setMoreOpen] = useState(false),
         [tourOpen, setTourOpen] = useState(false),
         [tourAllowed, setTourAllowed] = useState(false), // the project has been fetched and the tour may draw in it
         [waitingUsers, setWaitingUsers] = useState(0), // accounts the administrator has not approved yet
+        moreMenu = useRef(null),
         printArea = useRef()
+    useEffect(() => {
+        if (!moreOpen) return
+        const outside = (event) => !moreMenu.current?.contains(event.target) && setMoreOpen(false),
+            escape = (event) => event.key === 'Escape' && setMoreOpen(false)
+        addEventListener('pointerdown', outside)
+        addEventListener('keydown', escape)
+        return () => {
+            removeEventListener('pointerdown', outside)
+            removeEventListener('keydown', escape)
+        }
+    }, [moreOpen])
     const {library: symbols, save: saveSymbol, remove: removeSymbol, restore: restoreSymbol, makeStandard, restoreAll, template} = library
     setLibrary(symbols)
     // the messages are in the active language: check again when it changes
@@ -400,7 +433,8 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setWiringPage(0)
         // drawn by an AI assistant: the situatieschema opens and offers to make the eendraadschema (SituationSchema, project.pending)
         if (loaded.pending?.generateOneWire) setTab(SITUATION_TAB)
-        else if (!keepTab) setTab(ONE_WIRE_TAB)
+        // work that is under way opens with what comes next
+        else setTab((shown) => (keepTab && (shown !== ONE_WIRE_TAB || placeChosen.current) ? shown : isProjectEmpty(loaded) ? ONE_WIRE_TAB : HOME_TAB))
     }
     // opens unsaved work that was left behind on this device (offline/drafts.js), as unsaved changes of its project. `stored`: the project as the
     // server has it (null: not known, or it has none)
@@ -940,6 +974,15 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             </button>
         )
     }
+    // on a phone or a tablet upright a schema with something on it opens to look at, as large as the screen: one finger moves it, Bewerken brings the tools
+    const pageShown = tab === SITUATION_TAB ? project.sit[shownSituationPage] : tab === WIRING_TAB ? project.wire[shownWiringPage] : null,
+        somethingDrawn = tab === ONE_WIRE_TAB ? flatten(project.een[shownOneWirePage].tree).some((node) => node.type === 'kring') : !!pageShown && pageShown.walls.length + pageShown.items.length > 0,
+        looking = narrowScreen && !phoneEditing && somethingDrawn && !tourOpen,
+        editButton = narrowScreen && somethingDrawn && (
+            <button id="phone-edit" type="button" className={looking ? 'accent' : ''} aria-pressed={!looking} onClick={() => setPhoneEditing(looking)}>
+                <Icon name={looking ? 'edit' : 'check'} size={16} /> {t(looking ? 'nav.edit' : 'nav.editDone')}
+            </button>
+        )
     // The views of the schemas; keyboard = whether its keys act (side by side only the half last clicked has the keyboard)
     const oneWireView = (keyboard = true) => (
         <>
@@ -951,7 +994,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 setPageIndex={setOneWirePage}
                 onStatus={setStatusMessage}
                 verify={restricted ? null : {errorCount, warningCount, onToggle: () => setVerifyOpen((open) => !open)}}
-                extra={duoButton('een')}
+                extra={editButton || duoButton('een')}
             />
             <OneWireDiagram
                 key={opened + ':' + project.een[shownOneWirePage].id}
@@ -966,6 +1009,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     setFocus({id, requestedAt: Date.now()})
                 }}
                 keyboard={keyboard}
+                looking={looking}
                 onStatus={setStatusMessage}
                 onShowOnPlan={showOnPlan}
                 counterpart={duoShown && duoPlanTab === SITUATION_TAB ? selectedSymbolElement : null}
@@ -982,7 +1026,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 pageIndex={shownSituationPage}
                 setPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
-                extra={duoButton('plan')}
+                extra={editButton || duoButton('plan')}
             />
             <SituationSchema
                 key={opened + ':' + project.sit[shownSituationPage].id}
@@ -996,6 +1040,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
+                looking={looking}
                 compact={duoShown && (windowWidth * (100 - duoSplit)) / 100 < HALF_WITH_PANELS}
                 onShowElement={showElement}
                 focus={planFocus}
@@ -1005,9 +1050,32 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
             />
         </>
     )
+    // from a page of the work to another place: {to: 'home' | 'circuits' | 'schema' | 'plan' | 'inspect' | 'footer' | 'verify', and what to show there:
+    // circuit, view, filter, node, page, field, section, make (Eendraadschema maken)}. The pages read what is for them from `target`.
+    const navigate = (next) => {
+        setTarget({...next, at: Date.now()})
+        if (next.to === 'footer') return openFooter(next.field)
+        if (next.to === 'verify') {
+            setTab(ONE_WIRE_TAB)
+            return setVerifyOpen(true)
+        }
+        if (next.to === 'plan') {
+            if (next.page != null) setSituationPage(next.page)
+            if (next.circuit !== undefined) setPlanView({...WHOLE_PLAN, circuits: next.circuit ? [next.circuit] : [], fade: true})
+            // the plan opens with the dialog (SituationSchema, project.pending)
+            if (next.make) setProject((current) => ({...current, pending: {...current.pending, generateOneWire: true}}))
+        }
+        if (next.to === 'schema') {
+            if (next.page != null) setOneWirePage(next.page)
+            if (next.node) setFocus({id: next.node, requestedAt: Date.now()})
+        }
+        setTab({home: HOME_TAB, circuits: CIRCUITS_TAB, schema: ONE_WIRE_TAB, plan: SITUATION_TAB, inspect: INSPECT_TAB}[next.to])
+        scrollTo?.(0, 0)
+    }
+    const pageProps = {project, setProject, issues, narrow: narrowScreen, restricted, target, onNavigate: navigate, onStatus: setStatusMessage, onSave: save, userName: `${user.name} ${user.surname}`.trim()}
     const wiringView = (keyboard = true) => (
         <>
-            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} onStatus={setStatusMessage} extra={duoButton('plan')} />
+            <PageBar project={project} setProject={setProject} listKey="wire" pageIndex={shownWiringPage} setPageIndex={setWiringPage} onStatus={setStatusMessage} extra={editButton || duoButton('plan')} />
             <SituationSchema
                 key={'wire:' + opened + ':' + project.wire[shownWiringPage].id}
                 listKey="wire"
@@ -1018,11 +1086,82 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setWiringPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
+                looking={looking}
                 compact={duoShown && (windowWidth * (100 - duoSplit)) / 100 < HALF_WITH_PANELS}
             />
         </>
     )
 
+    // the language, Info, Account and signing out: at the right of the bar, or in its menu
+    const barRest = (
+        <>
+            <LanguageSelect />
+            <button id="tab-info" className={tab === INFO_TAB ? 'on' : ''} title={t('tabs.infoTitle')} onClick={() => setTab(INFO_TAB)}>
+                <Icon name="info" size={18} /> <span className="bar-text minor">{t('tabs.info')}</span>
+            </button>
+            {restricted && (
+                <span id="educational-badge" className="edubadge" role="img" title={t('educational.badge')} aria-label={t('educational.badge')}>
+                    <Icon name="educational" size={18} />
+                </span>
+            )}
+            {!user.admin && user.ownedGroups?.length > 0 && (
+                <button id="tab-teacher" className={tab === TEACHER_TAB ? 'on' : ''} title={t('teacher.tabTitle')} onClick={() => setTab(TEACHER_TAB)}>
+                    <Icon name="educational" size={18} /> <span className="bar-text minor">{t('teacher.tab')}</span>
+                </button>
+            )}
+            {/* Account: a page for every user (his own account); an administrator also manages the users, groups and symbols there */}
+            <button
+                id="tab-account"
+                className={tab === ACCOUNT_TAB ? 'on' : ''}
+                title={t(user.admin ? 'account.buttonTitleAdmin' : 'account.buttonTitle')}
+                onClick={() => (setAccountSection(null), setTab(ACCOUNT_TAB))}
+            >
+                <Icon name="user" size={18} />
+                <span className="bar-text minor">{t('account.button')}</span>
+                {user.admin && waitingUsers > 0 && (
+                    <span id="tab-account-waiting" className="badge" title={t('users.pending', {count: waitingUsers})}>
+                        {waitingUsers}
+                    </span>
+                )}
+            </button>
+            {/* as a program on this computer there is nobody else to sign in: no signing out */}
+            {!desktop && (
+                <button id="btn-logout" title={t('auth.logoutTitle', {name: `${user.name} ${user.surname}`})} onClick={signOut}>
+                    <Icon name="power" size={18} />
+                    <span className="bar-text minor">{t('auth.logout')}</span>
+                </button>
+            )}
+        </>
+    )
+    const tabButton = (entry) => {
+        const short = (narrowScreen || windowWidth < SHORT_NAMES) && entry.short
+        return (
+            <button
+                key={entry.id}
+                id={'tab-' + entry.id}
+                type="button"
+                // side by side both schemas shown are lit
+                className={'tab' + (tab === entry.tab || (duoShown && (entry.tab === ONE_WIRE_TAB || entry.tab === duoPlanTab)) ? ' on' : '')}
+                aria-current={tab === entry.tab ? 'page' : undefined}
+                title={short ? t(entry.label) : undefined}
+                onClick={() => {
+                    setMoreOpen(false)
+                    placeChosen.current = true
+                    // pressed again: the list of the circuits, not what was open there
+                    if (tab === entry.tab && tab === CIRCUITS_TAB) return navigate({to: 'circuits'})
+                    // the page opens as it was left, not where the last job of the overview led
+                    setTarget(null)
+                    setTab(entry.tab)
+                }}
+            >
+                {narrowScreen && <Icon name={entry.icon} size={entry.place ? 22 : 18} />}
+                <span>{t(short || entry.label)}</span>
+                {entry.tab === SITUATION_TAB && unplacedCount > 0 && !restricted && <CountBadge id="tab-sit-unplaced" kind="warning" count={unplacedCount} title={t('tabs.unplacedTitle')} />}
+                {entry.tab === ONE_WIRE_TAB && errorCount > 0 && <CountBadge id="tab-een-errors" kind="error" count={errorCount} title={t('tabs.errorsTitle')} />}
+                {entry.tab === ONE_WIRE_TAB && warningCount > 0 && <CountBadge id="tab-een-warnings" kind="warning" count={warningCount} title={t('tabs.warningsTitle')} />}
+            </button>
+        )
+    }
     return (
         <>
             <div className="bar ui" id="top-bar">
@@ -1052,26 +1191,7 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     onExport={openExport}
                 />
                 <span className="sep" />
-                {TABS.map((entry, index) => (
-                    <button
-                        key={entry.id}
-                        id={'tab-' + entry.id}
-                        // side by side both schemas shown are lit
-                        className={'tab' + (tab === index || (duoShown && (index === ONE_WIRE_TAB || index === duoPlanTab)) ? ' on' : '')}
-                        title={narrowScreen && entry.short ? t(entry.label) : undefined}
-                        onClick={() => setTab(index)}
-                    >
-                        {/* on a narrow screen the schemas have a short name (the full one is the hover text): the bar keeps to three lines */}
-                        {narrowScreen && entry.short ? t(entry.short) : t(entry.label)}
-                        {index === SITUATION_TAB && unplacedCount > 0 && !restricted && (
-                            <CountBadge id="tab-sit-unplaced" kind="warning" count={unplacedCount} title={t('tabs.unplacedTitle')} />
-                        )}
-                        {index === ONE_WIRE_TAB && errorCount > 0 && <CountBadge id="tab-een-errors" kind="error" count={errorCount} title={t('tabs.errorsTitle')} />}
-                        {index === ONE_WIRE_TAB && warningCount > 0 && (
-                            <CountBadge id="tab-een-warnings" kind="warning" count={warningCount} title={t('tabs.warningsTitle')} />
-                        )}
-                    </button>
-                ))}
+                {!narrowScreen && TABS.map(tabButton)}
                 <span className="sep" />
                 <button id="btn-undo" title={t('app.undoTitle')} disabled={!canUndo} onClick={undo}>
                     <Icon name="undo" size={18} /> <span className="bar-text minor">{t('app.undo')}</span>
@@ -1115,41 +1235,22 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 )}
                 <input id="import-input" type="file" accept={IMPORT_ACCEPT} hidden onChange={importFile} />
                 <span className="sep" />
-                <LanguageSelect />
-                <button id="tab-info" className={tab === INFO_TAB ? 'on' : ''} title={t('tabs.infoTitle')} onClick={() => setTab(INFO_TAB)}>
-                    <Icon name="info" size={18} /> <span className="bar-text minor">{t('tabs.info')}</span>
-                </button>
-                {restricted && (
-                    <span id="educational-badge" className="edubadge" role="img" title={t('educational.badge')} aria-label={t('educational.badge')}>
-                        <Icon name="educational" size={18} />
-                    </span>
-                )}
-                {!user.admin && user.ownedGroups?.length > 0 && (
-                    <button id="tab-teacher" className={tab === TEACHER_TAB ? 'on' : ''} title={t('teacher.tabTitle')} onClick={() => setTab(TEACHER_TAB)}>
-                        <Icon name="educational" size={18} /> <span className="bar-text minor">{t('teacher.tab')}</span>
-                    </button>
-                )}
-                {/* Account: a page for every user (his own account); an administrator also manages the users, groups and symbols there */}
-                <button
-                    id="tab-account"
-                    className={tab === ACCOUNT_TAB ? 'on' : ''}
-                    title={t(user.admin ? 'account.buttonTitleAdmin' : 'account.buttonTitle')}
-                    onClick={() => (setAccountSection(null), setTab(ACCOUNT_TAB))}
-                >
-                    <Icon name="user" size={18} />
-                    <span className="bar-text minor">{t('account.button')}</span>
-                    {user.admin && waitingUsers > 0 && (
-                        <span id="tab-account-waiting" className="badge" title={t('users.pending', {count: waitingUsers})}>
-                            {waitingUsers}
-                        </span>
-                    )}
-                </button>
-                {/* as a program on this computer there is nobody else to sign in: no signing out */}
-                {!desktop && (
-                    <button id="btn-logout" title={t('auth.logoutTitle', {name: `${user.name} ${user.surname}`})} onClick={signOut}>
-                        <Icon name="power" size={18} />
-                        <span className="bar-text minor">{t('auth.logout')}</span>
-                    </button>
+                {narrowScreen ? (
+                    // a phone, a tablet upright: what is used now and then is in a menu
+                    <div className="moremenu" ref={moreMenu}>
+                        <button id="btn-more" type="button" className={moreOpen ? 'on' : ''} aria-haspopup="menu" aria-expanded={moreOpen} title={t('nav.more')} aria-label={t('nav.more')} onClick={() => setMoreOpen(!moreOpen)}>
+                            <Icon name="more" size={20} />
+                            {user.admin && waitingUsers > 0 && <span className="dot" aria-hidden="true" />}
+                        </button>
+                        {moreOpen && (
+                            <div id="more-menu" className="moremenu-panel" onClick={(event) => event.target.closest('button') && setMoreOpen(false)}>
+                                {TABS.filter((entry) => !entry.place).map(tabButton)}
+                                {barRest}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    barRest
                 )}
             </div>
             <Toast toast={toast} />
@@ -1252,10 +1353,22 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     </div>
                 ) : (
                     <>
-                        {tab === ONE_WIRE_TAB && oneWireView()}
-                        {tab === SITUATION_TAB && situationView()}
-                        {tab === WIRING_TAB && wiringView()}
+                        {[ONE_WIRE_TAB, SITUATION_TAB, WIRING_TAB].includes(tab) && (
+                            <div className={looking ? 'looking' : undefined}>{tab === ONE_WIRE_TAB ? oneWireView() : tab === SITUATION_TAB ? situationView() : wiringView()}</div>
+                        )}
                     </>
+                )}
+                {tab === HOME_TAB && <OverviewPage {...pageProps} />}
+                {tab === CIRCUITS_TAB && <CircuitsPage {...pageProps} />}
+                {tab === INSPECT_TAB && (
+                    <InspectionPage
+                        {...pageProps}
+                        readiness={restricted ? undefined : readiness(circuitRows(project), issues)}
+                        onFooter={openFooter}
+                        onPdf={() => setPrintJob('pdf')}
+                        onPrint={() => setPrintJob('print')}
+                        onQr={desktop ? undefined : openQr}
+                    />
                 )}
                 {tab === INFO_TAB && <InfoPage onTour={startTour} />}
                 {tab === ACCOUNT_TAB && (
@@ -1288,6 +1401,11 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                     />
                 )}
             </div>
+            {narrowScreen && (
+                <nav className="bottomnav ui" aria-label={t('nav.label')}>
+                    {TABS.filter((entry) => entry.place).map(tabButton)}
+                </nav>
+            )}
             {tourOpen && <Tour steps={tourSteps().filter((step) => !(desktop && step.id === 'qr'))} context={{project, tab, setTab, onNew: startNewProject}} onClose={closeTour} />}
             {printJob && (
                 <div ref={printArea}>

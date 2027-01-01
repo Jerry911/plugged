@@ -40,6 +40,7 @@ for (const [name, width, height] of [
             }
             await app.open(backend, plan())
             await page.locator('#tab-sit').tap()
+            await app.edit()
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
             // a wall with three taps (the last one on the same point ends it)
             await page.locator('#sit-tool-wall').tap()

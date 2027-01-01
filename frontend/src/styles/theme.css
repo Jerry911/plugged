@@ -84,7 +84,24 @@
     --rail-extra: #ffd54a;
 
     /* behind a symbol in a list: the symbols are black, as on paper */
-    --symbol-tile: transparent
+    --symbol-tile: transparent;
+
+    /* the pages of the work: tested with the breaker, only assumed, or not looked at yet */
+    --tested: #1e6b2a;
+    --tested-bg: #e3f3e6;
+    --assumed: #7a4f00;
+    --assumed-bg: #fff3cd;
+    --unknown: #4a5b70;
+    --unknown-bg: #e6ebf1;
+    --radius: 6px;
+    --radius-card: 10px;
+    --radius-sheet: 16px;
+    --shadow-card: 0 1px 2px var(--shadow);
+    --shadow-float: 0 8px 24px var(--shadow);
+
+    /* the bar at the bottom of a phone: on the colour of the top bar */
+    --nav-text: #c9d6e5;
+    --nav-on: #ffd54a
 }
 
 /* Werkbank: dark bars and panels, the sheet is the only light surface */
@@ -157,7 +174,14 @@
     --rail-on-icon: #0b1828;
     --rail-tip-bg: #0b1828;
 
-    --symbol-tile: #fff
+    --symbol-tile: #fff;
+
+    --tested: #8fd99a;
+    --tested-bg: #1d3a2c;
+    --assumed: #ffc56b;
+    --assumed-bg: #3a3220;
+    --unknown: #c9d6e5;
+    --unknown-bg: #2a4569
 }
 
 /* Helder: white bars with navy text; yellow only marks what is active or selected */
@@ -197,5 +221,8 @@
     --rail-hover: #eef1f5;
     --rail-on-icon: #1f3a5f;
     --rail-sep: #e2e6ec;
-    --rail-extra: #1f3a5f
+    --rail-extra: #1f3a5f;
+
+    --nav-text: #5a6b80;
+    --nav-on: #1f3a5f
 }

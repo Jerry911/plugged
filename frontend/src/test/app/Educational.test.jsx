@@ -33,6 +33,8 @@ const mount = async () => {
     await waitFor(() => getById('tab-comp'))
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/1', expect.anything()))
     await act(async () => {})
+    // work that is under way opens with the overview
+    fireEvent.click(getById('tab-een'))
 }
 
 test('a student: no validation, import and export switched off, a badge that says why', async () => {

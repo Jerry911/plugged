@@ -5,6 +5,7 @@
 import {zipSync} from 'fflate'
 import {t} from '../../i18n/translate.js'
 import {sheetPlan} from '../../model/boardLayout.js'
+import {SHEET_SIZES, svgSheetSize} from '../../model/planPaper.js'
 
 const twoDigits = (index) => String(index).padStart(2, '0')
 
@@ -21,21 +22,26 @@ export const zipFiles = (files) => zipSync(Object.fromEntries(Object.entries(fil
 
 // ---- SVG and PNG --------------------------------------------------------------------------------------------------------------
 
-/** Pixels per millimetre of a PNG: 150 dpi, an A4 sheet becomes 1754 × 1240 pixels. */
+/** Pixels per millimetre of a PNG: 150 dpi, an A4 sheet becomes 1754 × 1240 pixels and an A3 sheet 2480 × 1754 pixels. */
 export const PNG_DPI = 150
-export const pngSize = (dpi = PNG_DPI) => ({width: Math.round((297 / 25.4) * dpi), height: Math.round((210 / 25.4) * dpi)})
+export const pngSize = (dpi = PNG_DPI, size = SHEET_SIZES.a4) => ({width: Math.round((size.width / 25.4) * dpi), height: Math.round((size.height / 25.4) * dpi)})
 
-/** The names of the files: one per sheet in the order of the PDF; a page that takes several sheets gets (1), (2), ... */
+/** The names of the files: one per non-blank sheet in the order of the PDF; duplex sides carry their group name, other multi-sheet pages (1), (2), ... */
 export function sheetFileNames(project, extension = 'png') {
-    const plan = sheetPlan(project),
+    const plan = sheetPlan(project).filter((sheet) => sheet.kind !== 'blank'),
         perPage = new Map()
-    plan.forEach((sheet) => perPage.set(sheet.page, (perPage.get(sheet.page) || 0) + 1))
+    plan.forEach((sheet) => {
+        if (sheet.page && !sheet.duplexPart) perPage.set(sheet.page, (perPage.get(sheet.page) || 0) + 1)
+    })
     const seen = new Map()
     return plan.map((sheet) => {
+        if (sheet.kind === 'legend') return `${twoDigits(sheet.number)} ${safeFileName(t('planPrint.legend.title'))}.${extension}`
+        const kind = t({een: 'pagesExport.oneWireFile', sit: 'pagesExport.situationFile', wire: 'pagesExport.wiringFile'}[sheet.kind])
+        if (sheet.duplexPart)
+            return `${twoDigits(sheet.number)} ${kind} - ${safeFileName(sheet.page.name)} - ${safeFileName(t('planPrint.duplex.' + sheet.duplexPart))}.${extension}`
         const count = perPage.get(sheet.page),
             part = (seen.get(sheet.page) || 0) + 1
         seen.set(sheet.page, part)
-        const kind = t({een: 'pagesExport.oneWireFile', sit: 'pagesExport.situationFile', wire: 'pagesExport.wiringFile'}[sheet.kind])
         return `${twoDigits(sheet.number)} ${kind} - ${safeFileName(sheet.page.name)}${count > 1 ? ` (${part})` : ''}.${extension}`
     })
 }
@@ -45,8 +51,9 @@ export function sheetFileNames(project, extension = 'png') {
 const COPIED_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-opacity', 'stroke-width', 'font-family', 'font-size', 'font-weight', 'font-style']
 
 /** A standalone copy of a rendered sheet (svg) with the computed styles written on its elements, `width` × `height` (pixels, or e.g. '297mm'). */
-export function standaloneSvg(svg, {width, height} = pngSize()) {
-    const copy = svg.cloneNode(true),
+export function standaloneSvg(svg, size = pngSize(PNG_DPI, svgSheetSize(svg))) {
+    const {width, height} = size,
+        copy = svg.cloneNode(true),
         originals = [svg, ...svg.querySelectorAll('*')],
         copies = [copy, ...copy.querySelectorAll('*')]
     originals.forEach((original, index) => {
@@ -65,11 +72,14 @@ export function standaloneSvg(svg, {width, height} = pngSize()) {
     return new XMLSerializer().serializeToString(copy)
 }
 
-/** A rendered sheet (svg) as an SVG file of its own: A4 landscape in millimetres, a vector drawing that needs nothing of the page. */
-export const sheetToSvg = (svg) => new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8"?>\n' + standaloneSvg(svg, {width: '297mm', height: '210mm'}) + '\n')
+/** A rendered sheet (svg) as an SVG file of its own: A4 or A3 landscape in millimetres, a vector drawing that needs nothing of the page. */
+export const sheetToSvg = (svg) => {
+    const {width, height} = svgSheetSize(svg)
+    return new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8"?>\n' + standaloneSvg(svg, {width: width + 'mm', height: height + 'mm'}) + '\n')
+}
 
 /** Draws a rendered sheet (svg) as a PNG of `size` pixels on a white background; resolves to its bytes. */
-export function sheetToPng(svg, size = pngSize()) {
+export function sheetToPng(svg, size = pngSize(PNG_DPI, svgSheetSize(svg))) {
     const source = standaloneSvg(svg, size),
         url = URL.createObjectURL(new Blob([source], {type: 'image/svg+xml'}))
     return new Promise((resolve, reject) => {
@@ -98,9 +108,9 @@ export function sheetToPng(svg, size = pngSize()) {
     })
 }
 
-/** The zip of all sheets rendered under `container` (see AllSheets), each made into a file by `toFile` (sheetToSvg or sheetToPng). */
+/** The zip of all non-blank sheets rendered under `container` (see AllSheets), each made into a file by `toFile` (sheetToSvg or sheetToPng). */
 export async function sheetsZip(project, container, toFile, extension) {
-    const sheets = [...container.querySelectorAll('svg.sheet')],
+    const sheets = [...container.querySelectorAll('svg.sheet:not(.sheet-blank)')],
         names = sheetFileNames(project, extension),
         files = {}
     for (let index = 0; index < sheets.length; index++) files[names[index] || `${twoDigits(index + 1)}.${extension}`] = await toFile(sheets[index])

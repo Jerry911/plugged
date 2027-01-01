@@ -372,8 +372,10 @@ test('every symbol that has an EDS type comes back as the same symbol', () => {
 })
 test('double and triple sockets are one socket with a count; waterproof and count survive', () => {
     const back = importEds(exportEds(proj([aansl([kring('A', [el('s2', 'stopcontact2'), el('s3', 'stopcontact3'), el('s', 'stopcontact', [], {p: {aantal: 4, nr: '', details: '', h: true}})])])])).text)
-    const [a, b, c] = flatten(back.een[0].tree).filter((n) => n.type === 'stopcontact')
+    const [a, b, c] = flatten(back.een[0].tree).filter((n) => n.type.startsWith('stopcontact'))
     expect([a.p.aantal, b.p.aantal, c.p.aantal, c.p.h]).toEqual([2, 3, 4, true])
+    // the ones of the library have child protection, as every new socket
+    expect([a, b, c].map((n) => n.type)).toEqual(['stopcontact_pekid', 'stopcontact_pekid', 'stopcontact'])
 })
 test('meter, main switch, differential and fuse are part of the Aansluiting: they disappear and their children move up', () => {
     const t = [el('a', 'aansluiting', [el('t', 'teller', [el('h', 'hoofdschakelaar', [el('d', 'diff', [el('b', 'bord', [kring('A', [])])])])])], {p: {teller: true}})]

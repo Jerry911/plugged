@@ -711,6 +711,10 @@ describe('AREI Boek 1 (version 07): what the schema states and the devices on it
         expect(rule(p, 'socket.earth')[0].msg).toMatch(/^2 /)
         expect(rule(p, 'socket.childSafe')[0]).toMatchObject({level: 'info'})
         expect(rule(p, 'socket.childSafe')[0].msg).toContain('K1')
+        // the double, triple and quadruple ones of the library have it
+        get(p, 'K1').children = [node('S2', 'stopcontact2'), node('S3', 'stopcontact3'), node('S4', 'stopcontact4')]
+        expect(rule(p, 'socket.childSafe')).toHaveLength(0)
+        expect(rule(p, 'socket.earth')).toHaveLength(0)
     })
 
     test('4.5 and 7.112: surge protection is advice, a PV installation gets its reminders', () => {
@@ -808,8 +812,8 @@ test('a socket is any symbol with socket properties, also an own one: a quadrupl
     // sockets on 1.5 mm² and behind 300 mA are found through the symbol too
     get(p, 'K1').info = 'B16 XVB Cca 3G1,5'
     expect(rule(p, 'kring.section').map((i) => i.nodeId)).toEqual(['K1'])
-    // a multiple socket is not asked to be child-safe; a single one without earth contact is reported
-    expect(rule(p, 'socket.childSafe')).toHaveLength(0)
+    // an own multiple socket without child protection is reported, as is a single one without earth contact
+    expect(rule(p, 'socket.childSafe')[0].msg).toMatch(/^9 /)
     get(p, 'K1').children = [node('b', 'custom:bare')]
     expect(rule(p, 'socket.earth')[0].nodeId).toBe('b')
     expect(rule(p, 'socket.childSafe')).toHaveLength(0)

@@ -3,6 +3,8 @@
 // Which shapes of a symbol lie in a rectangle (the selection box of the symbol editor). Lines and arcs are tested as the polyline they
 // are drawn as, every other shape by its bounding box. Coordinates are those of the 24x24 grid.
 
+import {pathPoints} from './pathPoints.js'
+
 const DEFAULT_FONT_SIZE = 10
 
 /** Points of an arc (degrees, clockwise on screen, like arcPath) as a polyline. */
@@ -22,7 +24,7 @@ const polylineOf = (shape) => {
     return null
 }
 
-/** {x1, y1, x2, y2}: the bounding box of a shape (the outline of a path is taken from the numbers of its path data). */
+/** {x1, y1, x2, y2}: the bounding box of a shape (a path: of the points it is drawn through, curves and arcs too). */
 export const shapeBounds = (shape) => {
     const box = (points) => ({
         x1: Math.min(...points.map((p) => p[0])),
@@ -38,9 +40,7 @@ export const shapeBounds = (shape) => {
         case 'rect':
             return {x1: shape.x, y1: shape.y, x2: shape.x + shape.w, y2: shape.y + shape.h}
         case 'path': {
-            const numbers = (shape.d.match(/-?\d*\.?\d+/g) || []).map(Number),
-                points = []
-            for (let i = 0; i + 1 < numbers.length; i += 2) points.push([numbers[i], numbers[i + 1]])
+            const points = pathPoints(shape.d)
             return points.length ? box(points) : {x1: 0, y1: 0, x2: 0, y2: 0}
         }
         default: {

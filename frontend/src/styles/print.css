@@ -6,6 +6,11 @@
     width: 1100px
 }
 
+/* blank recto-alignment pages for double-sided printing stay hidden on screen (SchemaPdfPage) and print as empty pages */
+.schema-sheets .sheet-blank {
+    display: none
+}
+
 @media print {
     /* paper is white, whatever the theme of the screen */
     body {
@@ -22,18 +27,43 @@
         width: auto !important
     }
 
-    .export .sheet {
+    .export .sheet,
+    .schema-sheets .sheet {
         display: block;
         width: 297mm;
         height: 210mm;
         max-width: none;
         border: 0;
         box-shadow: none;
-        page-break-after: always
+        page-break-after: always;
+        break-after: page
+    }
+
+    .export .sheet:last-child,
+    .schema-sheets .sheet:last-child {
+        page-break-after: auto;
+        break-after: auto
+    }
+
+    /* A3 landscape floor plans on a named page so A4 eendraadschema sheets and A3 plans mix cleanly when printed */
+    .export .sheet.sheet-a3,
+    .schema-sheets .sheet.sheet-a3 {
+        page: a3;
+        width: 420mm;
+        height: 297mm
+    }
+
+    .schema-sheets .sheet-blank {
+        display: block
     }
 
     @page {
         size: A4 landscape;
+        margin: 0
+    }
+
+    @page a3 {
+        size: A3 landscape;
         margin: 0
     }
 }

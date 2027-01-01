@@ -50,6 +50,17 @@ export const circuitMarks = (project) => {
     return marks
 }
 
+/**
+ * The elements that still hold a question mark, in their text, their specs or one of their properties, in the order of the eendraadschema:
+ * [{page: index, id}]. A schema of an existing installation is often drawn before everything is known; a ? marks what is still to look up.
+ */
+export const openQuestions = (project) =>
+    project.een.flatMap((page, index) =>
+        flatten(page.tree)
+            .filter((node) => [node.label, node.info, ...Object.values(node.p || {})].some((value) => typeof value === 'string' && value.includes('?')))
+            .map((node) => ({page: index, id: node.id})),
+    )
+
 // The waterproof socket used to be a symbol of its own (stopcontact_h). It is a normal socket with the property h now (p.h on the eendraadschema,
 // h on a loose symbol of the situatieschema): projects made with the old symbol are converted when they are opened.
 const OLD_WATERPROOF_TYPE = 'stopcontact_h'

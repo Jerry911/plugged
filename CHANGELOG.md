@@ -22,10 +22,19 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: a long list *Nergens geplaatst* shows the circuits as headings and has a search field (circuit, name, or sheet of the eendraadschema); what it finds can be placed or hidden in one go.
 - Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
 - Eendraadschema: an appliance behind a socket has the setting *Telt samen met het stopcontact*, for a USB charger in the same frame or an appliance that is plugged into it. *Controleer* then counts the two as one of the 8 of a circuit.
+- Situatieschema: sockets, lighting, controls and appliances each have a colour. *Kleur* above the plan switches it off for the project: everything black.
+- Situatieschema: a bar above the plan shows one kind of symbols only, or makes one circuit stand out while the rest fades: by its name, also before it has a letter, with the sheets it is on. *Met een vraagteken* and *Zonder kring* show what is still to find out. A selected symbol names its circuit in the Eigenschappen, with *Toon deze kring*. Only on the screen.
+- Situatieschema: *Afdrukken op* above the plan chooses the paper of the plans: A4 as before, A4 on both sides (sockets and appliances on the front, lighting and controls on the back), or A3 (the plan larger, with more room between the symbols). The eendraadschema stays on A4, the drawing itself does not change.
+- A legend on every printed plan, in free room, with the meaning of the colours. The AREI asks one for symbols that are not in its table 2.23, such as a usb charger or a smoke detector; the ones that are on no plan come on a last sheet *Legende*, so a project with such symbols can take a page more.
+- Situatieschema: a double, triple, ... socket is the symbol of the AREI for it, one arch per socket on one line, with arches as large as the one of a single socket, so on a plan you see how many there are. The eendraadschema and the bedradingsschema keep the smaller arches.
+- A symbol for a quadruple socket (*Viervoudig stopcontact*), next to the double and the triple one: in the palettes, the price list and the .eds export. Any other number is still *Aantal* of a socket.
+- The double, triple and quadruple socket are drawn with child protection. Since 01/03/2025 every new socket up to 16 A has it (IPXX-D, AREI 5.3.5.2 a), so *Controleer* now counts them too when a symbol of your own has none.
 
 ### Changed
 
 - Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
+- Situatieschema: easier to read. Walls are a light grey band instead of thick black lines, doors, windows, names and furniture are grey, and the symbols have heavier lines (lights, spots and leds are a bit larger). The white around a marking keeps lines behind it from running through it, in the PDF too.
+- Situatieschema and bedradingsschema: the grid is only visible while you draw, place or move something, and for a moment after a step with the arrow keys or another *Raster*.
 
 ### Fixed
 
@@ -44,6 +53,11 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Side by side, in a half narrower than 900 px, the plan you edit keeps a usable size: it was some 170 px wide between its panels. The panels now open one at a time, with two buttons above the plan.
 - Controleer: when more than five circuits have no breaker or cable section filled in, that is one message with their names instead of one for every circuit. A circuit without a letter (it feeds a board) goes by its text instead of *Kring (automaat)*.
 - Controleer: more than eight circuits behind the 30 mA protection of a circuit or of the connection itself are reported too, as behind a separate differentieel.
+- PDF: small texts stood a bit too high and beside their place, so a marking could touch its symbol. They now stand where the screen shows them.
+- The page a QR code opens prints every sheet from the edge of its paper. The room around the sheets on the screen shifted them, so the print began with an empty page.
+- Symbols drawn with arcs (a spot, a bell, a toilet) were taken for larger than they are, so the marking of a spot stood too far away.
+- Situatieschema: a marking makes room for one that has fewer free places, so they overlap less on a full plan.
+- Situatieschema and bedradingsschema: after dragging a selection box over markings, the next drag moved the selected text instead of the symbols.
 
 ## [1.2.0] - 2026-12-11
 

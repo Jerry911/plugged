@@ -101,12 +101,13 @@ export const countedOnPlans = (project, nodeId) => {
     }
 }
 
-/** What an element is called by: Map of node id -> {circuit: {letter, name} or null, page: the name of its page}. */
+/** What an element is called by: Map of node id -> {circuit: {id, letter, name} or null, page: the name of its page}. A
+ * circuit that has no letter yet is known by its name (letter ''). */
 export const nodePlaces = (project) => {
     const places = new Map(),
         walk = (nodes, page, circuit) =>
             nodes.forEach((node) => {
-                const own = node.type === 'kring' && node.label?.trim() ? {id: node.id, letter: node.label.trim(), name: node.p?.tekst || ''} : circuit
+                const own = node.type === 'kring' && (node.label?.trim() || node.p?.tekst) ? {id: node.id, letter: node.label?.trim() || '', name: node.p?.tekst || ''} : circuit
                 places.set(node.id, {circuit: own, page})
                 walk(node.children, page, own)
             })

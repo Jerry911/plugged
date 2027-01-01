@@ -12,27 +12,11 @@
 import {flatten, newId} from './tree.js'
 import {circuitInfo, defaultProperties, defaultTree} from './boardLayout.js'
 import {circuitMarks} from './project.js'
+import {CONTROL_TYPES, LIGHT_TYPES} from './circuitTypes.js'
 import {itemRooms, roomList} from './rooms.js'
 
-/** The lamps, and the switches and other controls that turn them on: a circuit of only these is a lighting circuit. */
-export const LIGHT_TYPES = new Set(['lichtpunt', 'wandlamp', 'tl', 'spot', 'led', 'noodlicht', 'lichtcircuit'])
-export const CONTROL_TYPES = new Set([
-    'schakelaar',
-    'schakelaar2',
-    'schakelaar3',
-    'verklikker',
-    'wissel',
-    'wissel2',
-    'omschakelaar',
-    'kruis',
-    'dimmer',
-    'drukknop',
-    'beweging',
-    'teleruptor',
-    'dimmermodule',
-    'relais',
-    'minuterie',
-])
+export {CONTROL_TYPES, LIGHT_TYPES}
+
 /** The breaker and cable of a lighting circuit and of any other circuit. */
 export const LIGHTING_CIRCUIT = {amp: 16, kabel: 'XVB Cca 3G1,5'},
     POWER_CIRCUIT = {amp: 20, kabel: 'XVB Cca 3G2,5'}

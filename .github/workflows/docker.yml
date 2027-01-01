@@ -8,7 +8,7 @@ name: Docker
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, develop]
+    branches: [docker-proef]
   pull_request:
 
 permissions:

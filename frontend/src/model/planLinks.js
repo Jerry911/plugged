@@ -7,7 +7,7 @@ import {flatten} from './tree.js'
 import {circuitMarks, looseSymbol, placeableNodes} from './project.js'
 import {markKey} from './symbolLinks.js'
 import {itemRooms} from './rooms.js'
-import {parseMark} from './generateOneWire.js'
+import {circuitNames, parseMark} from './generateOneWire.js'
 
 const changeItem = (project, itemId, change) => ({
     ...project,
@@ -114,7 +114,7 @@ export const markDifferences = (project) => {
  */
 export const withMarkOnElement = (project, itemId) => {
     const difference = markDifferences(project).find((entry) => entry.item.id === itemId),
-        wanted = difference && parseMark(difference.mark)
+        wanted = difference && parseMark(difference.mark, circuitNames(project))
     if (!wanted) return null
     // the circuit of the element and the point of it the element hangs under
     const pointOf = (nodes) => {

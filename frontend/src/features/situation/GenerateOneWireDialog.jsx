@@ -8,7 +8,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {symbolName, typeOf} from '../../symbols/symbolLibrary.js'
-import {BREAKERS, CABLE_FOR_BREAKER, CABLES, CONTROL_TYPES, planOneWire} from '../../model/generateOneWire.js'
+import {behindSensitive, boardsOf, BREAKERS, CABLE_FOR_BREAKER, CABLES, CONTROL_TYPES, planOneWire} from '../../model/generateOneWire.js'
 import Icon from '../../components/Icon.jsx'
 
 // "wissel → wissel → spot x4": the switches in series, then what hangs under the last one (the same lamp more than once is one element with
@@ -52,13 +52,18 @@ const skippedGroups = (skipped) => {
     return [...groups.values()]
 }
 
-/** onGenerate(choices): make it, with the breaker and cable chosen per new circuit ({letter: {amp, kabel}}); onShow(entries): select these
+/** onGenerate(choices, {boardId}): make it, with the breaker, the cable and the 30 mA chosen per new circuit ({letter: {amp, kabel, sensitive}}),
+ * under the board chosen when there are several; onShow(entries): select these
  * skipped symbols on the plan; onClose(). */
 export default function GenerateOneWireDialog({project, onGenerate, onShow, onClose}) {
     const {t} = useTranslation()
     const dialog = useRef(null),
         [choices, setChoices] = useState({}),
-        [open, setOpen] = useState(() => new Set())
+        [open, setOpen] = useState(() => new Set()),
+        boards = useMemo(() => boardsOf(project), [project]),
+        [boardId, setBoardId] = useState(boards[0]?.id),
+        // a board behind a differential of 30 mA: its circuits need none of their own
+        covered = useMemo(() => !!boardId && behindSensitive(project, boardId), [project, boardId])
     const plan = useMemo(() => planOneWire(project, typeOf, choices), [project, choices])
     // the dialog opens at its top (the title and the summary), with the main button ready for Enter
     useEffect(() => dialog.current?.querySelector('#generate-ok:not(:disabled), #generate-cancel')?.focus({preventScroll: true}), [])
@@ -118,7 +123,21 @@ export default function GenerateOneWireDialog({project, onGenerate, onShow, onCl
                                     <Icon name={allOpen ? 'chevronDown' : 'chevronRight'} /> {allOpen ? t('generate.collapseAll') : t('generate.expandAll')}
                                 </button>
                             </div>
-                            <p className="genhint">{t('generate.changeHint')}</p>
+                            <p className="genhint">
+                                {t('generate.changeHint')} {fresh > 0 && !covered && t('generate.sensitiveHint')}
+                            </p>
+                            {fresh > 0 && boards.length > 1 && (
+                                <label className="genboard">
+                                    {t('generate.board')}{' '}
+                                    <select id="generate-board" value={boardId} onChange={(event) => setBoardId(event.target.value)}>
+                                        {boards.map((board) => (
+                                            <option key={board.id} value={board.id}>
+                                                {[board.name, board.page].filter(Boolean).join(' · ')}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
                             <datalist id="generate-cables">
                                 {CABLES.map((cable) => (
                                     <option key={cable} value={cable} />
@@ -131,6 +150,7 @@ export default function GenerateOneWireDialog({project, onGenerate, onShow, onCl
                                     <span>{t('generate.columns.state')}</span>
                                     <span>{t('generate.columns.breaker')}</span>
                                     <span>{t('generate.columns.cable')}</span>
+                                    <span className="gensens">{t('generate.columns.sensitive')}</span>
                                     <span className="num">{t('generate.columns.points')}</span>
                                 </div>
                                 <div id="generate-circuits">
@@ -186,6 +206,19 @@ export default function GenerateOneWireDialog({project, onGenerate, onShow, onCl
                                                             onChange={(event) => choose(letter, {kabel: event.target.value})}
                                                         />
                                                     )}
+                                                    <span className="gensens">
+                                                        {circuit.existing || (covered && !circuit.alone) ? (
+                                                            '–'
+                                                        ) : (
+                                                            <input
+                                                                id={'generate-sensitive-' + letter}
+                                                                type="checkbox"
+                                                                aria-label={t('generate.sensitiveOf', {letter})}
+                                                                checked={circuit.sensitive}
+                                                                onChange={(event) => choose(letter, {sensitive: event.target.checked})}
+                                                            />
+                                                        )}
+                                                    </span>
                                                     <span className="num">{counted(t, 'generate.points', circuit.points.length)}</span>
                                                 </div>
                                                 {shown && (
@@ -240,7 +273,7 @@ export default function GenerateOneWireDialog({project, onGenerate, onShow, onCl
                     <button id="generate-cancel" onClick={onClose}>
                         {t('common.cancel')}
                     </button>
-                    <button id="generate-ok" className="primary" disabled={!plan.circuits.length} onClick={() => onGenerate(choices)}>
+                    <button id="generate-ok" className="primary" disabled={!plan.circuits.length} onClick={() => onGenerate(choices, {boardId})}>
                         <Icon name="check" /> {fresh ? counted(t, 'generate.ok', fresh) : t('generate.okPoints')}
                     </button>
                 </footer>

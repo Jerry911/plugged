@@ -40,7 +40,10 @@ import {inOneWire} from '../../model/wiring.js'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import StructureTree from './StructureTree.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
+import {openQuestions} from '../../model/project.js'
 import {withoutFeeds} from '../../model/boardFeeds.js'
+import {moveBehind, newGroup, placeOfCircuit} from '../../model/differentials.js'
+import {differentialNote, differentialProperties, differentialText} from '../../model/differentialValues.js'
 
 // id of the element that is drawn (in blue) while a symbol from the palette is dragged over the drawing
 const GHOST_ID = '~ghost~'
@@ -118,9 +121,10 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
  * onFocused() is called once it is handled. onFooter(field) opens the Kaderinfo.
  */
 // onShowOnPlan([{itemId, pageIndex}]): show the symbols of an element on the situatieschema; counterpart: the element whose symbol is selected on
-// the plan next to it; onSelectElement(nodeId or null): what is selected here
+// the plan next to it; onSelectElement(nodeId or null): what is selected here; onGoTo(pageIndex, id): shows and selects an element, also of another
+// page
 // keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, keyboard = true, onShowOnPlan, onStatus, counterpart = null, onSelectElement}) {
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, onGoTo, keyboard = true, onShowOnPlan, onStatus, counterpart = null, onSelectElement}) {
     const {t} = useTranslation()
     const page = project.een[pageIndex],
         tree = page.tree,
@@ -212,7 +216,9 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
         addEventListener('keydown', onKeyDown)
         return () => removeEventListener('keydown', onKeyDown)
     })
-    const allNodes = flatten(tree)
+    const allNodes = flatten(tree),
+        // a new circuit gets a letter that no page uses
+        allTrees = project.een.flatMap((existing) => existing.tree)
     const typeOfKey = (key) => typeOf(project, key)
     // where a symbol from the palette goes: under the selected element when it fits there, else under the last element it may hang under
     const parentFor = (symbolType) => {
@@ -226,7 +232,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     // a new element of the given symbol type (a circuit gets the next free letter, a distribution part its default properties; the text of any
     // other element starts empty)
     const newNodeOf = (symbolType) => {
-        const node = {id: newId(), type: symbolType.k, label: symbolType.k === 'kring' ? nextCircuitLetter(tree) : '', info: '', children: []},
+        const node = {id: newId(), type: symbolType.k, label: symbolType.k === 'kring' ? nextCircuitLetter(allTrees) : '', info: '', children: []},
             properties = defaultProperties(symbolType.k)
         if (properties) {
             node.p = {...properties}
@@ -291,8 +297,8 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     const updateSelected = (change) => setTree(updateNode(tree, selected.id, change))
     const setProperty = (key, value) =>
         updateSelected((node) => {
-            const properties = {...node.p, [key]: value}
-            return {...node, p: properties, ...(node.type === 'kring' ? {info: circuitInfo(properties)} : {})}
+            const properties = {...(node.type === 'diff' ? differentialProperties(node) : node.p), [key]: value}
+            return {...node, p: properties, ...(node.type === 'kring' ? {info: circuitInfo(properties)} : node.type === 'diff' ? {info: differentialText(properties, differentialNote(node))} : {})}
         })
     // change the type of the selected element; the name follows when it was still the default one
     const changeType = (key) =>
@@ -303,7 +309,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                 return {
                     ...node,
                     type: key,
-                    label: key === 'kring' ? nextCircuitLetter(tree) : '',
+                    label: key === 'kring' ? nextCircuitLetter(allTrees) : '',
                     ...(properties ? {p: {...properties}, info: key === 'kring' ? circuitInfo(properties) : node.info} : {}),
                 }
             }
@@ -440,7 +446,23 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     })()
     // the palette and Opbouw reach to the bottom of the window; Opbouw takes the room that is left and scrolls inside
     useFillHeight(sidePanel)
+    // the elements that still have a question mark in their text or values, on all pages: the button walks through them
+    const questions = openQuestions(project)
+    const nextQuestion = () => {
+        const here = questions.findIndex((question) => question.id === selectedId),
+            onPage = questions.findIndex((question) => question.page >= pageIndex),
+            next = questions[here >= 0 ? (here + 1) % questions.length : Math.max(0, onPage)]
+        onGoTo?.(next.page, next.id)
+    }
     const moveSelected = (move) => () => setTree(move(tree, selected.id))
+    // a differentieel of 30 mA on the selected board, with a first circuit behind it (without one it would not be drawn)
+    const addGroup = () => {
+        const circuit = newNodeOf(typeOfKey('kring'))
+        setTree(updateNode(tree, selected.id, (board) => ({...board, children: [...board.children, newGroup([circuit])]})))
+        unfold([selected.id])
+        setSelectedId(circuit.id)
+        setRevealId(circuit.id)
+    }
     return (
         <div className="row">
             <div className="side ui pal sticky-side fill" data-tour="eds-palette" id="eds-palette" ref={sidePanel}>
@@ -480,10 +502,24 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                         }}
                         onShowOnPlan={onShowOnPlan}
                         onRotate={(degrees) => setTree(rotateNode(tree, selected.id, degrees))}
+                        place={selected.type === 'kring' ? placeOfCircuit(tree, selected.id) : null}
+                        onMoveBehind={(target) => {
+                            const moved = moveBehind(tree, selected.id, target)
+                            setTree(moved)
+                            unfold(ancestorIdsOf(moved, selected.id) || [])
+                        }}
+                        onAddGroup={BOARD_TYPES.includes(selected.type) ? addGroup : undefined}
                     />
                 )}
                 <br />
-                <b id="eds-tree-title">{t('oneWire.structure')}</b>
+                <div className="treehead">
+                    <b id="eds-tree-title">{t('oneWire.structure')}</b>
+                    {questions.length > 0 && onGoTo && (
+                        <button id="eds-next-question" type="button" title={t('oneWire.nextQuestionTitle')} onClick={nextQuestion}>
+                            {t('oneWire.nextQuestion', {count: questions.length})}
+                        </button>
+                    )}
+                </div>
                 <StructureTree
                     project={project}
                     tree={tree}

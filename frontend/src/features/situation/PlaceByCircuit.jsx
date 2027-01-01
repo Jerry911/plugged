@@ -24,7 +24,7 @@ export function CircuitField({project, value, onChange, next, lighting}) {
                 project.sit
                     .flatMap((page) => page.items)
                     .filter((item) => item.kind === 'sym' && !item.node)
-                    .map((item) => parseMark(item.mark)?.letter)
+                    .map((item) => parseMark(item.mark, letters)?.letter)
                     .filter((letter) => letter && !letters.has(letter)),
             ),
         ].sort((a, b) => a.length - b.length || a.localeCompare(b)),

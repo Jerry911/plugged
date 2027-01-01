@@ -582,10 +582,24 @@
 /* a row per circuit: the chevron, letter, what happens, breaker, cable, number of points */
 .genrow {
     display: grid;
-    grid-template-columns: 22px 3em minmax(0, .9fr) 6.5em minmax(0, 1.5fr) 6em;
+    grid-template-columns: 22px 3em minmax(0, .8fr) 6.5em minmax(0, 1.5fr) 3.6em 5.2em;
     align-items: center;
     gap: 8px;
     padding: 5px 8px
+}
+
+.genrow .gensens {
+    text-align: center
+}
+
+.genrow .gensens input {
+    width: auto
+}
+
+.genboard {
+    display: block;
+    margin: 0 0 8px;
+    font-size: 13px
 }
 
 .genheader {
@@ -728,10 +742,10 @@
 @media (max-width: 600px) {
     /* a phone: the letter, breaker and cable; what happens and the number of points show when the row is opened */
     .genrow {
-        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr)
+        grid-template-columns: 22px 2.2em 5.5em minmax(0, 1fr) 3.4em
     }
 
-    .genrow > :nth-child(3), .genrow > :nth-child(6) {
+    .genrow > :nth-child(3), .genrow > :nth-child(7) {
         display: none
     }
 

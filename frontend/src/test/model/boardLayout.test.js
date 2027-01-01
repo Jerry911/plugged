@@ -778,3 +778,6 @@ test('in a sub board deep down a circuit bends into a next column when its point
     const flat = proj(tree([kring('ZE', Array.from({length: n + 1}, (_, i) => node('ze' + i, 'stopcontact', [], {label: '', p: {aantal: i % 2 ? 2 : 1}})))]))
     expect(new Set(layoutBoard(flat, flat.een[0]).circuits[0].items.filter((item) => item.anchor === 'end').map((item) => item.x)).size).toBe(1)
 })
+test('a letter in use is in use in any case and with a space behind it', () => {
+    expect(nextCircuitLetter([kring('x', [], {}, {label: 'a'}), kring('y', [], {}, {label: 'B '})])).toBe('C')
+})

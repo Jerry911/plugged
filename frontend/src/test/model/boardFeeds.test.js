@@ -71,6 +71,9 @@ test('with a high earth resistance the sockets on the page of a sub board count 
     doc.footer = {...doc.footer, aardingsweerstand: '45'}
     doc.een[2].tree[0].children[0].children = Array.from({length: 3}, (_, index) => circuit('H' + index, Array.from({length: 6}, (__, socket) => node('p' + index + socket, 'stopcontact_pekid'))))
     expect(rulesOf(doc, 'diff.highEarth')).toEqual([['diff.highEarth', 'd2']])
+    // also when the 30 mA is the protection of the circuit that feeds the board
+    doc.een[1].tree[0].children[0].children[1] = circuit('G', [node('s3', 'subbord', [], {label: 'Kantoor'})], {bescherming: 'differentieel', delta: 30})
+    expect(rulesOf(doc, 'diff.highEarth')).toEqual([['diff.highEarth', 'G']])
 })
 test('nine circuits behind 30 mA are reported through a second differential, and behind the protection of a circuit or connection', () => {
     const nine = (prefix) => Array.from({length: 9}, (_, index) => circuit(prefix + index, [node(prefix + 'p' + index, 'stopcontact_pekid')])),

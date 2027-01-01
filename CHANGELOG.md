@@ -39,6 +39,11 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: a double tap (or double click) in a room zooms in on it, another one shows the sheet again; *Passend* shows the whole drawing.
 - Situatieschema: a CAD drawing (DWG, DXF) as the plan behind a sheet: choose its layers and the part you need; it comes on the sheet at its true size. Read in the browser with LibreDWG (GPL-3.0-or-later).
 - Controleer: a warning when a symbol on the plan has another number than its element (*plan.mark*); its number can be taken over in the eendraadschema.
+- Eendraadschema: a circuit chooses the differentieel it is behind in its Eigenschappen (*Achter differentieel*: one of the board, a new one of 30 mA, or none), and a board gets a button *Groep van 30 mA toevoegen*. The poles, rating, sensitivity and type of a differentieel are fields of their own.
+- *Eendraadschema maken* asks under which board the new circuits come when there are several, and has a tick *30 mA* per circuit (off by default) that puts it behind a differentieel of 30 mA: at most eight together, a car charger alone.
+- A circuit that has no letter yet goes by its name in *Opbouw*, in *Nergens geplaatst* (which lists its elements under that name) and in *Achter differentieel*, so an existing board can be drawn with the texts of its labels first and get its letters at the end.
+- Eendraadschema: *Volgende ?* next to *Opbouw* goes to the next element that still has a question mark in its text or values, on every page. For an existing installation that is drawn before everything is known.
+- Eendraadschema: the field *Kabel* of a circuit offers the usual cables; any other text can still be typed.
 
 ### Changed
 
@@ -72,6 +77,11 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Situatieschema: a new door or window has its real width (0.90 m, 1.20 m, ...) at every scale; it was always 10 mm on the paper. The width slider goes to 6 m.
 - Situatieschema: doors and windows stay on their wall when it is moved, or made longer or shorter.
 - Deleting an element of the eendraadschema no longer drops the *Verklikkerlamp* of its symbol on the plan; the same for *Plattegrond overnemen*.
+- Eendraadschema: a new circuit gets the first letter that no page uses. Every page started again at A, so two boards got circuits with the same letter.
+- EDS export: a differentieel that groups circuits is written (as a differential circuit with a board for its circuits); it was left out without a word, with the protection of those circuits.
+- EDS import: a differential circuit with a board without a name or an earth becomes a differentieel that groups its circuits, as it was drawn, instead of one with a sub board *Verdeelbord*.
+- Controleer: with an earth resistance above 30 Ω, the points behind the 30 mA protection of a circuit or of the connection are counted too.
+- *Eendraadschema maken* finds circuits with any name: LAADPAAL2 is point 2 of LAADPAAL, and K1-2 is point 2 of K1 (it became point 12 of K).
 
 ## [1.2.0] - 2026-12-11
 

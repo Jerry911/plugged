@@ -72,7 +72,7 @@ import {CopyPlanDialog, copyPlan, LineStyleFields} from '../wiring/WiringPanels.
 import Icon from '../../components/Icon.jsx'
 import GenerateOneWireDialog, {counted, planSummary} from './GenerateOneWireDialog.jsx'
 import {CONTROL_TYPES, LIGHT_TYPES, generateOneWire, isCircuitElement, planOneWire} from '../../model/generateOneWire.js'
-import {addPoint, canRepeat, countedOnPlans, currentCircuit, isPointOfItsOwn, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
+import {addPoint, canRepeat, countedOnPlans, currentCircuit, isPointOfItsOwn, markOf, matchesUnplaced, nextPointNumber, nodePlaces} from '../../model/circuitPoints.js'
 import {CircuitField, PlacingBar} from './PlaceByCircuit.jsx'
 import {hasDrawing as hasTurnableDrawing, rotatedDrawing} from '../../model/rotateDrawing.js'
 import {
@@ -1696,7 +1696,7 @@ export default function SituationSchema({
         nextMark = (() => {
             if (!circuit || !chosenType || !isCircuitElement(chosenType)) return null
             const number = circuit.keep && chosenIsLighting && circuit.last ? circuit.last : nextPointNumber(project, circuit.letter, circuit.id)
-            return {text: circuit.letter + number, number, direct: !!circuit.id && isPointOfItsOwn(chosenType)}
+            return {text: markOf(circuit.letter, number), number, direct: !!circuit.id && isPointOfItsOwn(chosenType)}
         })()
     const placingBar = (() => {
         if (wiring) return null
@@ -1728,7 +1728,7 @@ export default function SituationSchema({
         if (!last || tool !== 'select' || selection.length !== 1 || !items.some((item) => item.id === selection[0].id && item.node === last.id)) return null
         const own = places.get(last.id)?.circuit,
             // (a circuit that only has a name has no number to go on with)
-            more = own?.letter && isPointOfItsOwn(typeOf(project, last.type)) && {id: 'sit-placing-more', label: t('placing.more', {mark: own.letter + nextPointNumber(project, own.letter, own.id)}), onClick: () => continueCircuit(last)}
+            more = own?.letter && isPointOfItsOwn(typeOf(project, last.type)) && {id: 'sit-placing-more', label: t('placing.more', {mark: markOf(own.letter, nextPointNumber(project, own.letter, own.id))}), onClick: () => continueCircuit(last)}
         return again || more ? {text: t('placing.placed', {name: marks.get(last.id) || nodeName(project, last)}), actions: [again, more].filter(Boolean), onStop: stop} : null
     })()
     const selectionBounds = unionBox([
@@ -1938,8 +1938,8 @@ export default function SituationSchema({
         })
         if (looseCircuitSymbols > 0) setGenerateOpen(true)
     }, [])
-    const generate = (choices) => {
-        const {project: generated, plan} = generateOneWire(project, typeOf, choices)
+    const generate = (choices, options) => {
+        const {project: generated, plan} = generateOneWire(project, typeOf, choices, options)
         setProject(generated)
         setGenerateOpen(false)
         setSelection([])
@@ -2595,7 +2595,7 @@ export default function SituationSchema({
                         ) : null
                     }
                     circuitField={
-                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? circuit.letter + nextPointNumber(project, circuit.letter, circuit.id) : '')} lighting={chosenIsLighting} />
+                        wiring ? null : <CircuitField project={project} value={circuit} onChange={setCircuit} next={nextMark?.text ?? (circuit ? markOf(circuit.letter, nextPointNumber(project, circuit.letter, circuit.id)) : '')} lighting={chosenIsLighting} />
                     }
                     symbolScale={wiring ? null : symbolScaleOf(page)}
                     onSymbolScale={(value) => updatePage({symScale: value})}

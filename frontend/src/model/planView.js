@@ -2,7 +2,7 @@
 // What the situatieschema shows on the screen (the Filter above a plan): some kinds of symbols only, some circuits only, with or without the
 // building. For somebody who walks through the house and switches a breaker off: what is on this one, and what is still to find out. Never part
 // of the project and never printed. Pure.
-import {parseMark} from './generateOneWire.js'
+import {circuitNames, parseMark} from './generateOneWire.js'
 import {nodePlaces} from './circuitPoints.js'
 import {circuitMarks, openQuestions, placeableNodes} from './project.js'
 import {itemKindOf, itemTypeOf} from './planItems.js'
@@ -52,8 +52,9 @@ export function planPoints(project) {
         marks = circuitMarks(project),
         questions = new Set(openQuestions(project).map((question) => question.id)),
         byLetter = new Map([...places.values()].filter((place) => place.circuit?.letter).map((place) => [place.circuit.letter.toUpperCase(), place.circuit.id])),
+        names = circuitNames(project),
         circuitOfMark = (mark) => {
-            const letter = parseMark(mark || '')?.letter?.toUpperCase()
+            const letter = parseMark(mark || '', names)?.letter?.toUpperCase()
             return letter ? byLetter.get(letter) || LETTER + letter : null
         }
     return project.sit.flatMap((sheet, page) =>

@@ -4,7 +4,7 @@
 // Lights (type_lamp, is_wandlamp, type_noodverlichting) and switches (type_schakelaar, heeft_verklikkerlampje) choose their symbol from their options.
 // Only the eendraadschema (circuits, elements) and the owner/address footer are imported; the situatieschema (sitplanjson) is ignored.
 import * as pako from 'pako'
-import {circuitInfo, detailLines, isDiffCircuit, placementOf} from './boardLayout.js'
+import {circuitInfo, detailLines, isDiffCircuit, isDiffGroup, placementOf} from './boardLayout.js'
 import {newId} from './tree.js'
 import {allTranslations, t} from '../i18n/translate.js'
 
@@ -233,7 +233,11 @@ export function edsToProject(document) {
                 tekst: circuit.tekst,
                 nr: circuit.nr,
             }
-            if (!MAIN_LINE_TYPES.includes(parent?.type)) node.children.forEach((child) => child.type === 'bord' && (child.type = 'subbord'))
+            if (MAIN_LINE_TYPES.includes(parent?.type)) return
+            // a board without a name or an earth, with only circuits: the circuits this differentieel groups (as the export writes them)
+            const isRail = (child) => child.type === 'bord' && !optionsOfNode.get(child)?.naam && !optionsOfNode.get(child)?.is_geaard && child.children.length > 0 && child.children.every((circuitOnIt) => circuitOnIt.type === 'kring')
+            if (node.children.length === 1 && isRail(node.children[0])) node.children = node.children[0].children
+            node.children.forEach((child) => child.type === 'bord' && (child.type = 'subbord'))
         }
     tree.forEach((node) => convertDifferentials(node, null))
     // a board below anything but the main line is a sub board
@@ -457,7 +461,9 @@ const ownerOf = (footer = {}) =>
 
 // A differentieel that is a circuit of its own (isDiffCircuit) is a circuit of the EDS: a Kring with protection 'differentieel', or
 // 'differentieelautomaat' when its specs name a breaker curve, e.g. 'C40'. Its specs come from its properties, else from the info ('2P C40 30mA type A').
-// Any other differentieel (one that groups circuits, or sits in the main line) is part of the Aansluiting (MERGED_TYPES).
+// One that groups circuits is such a circuit too, with a board for its circuits (as the online tool draws it). Any other differentieel (in the
+// main line) is part of the Aansluiting (MERGED_TYPES).
+const withBoardForGroup = (node) => (isDiffGroup(node) ? {...node, children: [{id: node.id + '-bord', type: 'subbord', label: '', info: '', p: {geaard: false}, children: node.children}]} : node)
 const differentialAsEdsCircuit = (node) => {
     const info = node.info || '',
         curveMatch = /\b([BCDK])\s*(\d{1,3})\b/i.exec(info),
@@ -485,7 +491,8 @@ const differentialAsEdsCircuit = (node) => {
 export function projectToEds(project, symbolNames = {}) {
     const rows = [],
         approximated = new Set(),
-        walk = (node, parentId, indent) => {
+        walk = (element, parentId, indent) => {
+            const node = withBoardForGroup(element)
             const differential = isDiffCircuit(node) && differentialAsEdsCircuit(node)
             if (MERGED_TYPES.has(node.type) && !differential) return node.children.forEach((child) => walk(child, parentId, indent))
             const id = rows.length + 1

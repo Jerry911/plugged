@@ -3,7 +3,7 @@
 // Placing points on the situatieschema by circuit: which circuits there are, the next free number of one, and a new point that goes into the
 // eendraadschema and on the plan at once. Pure: every function returns a new project (or a value) and leaves the given one untouched.
 import {circuitLetter} from './boardLayout.js'
-import {CONTROL_TYPES, LIGHT_TYPES, parseMark} from './generateOneWire.js'
+import {circuitNames, CONTROL_TYPES, LIGHT_TYPES, markOf, parseMark} from './generateOneWire.js'
 import {flatten, newId, updateNode} from './tree.js'
 
 const loosePlanMarks = (project) =>
@@ -22,7 +22,7 @@ export const circuitsWithLetter = (project) =>
 
 /** The first circuit letter that is used nowhere: not on any page of the eendraadschema and not in a text (B4) on the plans. */
 export const freeCircuitLetter = (project) => {
-    const used = new Set([...circuitsWithLetter(project).map((circuit) => circuit.letter.toUpperCase()), ...loosePlanMarks(project).map((mark) => parseMark(mark)?.letter)])
+    const used = new Set([...circuitsWithLetter(project).map((circuit) => circuit.letter.toUpperCase()), ...loosePlanMarks(project).map((mark) => parseMark(mark, circuitNames(project))?.letter)])
     let index = 0
     while (used.has(circuitLetter(index))) index++
     return circuitLetter(index)
@@ -30,22 +30,18 @@ export const freeCircuitLetter = (project) => {
 
 // the number a point of a circuit is drawn with: its own, else its place (model/project.js: circuitMarks)
 const pointNumbers = (circuit) => circuit.children.map((point, index) => Number(point.p?.nr) || index + 1)
-// the number in a text on a plan ('B4', 'b 4', 'K1-3') when it belongs to this circuit: its name, then only a number
-const numberAfter = (mark, letter) => {
-    const text = mark.trim().toUpperCase()
-    return text.startsWith(letter) ? Number(/^\s*[-.]?\s*(\d{1,3})$/.exec(text.slice(letter.length))?.[1]) || 0 : 0
-}
-
 /**
  * The number of the next point of a circuit: one more than the highest number in use, in the eendraadschema or in a text on the plans. With
  * `circuitId` that circuit only (its name may be anything: K1, LAADPAAL), else every circuit with this letter.
  */
 export const nextPointNumber = (project, letter, circuitId = null) => {
     const wanted = letter.trim().toUpperCase(),
+        names = circuitNames(project),
+        marks = loosePlanMarks(project).map((mark) => parseMark(mark, names)),
         circuits = project.een
             .flatMap((page) => flatten(page.tree))
             .filter((node) => node.type === 'kring' && (circuitId ? node.id === circuitId : node.label?.trim().toUpperCase() === wanted))
-    return Math.max(0, ...circuits.flatMap(pointNumbers), ...loosePlanMarks(project).map((mark) => numberAfter(mark, wanted))) + 1
+    return Math.max(0, ...circuits.flatMap(pointNumbers), ...marks.filter((mark) => mark?.letter === wanted).map((mark) => mark.number)) + 1
 }
 
 /**
@@ -101,8 +97,10 @@ export const countedOnPlans = (project, nodeId) => {
     }
 }
 
-/** What an element is called by: Map of node id -> {circuit: {id, letter, name} or null, page: the name of its page}. A
- * circuit that has no letter yet is known by its name (letter ''). */
+/**
+ * What an element is called by: Map of node id -> {circuit: {id, letter, name} or null, page: the name of its page}. A circuit that has no
+ * letter yet is known by its name (letter '').
+ */
 export const nodePlaces = (project) => {
     const places = new Map(),
         walk = (nodes, page, circuit) =>
@@ -124,3 +122,5 @@ export const matchesUnplaced = (texts, search) => {
         .filter(Boolean)
         .every((word) => haystack.includes(word))
 }
+
+export {circuitNames, markOf}

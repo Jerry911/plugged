@@ -961,6 +961,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 focus={focus}
                 onFocused={() => setFocus(null)}
                 onFooter={openFooter}
+                onGoTo={(page, id) => {
+                    setOneWirePage(page)
+                    setFocus({id, requestedAt: Date.now()})
+                }}
                 keyboard={keyboard}
                 onStatus={setStatusMessage}
                 onShowOnPlan={showOnPlan}

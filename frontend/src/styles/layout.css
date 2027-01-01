@@ -693,3 +693,16 @@
 .duo-pane.drawing-only .pagebar .duo-toggle-plan {
     margin-right: 0
 }
+
+/* Opbouw, with the button to the next element with a question mark */
+.treehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px
+}
+
+.pal .treehead button {
+    width: auto;
+    margin: 0
+}

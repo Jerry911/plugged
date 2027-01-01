@@ -17,13 +17,57 @@ const rememberVersion = (id, response) => {
 }
 /** The version (ETag) this browser knows of project `id`, or undefined. */
 export const knownVersion = (id) => versions.get(String(id))
+/** The editor shows version `etag` of project `id` from now on: the next save is based on it. */
+export const acceptVersion = (id, etag) => {
+    if (etag && id != null) versions.set(String(id), etag)
+}
 
-/** The stored project document, or null when it does not exist. Throws when the backend cannot be reached. */
-export const fetchProject = async (id) => {
+/**
+ * The stored project with its version: {document, etag}, or null when it does not exist. The version does not count as known yet: that is up to
+ * the caller, once he shows the document (acceptVersion). Otherwise the next save would overwrite a version nobody has seen here. Throws when
+ * the backend cannot be reached.
+ */
+export const fetchStored = async (id) => {
     const response = await apiFetch(projectUrl(id))
     if (!response.ok) return null
-    rememberVersion(id, response)
-    return response.json()
+    return {document: await response.json(), etag: response.headers?.get?.('ETag') || undefined}
+}
+
+/** The stored project document, or null when it does not exist; its version is known from now on. Throws when the backend cannot be reached. */
+export const fetchProject = async (id) => {
+    const stored = await fetchStored(id)
+    if (stored) acceptVersion(id, stored.etag)
+    return stored && stored.document
+}
+
+// One save at a time per project (or whatever `key` stands for): two saves on their way together would both be based on the same version, and
+// the server refuses the second one as if somebody else had saved in between.
+const turns = new Map()
+/** Runs `work` (async) once the work before it with the same key is done; right away (synchronously) when there is none. */
+export const inTurn = (key, work) => {
+    const before = turns.get(String(key)),
+        result = before ? before.then(work) : work(),
+        done = result.then(
+            () => {},
+            () => {},
+        )
+    turns.set(String(key), done)
+    done.then(() => turns.get(String(key)) === done && turns.delete(String(key)))
+    return result
+}
+
+// A connection that hangs (wifi that drops without telling) gives no answer and no error for minutes. A save gets this long, and longer when it is
+// large: a plan behind a page makes a project a few MB. After that it counts as a failed fetch() (AbortError, see isOffline).
+export const SAVE_TIMEOUT = 30_000
+const SLOWEST_UPLOAD = 25 // bytes per ms: 200 kbit/s
+const sendBody = async (url, options, body) => {
+    const controller = new AbortController(),
+        timer = setTimeout(() => controller.abort(), SAVE_TIMEOUT + body.length / SLOWEST_UPLOAD)
+    try {
+        return await apiFetch(url, {...options, headers: {...JSON_HEADERS, ...options.headers}, body, signal: controller.signal})
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 const withName = (url, project) => {
@@ -34,17 +78,21 @@ const withName = (url, project) => {
 /**
  * Stores a new project; the server gives it its number. Resolves to that number, or null when it was not stored. Without a connection it
  * also resolves to null, unless `offlineError` is set: then the failed fetch() is thrown (the caller keeps the project on the device).
+ * onRefused(status): the server answered, but did not store it.
  */
-export const createProject = async (project, {offlineError = false} = {}) => {
+export const createProject = async (project, {offlineError = false, onRefused} = {}) => {
     let response
     try {
-        response = await apiFetch(withName('/api/projects', project), {method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(project)})
+        response = await sendBody(withName('/api/projects', project), {method: 'POST'}, JSON.stringify(project))
     } catch (error) {
         if (offlineError) throw error
         return null
     }
     try {
-        if (!response.ok) return null
+        if (!response.ok) {
+            onRefused?.(response.status)
+            return null
+        }
         const {id, version} = await response.json()
         versions.set(String(id), response.headers?.get?.('ETag') || '"' + (version ?? 0) + '"')
         return id
@@ -59,20 +107,39 @@ export const createProject = async (project, {offlineError = false} = {}) => {
  * `onConflict()` is called and it resolves to false.
  * keepalive: the request goes on when the page is closed (an automatic save on leaving); browsers allow that only for small bodies.
  * version: the version it is based on, when not the one this browser knows (a save kept on the device without a connection, offline/sync.js).
+ * onRefused(status): the server did not store it for another reason. onStored(): it was stored; awaited before the next save of this project.
  * Without a connection the failed fetch() is thrown.
  */
-export const saveProject = async (id, project, {keepalive = false, onConflict, version} = {}) => {
-    const body = JSON.stringify(project)
-    const response = await apiFetch(withName(projectUrl(id), project), {
-        method: 'PUT',
-        headers: {...JSON_HEADERS, 'If-Match': version ?? knownVersion(id) ?? '"0"'},
-        body,
-        ...(keepalive && new TextEncoder().encode(body).length < KEEPALIVE_LIMIT ? {keepalive: true} : {}),
-    })
-    if (response.ok) rememberVersion(id, response)
-    else if (response.status === 409) onConflict?.()
-    return response.ok
+export const saveProject = (id, project, options = {}) => inTurn(id, () => sendProject(id, project, options))
+
+/** saveProject without waiting for its turn, for a caller that has it already (offline/sync.js). */
+export const sendProject = async (id, project, {keepalive = false, onConflict, onRefused, onStored, version} = {}) => {
+    const key = String(id)
+    underWay.set(key, (underWay.get(key) || 0) + 1)
+    try {
+        const body = JSON.stringify(project)
+        const response = await sendBody(
+            withName(projectUrl(id), project),
+            {
+                method: 'PUT',
+                headers: {'If-Match': version ?? knownVersion(id) ?? '"0"'},
+                ...(keepalive && new TextEncoder().encode(body).length < KEEPALIVE_LIMIT ? {keepalive: true} : {}),
+            },
+            body,
+        )
+        if (response.ok) {
+            rememberVersion(id, response)
+            await onStored?.()
+        } else if (response.status === 409) onConflict?.()
+        else onRefused?.(response.status)
+        return response.ok
+    } finally {
+        underWay.set(key, underWay.get(key) - 1)
+    }
 }
+const underWay = new Map()
+/** Is a save of project `id` on its way from this window? The server may have it already, while this window does not know the new version yet. */
+export const saveUnderWay = (id) => (underWay.get(String(id)) || 0) > 0
 
 export const deleteProject = async (id) => (await apiFetch(projectUrl(id), {method: 'DELETE'})).ok
 
@@ -151,7 +218,7 @@ export const fetchHistory = async (id) => {
 export const restoreVersion = (id, version) => call(projectUrl(id) + '/versions/' + version + '/restore', 'POST', {versionOf: id})
 
 // a random id of this browser window, so the server tells the windows apart (also two windows of one user)
-const WINDOW_ID = (globalThis.crypto?.randomUUID?.() || String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
+export const WINDOW_ID = (globalThis.crypto?.randomUUID?.() || String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
 // every presence message of this window gets the next number: a heartbeat still on its way when the window leaves arrives after the
 // leave, and the server ignores it by its lower number (otherwise it would show the window again until the timeout, 90 s)
 let presenceSeq = 0

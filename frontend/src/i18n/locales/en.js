@@ -41,7 +41,10 @@ export default {
         confirmUnsaved: 'This project has unsaved changes. Continue anyway?',
         saved: 'Saved ✓',
         saveFailed: 'Saving failed',
-        saveConflict: 'Not saved: somebody else saved this project in the meantime. Load it again (your changes are lost then) or keep your work with Save as.',
+        saveConflict: 'Not saved: a newer version was saved in the meantime, by somebody else or by you somewhere else. Load it (your changes are lost then) or keep your work with Save as.',
+        saveTooLarge: 'Not saved: the project is too large for the server. Remove the plan behind one of the sheets.',
+        saving: 'Saving…',
+        startedDrawing: 'You were drawing already, so your last project was not opened. You find it under Project → Load.',
         autoSaved: 'Saved automatically at {time} ✓',
         autoSaveFailed: 'Automatic save failed, trying again later',
         saveAsPrompt: 'Name of the new project',
@@ -397,6 +400,7 @@ export default {
         fileTooLarge: 'This file is {size} MB: a plan may be at most {max} MB.',
         imageTooLarge: 'This plan stays too large, even made smaller. Try a simpler page or a smaller picture.',
         projectTooLarge: 'The plans of this project together would exceed {max} MB. Remove the plan of another sheet first.',
+        notCopied: 'The copy has no plan behind it: together the plans would exceed {max} MB.',
         unreadable: 'This file cannot be read as a plan (only PDF, PNG, JPEG or WebP).',
         added: 'Plan put behind this sheet. Set the scale with two points whose distance you know.',
         scaled: 'The plan now has the scale of the project.',
@@ -2025,6 +2029,7 @@ export default {
         followedAnonymous: 'Updated with a newer version',
         newer: '{name} saved a newer version.',
         newerAnonymous: 'A newer version was saved.',
+        newerMine: 'You saved a newer version somewhere else.',
         load: 'Load',
         loadTitle: 'Load the newer version (your unsaved changes are lost)',
     },
@@ -2388,6 +2393,9 @@ export default {
     desktop: {
         title: 'Plugged is not signed in',
         text: 'Plugged runs as a program on this computer. Click “Open in the browser” in the Plugged window, or start Plugged again: the browser then signs in by itself.',
+    },
+    drafts: {
+        restored: 'Your unsaved work of {time} is back.',
     },
     offline: {
         offline: 'Offline',

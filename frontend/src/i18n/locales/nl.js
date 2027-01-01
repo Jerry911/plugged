@@ -42,7 +42,10 @@ export default {
         confirmUnsaved: 'Er zijn niet-opgeslagen wijzigingen in dit project. Toch doorgaan?',
         saved: 'Opgeslagen ✓',
         saveFailed: 'Fout bij opslaan',
-        saveConflict: 'Niet opgeslagen: iemand anders heeft dit project intussen opgeslagen. Laad het opnieuw (je wijzigingen gaan dan verloren) of bewaar je werk met Opslaan als.',
+        saveConflict: 'Niet opgeslagen: er is intussen een nieuwere versie opgeslagen, door iemand anders of door jou op een andere plaats. Laad die (je wijzigingen gaan dan verloren) of bewaar je werk met Opslaan als.',
+        saveTooLarge: 'Niet opgeslagen: het project is te groot voor de server. Haal het plan achter een van de bladen weg.',
+        saving: 'Bezig met opslaan…',
+        startedDrawing: 'Je was al aan het tekenen, dus je vorige project is niet geopend. Je vindt het bij Project → Laden.',
         autoSaved: 'Automatisch opgeslagen om {time} ✓',
         autoSaveFailed: 'Automatisch opslaan mislukt, straks opnieuw',
         saveAsPrompt: 'Naam van het nieuwe project',
@@ -398,6 +401,7 @@ export default {
         fileTooLarge: 'Dit bestand is {size} MB: een plan mag hoogstens {max} MB zijn.',
         imageTooLarge: 'Dit plan blijft te groot, ook kleiner gemaakt. Probeer een eenvoudiger bladzijde of een kleinere afbeelding.',
         projectTooLarge: 'De plannen van dit project samen zouden meer dan {max} MB worden. Haal eerst een plan weg van een ander blad.',
+        notCopied: 'De kopie heeft geen plan als achtergrond: samen zouden de plannen meer dan {max} MB worden.',
         unreadable: 'Dit bestand kan niet gelezen worden als plan (alleen PDF, PNG, JPEG of WebP).',
         added: 'Plan achter dit blad gezet. Stel de schaal in met twee punten waarvan je de afstand kent.',
         scaled: 'Het plan heeft nu de schaal van het project.',
@@ -2030,6 +2034,7 @@ export default {
         followedAnonymous: 'Bijgewerkt met een nieuwere versie',
         newer: '{name} heeft een nieuwere versie opgeslagen.',
         newerAnonymous: 'Er is een nieuwere versie opgeslagen.',
+        newerMine: 'Je hebt op een andere plaats een nieuwere versie opgeslagen.',
         load: 'Laden',
         loadTitle: 'De nieuwere versie laden (je niet-opgeslagen wijzigingen gaan verloren)',
     },
@@ -2393,6 +2398,9 @@ export default {
     desktop: {
         title: 'Plugged is niet aangemeld',
         text: 'Plugged draait als programma op deze computer. Klik in het venster van Plugged op “Openen in de browser”, of start Plugged opnieuw: de browser wordt dan vanzelf aangemeld.',
+    },
+    drafts: {
+        restored: 'Je niet-opgeslagen werk van {time} is teruggezet.',
     },
     offline: {
         offline: 'Offline',

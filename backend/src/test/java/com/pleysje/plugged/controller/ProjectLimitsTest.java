@@ -8,6 +8,7 @@ import com.pleysje.plugged.entity.UserGroup;
 import com.pleysje.plugged.repository.ProjectRepository;
 import com.pleysje.plugged.repository.UserGroupRepository;
 import com.pleysje.plugged.repository.UserRepository;
+import com.pleysje.plugged.security.SecurityConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -112,6 +113,13 @@ class ProjectLimitsTest {
                 .andExpect(status().isCreated());
         // others are not restricted
         mvc.perform(post("/api/projects").with(as(alice)).contentType(MediaType.APPLICATION_JSON).content(WORK)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void onlyTheWorkerThatReadsCadDrawingsMayEvaluateCode() throws Exception {
+        mvc.perform(get("/assets/cad.worker-abc123.js")).andExpect(header().string("Content-Security-Policy", is(SecurityConfig.CAD_WORKER_CSP)));
+        mvc.perform(get("/assets/index-abc123.js")).andExpect(header().string("Content-Security-Policy", not(containsString("eval"))));
+        mvc.perform(get("/")).andExpect(header().string("Content-Security-Policy", not(containsString("eval"))));
     }
 
     @Test

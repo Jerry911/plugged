@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure helpers for the situatieschema: real-world dimensions (via the footer scale) and hit testing.
 // Coordinates on the sheet are millimetres of an A4 landscape sheet (297 x 210).
-import {straightPieces, wallPoints} from './wallArc.js'
+import {straightPieces, thicknessOf, wallPoints} from './wallArc.js'
 import {getLocale} from '../i18n/translate.js'
 
 const METRES_PER_UNIT = {mm: 0.001, cm: 0.01, m: 1}
@@ -122,12 +122,13 @@ export const segmentHitsBox = (ax, ay, bx, by, box) => {
 
 export const boxesOverlap = (a, b) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0
 
-/** The box around a wall (around its arc when it is curved), with a small margin. */
+/** The box around a wall (around its arc when it is curved), with its thickness. */
 export const wallBox = (wall) => {
-    const points = wallPoints(wall),
+    const half = thicknessOf(wall) / 2,
+        points = wallPoints(wall),
         xs = points.map((point) => point.x),
         ys = points.map((point) => point.y)
-    return {x0: Math.min(...xs) - 0.8, y0: Math.min(...ys) - 0.8, x1: Math.max(...xs) + 0.8, y1: Math.max(...ys) + 0.8}
+    return {x0: Math.min(...xs) - half, y0: Math.min(...ys) - half, x1: Math.max(...xs) + half, y1: Math.max(...ys) + half}
 }
 
 /** Approximate extent of an item on the sheet (used for box selection and the delete button). */
@@ -138,6 +139,15 @@ export const itemBox = (item) => {
         const size = item.s || 4,
             width = Math.max(size, String(item.txt || '').length * size * 0.55)
         return {x0: item.x, y0: item.y - size, x1: item.x + width, y1: item.y + size * 0.3}
+    }
+    if (item.kind === 'fix') {
+        // a fixture at its real width and depth, turned
+        const angle = ((item.r || 0) * Math.PI) / 180,
+            cos = Math.abs(Math.cos(angle)),
+            sin = Math.abs(Math.sin(angle)),
+            halfWidth = (item.w * cos + item.h * sin) / 2,
+            halfHeight = (item.w * sin + item.h * cos) / 2
+        return {x0: item.x - halfWidth, y0: item.y - halfHeight, x1: item.x + halfWidth, y1: item.y + halfHeight}
     }
     const halfSize = item.kind === 'sym' ? (item.s || 7) / 2 + 1 : (item.w || 10) / 2
     return {x0: item.x - halfSize, y0: item.y - halfSize, x1: item.x + halfSize, y1: item.y + halfSize}

@@ -24,7 +24,7 @@ import {planForPaper, wallLengthBox} from './planPaper.js'
 import {circuitMarks, placeableNodes} from './project.js'
 import {linksOf} from './symbolLinks.js'
 import {flatten} from './tree.js'
-import {straightPieces} from './wallArc.js'
+import {halfThickness, straightPieces} from './wallArc.js'
 
 /**
  * Standard symbol keys whose graphical symbol appears in AREI Book 1 (2026), Hoofdstuk 2.13, Tabel 2.23 "Grafische symbolen" (pp. 55–62).
@@ -454,7 +454,6 @@ export function sheetLegendFor(project, page, {paper = 'a4', kinds = null, title
     if (!entries.length) return {placed: null, covered: new Set(), unplaced: []}
 
     const wallHalf = (PLAN_WALL_WIDTH * factor) / 2,
-        lengthOffset = 2.2 + wallHalf,
         lengthFontSize = LENGTH_FONT_SIZE * symFactor,
         sizeOf = (item) => item.s || item.w || PLAN_DEFAULT_SIZE[item.kind],
         extentOf = (item) => {
@@ -468,10 +467,10 @@ export function sheetLegendFor(project, page, {paper = 'a4', kinds = null, title
                 strokeWidth = kindOfType(symbolType) === 'furnishing' ? FURNISHING_STROKE_WIDTH : PLAN_WEIGHT[symbolType.k] || PLAN_STROKE_WIDTH
             return symbolExtent(unionBounds(shapes || []), drawnSize, item.r || 0, strokeWidth)
         },
-        lengthBoxes = drawnPage.dims !== false ? (drawnPage.walls || []).map((wall) => wallLengthBox(wall, scale, lengthOffset, lengthFontSize)).filter(Boolean) : [],
+        lengthBoxes = drawnPage.dims !== false ? (drawnPage.walls || []).map((wall) => wallLengthBox(wall, scale, 2.2 + halfThickness(wall, wallHalf), lengthFontSize)).filter(Boolean) : [],
         labelSpots = placeLabels(
             drawnPage.walls || [],
-            items.map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
+            items.filter((item) => item.kind !== 'fix').map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
             items.filter((item) => item.kind === 'sym' && markOfItem(item, nodes, marks)).map((item) => ({item, size: sizeOf(item), text: markOfItem(item, nodes, marks), extent: extentOf(item)})),
             lengthBoxes,
             area,

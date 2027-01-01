@@ -22,7 +22,7 @@ import {
 } from './planItems.js'
 import {kindOfType, withPlanStyle} from './planKinds.js'
 import {placeableNodes} from './project.js'
-import {isCurved, nearestOnWall, wallLength, wallMiddle, wallPoints} from './wallArc.js'
+import {halfThickness, isCurved, nearestOnWall, wallLength, wallMiddle, wallPoints} from './wallArc.js'
 
 /** The paper choices for printing the floor plans: A4 (default), A4 recto-verso ('duplex'), or A3 ('a3'). */
 export const PLAN_PAPERS = ['a4', 'duplex', 'a3']
@@ -123,10 +123,10 @@ const symbolStrokeWidth = (symbolType) =>
  */
 const wallPullback = (origWalls, origItem, extent, factor, symFactor) => {
     if (factor <= symFactor || !origWalls.length) return {dx: 0, dy: 0}
-    const wallHalf = PLAN_WALL_WIDTH / 2,
-        hits = []
+    const hits = []
     for (const wall of origWalls) {
         const near = nearestOnWall(wall, origItem),
+            wallHalf = halfThickness(wall, PLAN_WALL_WIDTH / 2),
             dx = origItem.x - near.x,
             dy = origItem.y - near.y,
             dist = Math.hypot(dx, dy)
@@ -136,7 +136,7 @@ const wallPullback = (origWalls, origItem, extent, factor, symFactor) => {
             // how far the symbol's drawn lines reach from its centre towards this wall (-u)
             reach = (ux > 0 ? -extent.x1 * ux : extent.x2 * -ux) + (uy > 0 ? -extent.y1 * uy : extent.y2 * -uy),
             gap = dist - wallHalf - reach
-        if (gap <= WALL_TOUCH_TOLERANCE) hits.push({gap, dist, ux, uy})
+        if (gap <= WALL_TOUCH_TOLERANCE) hits.push({gap, off: dist - wallHalf, ux, uy})
     }
     if (!hits.length) return {dx: 0, dy: 0}
     hits.sort((a, b) => a.gap - b.gap)
@@ -146,7 +146,7 @@ const wallPullback = (origWalls, origItem, extent, factor, symFactor) => {
         shiftY = 0
     for (const hit of hits) {
         if (applied.some((prev) => Math.abs(prev.ux * hit.ux + prev.uy * hit.uy) >= 0.3)) continue
-        const pull = (factor - symFactor) * (hit.dist - wallHalf)
+        const pull = (factor - symFactor) * hit.off
         shiftX -= hit.ux * pull
         shiftY -= hit.uy * pull
         applied.push(hit)
@@ -196,13 +196,13 @@ const visualBoundsOf = (project, page, scale, factor, symFactor, nodes) => {
         x2 = Math.max(x2, box.x2)
         y2 = Math.max(y2, box.y2)
     }
-    const wallHalf = (PLAN_WALL_WIDTH * factor) / 2,
+    const standardHalf = (PLAN_WALL_WIDTH * factor) / 2,
         showLengths = page.dims !== false,
-        lengthOffset = 2.2 + wallHalf,
         lengthFontSize = LENGTH_FONT_SIZE * symFactor
     for (const wall of page.walls || []) {
+        const wallHalf = halfThickness(wall, standardHalf)
         for (const point of wallPoints(wall)) include({x1: point.x - wallHalf, y1: point.y - wallHalf, x2: point.x + wallHalf, y2: point.y + wallHalf})
-        if (showLengths) include(wallLengthBox(wall, scale, lengthOffset, lengthFontSize))
+        if (showLengths) include(wallLengthBox(wall, scale, 2.2 + wallHalf, lengthFontSize))
     }
     for (const item of page.items || []) {
         if (item.kind === 'sym') {

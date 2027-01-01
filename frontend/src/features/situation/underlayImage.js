@@ -9,10 +9,10 @@ export class UnderlayError extends Error {}
 
 export const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')
 
-const megabytes = (bytes) => (bytes / 1024 / 1024).toLocaleString(undefined, {maximumFractionDigits: 1})
+export const megabytes = (bytes) => (bytes / 1024 / 1024).toLocaleString(undefined, {maximumFractionDigits: 1})
 
 // a white canvas of `width` x `height` pixels and its 2D context
-const whiteCanvas = (width, height) => {
+export const whiteCanvas = (width, height) => {
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(width))
     canvas.height = Math.max(1, Math.round(height))
@@ -54,7 +54,7 @@ const pictureCanvas = async (file) => {
 }
 
 // the canvas as a JPEG of at most MAX_IMAGE_BYTES: lower quality first, then fewer pixels
-const smallJpeg = (canvas) => {
+export const smallJpeg = (canvas) => {
     for (const size of [1, 0.8, 0.65, 0.5, 0.4]) {
         const {canvas: scaled, context} = size === 1 ? {canvas} : whiteCanvas(canvas.width * size, canvas.height * size)
         if (size !== 1) context.drawImage(canvas, 0, 0, scaled.width, scaled.height)

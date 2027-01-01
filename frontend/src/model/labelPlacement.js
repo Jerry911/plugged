@@ -4,6 +4,9 @@
 // behind a wall, another symbol, a door, a window, a text or the marking of another symbol, and stays on the drawing area of the sheet.
 // Everything is in mm on the sheet; boxes are {x1, y1, x2, y2}.
 
+import {halfThickness} from './wallArc.js'
+import {openingExtent} from './openings.js'
+
 /** Font size (mm) of the marking of a symbol of the standard size (SYMBOL_SIZE). */
 export const LABEL_FONT_SIZE = 2.6
 // the standard size of a symbol on the plan (DEFAULT_ITEM_SIZE.sym of SituationSheet)
@@ -55,7 +58,8 @@ export const centredTextBox = (x, y, angle, width, height) => transformedBox({x,
 /** The part of a wall (a thick segment) that lies in a box, as a length (0 = the wall does not touch the box). */
 export const wallInBox = (wall, box, wallHalf = WALL_HALF) => {
     // clip the segment to the box grown by half the wall thickness (Liang-Barsky)
-    const grown = {x1: box.x1 - wallHalf, y1: box.y1 - wallHalf, x2: box.x2 + wallHalf, y2: box.y2 + wallHalf},
+    const half = halfThickness(wall, wallHalf),
+        grown = {x1: box.x1 - half, y1: box.y1 - half, x2: box.x2 + half, y2: box.y2 + half},
         dx = wall.x2 - wall.x1,
         dy = wall.y2 - wall.y1
     let from = 0,
@@ -97,17 +101,16 @@ export const symbolExtent = (bounds, size, rotation = 0, strokeWidth = 1) => {
     )
 }
 
-/** The box a symbol, text, door or window takes on the sheet; size = the size of the item as drawn; extent = what a symbol really covers. */
+/** The box a symbol, text, fixture, door or window takes on the sheet; size = the size of the item as drawn; extent = what a symbol really covers. */
 export const itemBox = (item, size, extent = squareOf(size)) => {
     if (item.kind === 'sym') return {x1: item.x + extent.x1, y1: item.y + extent.y1, x2: item.x + extent.x2, y2: item.y + extent.y2}
     if (item.kind === 'text') {
         const width = Math.max(size, String(item.txt || '').length * size * 0.55)
         return transformedBox({x: item.x, y: item.y, r: item.r}, {x1: 0, y1: -size, x2: width, y2: size * 0.3})
     }
+    if (item.kind === 'fix') return centredTextBox(item.x, item.y, item.r, item.w, item.h)
     // door (with its swing) or window
-    const half = (item.w || 10) / 2,
-        local = item.kind === 'door' ? {x1: -half, y1: -2 * half, x2: half, y2: 0} : {x1: -half, y1: -1, x2: half, y2: 1}
-    return transformedBox({x: item.x, y: item.y, r: item.r, sx: item.m ? -1 : 1, sy: item.f ? -1 : 1}, local)
+    return transformedBox({x: item.x, y: item.y, r: item.r, sx: item.m ? -1 : 1, sy: item.f ? -1 : 1}, openingExtent(item))
 }
 
 /**

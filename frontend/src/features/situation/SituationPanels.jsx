@@ -154,7 +154,7 @@ const ShowIcon = () => (
  * the same list without any judgement: no warning styling or title, no counts and no "all placed" check (see App.jsx).
  */
 export const UnplacedPanel = forwardRef(function UnplacedPanel(
-    {project, unplaced, shown = unplaced, places, search = '', onSearch, onHideShown, placingId, hidden, marks, open, onToggleOpen, showHidden, onToggleShowHidden, onPlace, onPlaceAll, onSetHidden, neutral, looseCircuitSymbols = 0, onGenerate},
+    {project, unplaced, shown = unplaced, places, search = '', onSearch, onHideShown, placingId, hidden, marks, open, onToggleOpen, showHidden, onToggleShowHidden, onPlace, onPlaceAll, onSetHidden, neutral, looseCircuitSymbols = 0, onGenerate, linkable = 0, onLinkMarks},
     ref,
 ) {
     const {t} = useTranslation()
@@ -189,6 +189,14 @@ export const UnplacedPanel = forwardRef(function UnplacedPanel(
                             <span>{t('generate.panelText', {count: looseCircuitSymbols})}</span>
                             <button type="button" id="sit-generate" className="accent" onClick={onGenerate}>
                                 <Icon name="add" /> {t('generate.button')}
+                            </button>
+                        </div>
+                    )}
+                    {linkable > 0 && (
+                        <div className="genbox" id="sit-linkmarks-box">
+                            <span>{t('plan.linkMarks.panelText', {count: linkable})}</span>
+                            <button type="button" id="sit-linkmarks" className="accent" onClick={onLinkMarks}>
+                                {t('plan.linkMarks.button')}
                             </button>
                         </div>
                     )}

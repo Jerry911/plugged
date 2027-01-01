@@ -117,8 +117,10 @@ export function keepZoomAnchor(sheetElement, anchor, zoom) {
  * pageIndex = the eendraadschema page that is shown. focus = {id} of an element to select and scroll to (e.g. from a check message),
  * onFocused() is called once it is handled. onFooter(field) opens the Kaderinfo.
  */
+// onShowOnPlan([{itemId, pageIndex}]): show the symbols of an element on the situatieschema; counterpart: the element whose symbol is selected on
+// the plan next to it; onSelectElement(nodeId or null): what is selected here
 // keyboard: false while the plan next to it (App: side by side) has the keyboard; Delete then does nothing here
-export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, keyboard = true}) {
+export default function OneWireDiagram({project, setProject, pageIndex, focus, onFocused, onFooter, keyboard = true, onShowOnPlan, onStatus, counterpart = null, onSelectElement}) {
     const {t} = useTranslation()
     const page = project.een[pageIndex],
         tree = page.tree,
@@ -170,6 +172,13 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
     }, [selectedId])
     const setTree = (newTree) => setProject({...project, een: project.een.map((existing, index) => (index === pageIndex ? {...existing, tree: newTree} : existing))}),
         selected = selectedId && findNode(tree, selectedId)
+    const selectedNodeId = selected ? selected.id : null
+    useEffect(() => onSelectElement?.(selectedNodeId), [selectedNodeId])
+    // an element selected on the plan next to it: it comes into view here
+    useEffect(() => {
+        const drawn = counterpart && drawing.current?.querySelector(`[data-nid="${String(counterpart).replace(/["\\]/g, '\\$&')}"]`)
+        if (drawn) centerInView(drawn)
+    }, [counterpart])
     // zoom asked on a sheet: remember which part of that sheet is in view, the layout effect below brings it back after the new size is drawn
     const zoomOn = (sheetNumber, level) => {
         zoomAnchor.current = {sheetNumber, ...zoomAnchorOf(document.getElementById(`eds-sheet-${sheetNumber}`))}
@@ -465,6 +474,11 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                         onIndent={moveSelected(indentNode)}
                         onDuplicate={() => setTree(replaceNode(tree, selected.id, (node) => [node, ...withoutFeeds(withNewIds([node]))]))}
                         onDelete={removeSelected}
+                        onProject={(changed, message) => {
+                            setProject(changed)
+                            onStatus?.(message)
+                        }}
+                        onShowOnPlan={onShowOnPlan}
                         onRotate={(degrees) => setTree(rotateNode(tree, selected.id, degrees))}
                     />
                 )}
@@ -499,6 +513,7 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                                     number={sheet.number}
                                     total={sheet.total}
                                     selected={selectedId}
+                                    counterpart={counterpart}
                                     onSelect={setSelectedId}
                                     onFooter={onFooter}
                                     onDelete={removeSelected}

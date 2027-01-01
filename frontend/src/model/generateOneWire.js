@@ -287,7 +287,7 @@ export const generateOneWire = (project, typeOf, choices = {}) => {
         ...page,
         items: page.items.map((item) => {
             if (!link.has(item.id)) return item
-            const {type: _type, mark: _mark, h: _h, ...rest} = item
+            const {type: _type, mark: _mark, h: _h, v: _v, ...rest} = item
             return {...rest, node: link.get(item.id)}
         }),
     }))

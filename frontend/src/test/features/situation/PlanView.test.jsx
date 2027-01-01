@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// What a plan looks like (the building in grey, the kinds in their colours) and what the bar above it shows of it.
+// What a plan looks like (the building in grey, the kinds in their colours) and what the Filter above it shows of it.
 import {act, fireEvent, render} from '@testing-library/react'
 import SituationSchema from '../../../features/situation/SituationSchema.jsx'
 import {FOCUS_COLOUR, SituationSheet} from '../../../features/situation/SituationSheet.jsx'
@@ -35,6 +35,11 @@ const project = () => ({
         {id: 'p2', name: 'Verdieping', walls: [], items: [sym('i4', 40, 60, {node: 's2'})]},
     ],
 })
+// a choice in the Filter above the plan: its panel opens first (a click on the drawing closes it)
+const pick = (id) => {
+    if (!byId('sit-view-panel')) clickId('sit-view-filter')
+    clickId(id)
+}
 const lineColour = (container, id) => container.querySelector(`#sit-item-${id} g[stroke]`).getAttribute('stroke')
 const sheet = (container) => container.querySelector('svg.sheet')
 
@@ -69,11 +74,11 @@ test('the paper behind a marking hides the building, never a symbol or another m
     expect(before(container.querySelector('[data-kind="furnishing"]'))).toBe(true)
     expect([...container.querySelectorAll('.symbol-mark, [data-kind="socket"], [data-kind="light"]')].some(before)).toBe(false)
 })
-test('a kind switched on in the bar leaves out the others, on the screen only; a selected symbol stays', () => {
+test('a kind switched on in the Filter leaves out the others, on the screen only; a selected symbol stays', () => {
     const {container, spy} = mount(SituationSchema, project(), {pageIndex: 0}),
         before = spy.project
+    pick('sit-view-light')
     expect(getById('sit-view-socket').querySelector('small')).toHaveTextContent('1')
-    clickId('sit-view-light')
     expect(getById('sit-view-light')).toHaveAttribute('aria-pressed', 'true')
     expect([byId('sit-item-i1'), byId('sit-item-i2'), byId('sit-item-i3'), byId('sit-item-t1')].map(Boolean)).toEqual([false, true, true, true])
     expect(spy.project).toBe(before)
@@ -85,12 +90,12 @@ test('a kind switched on in the bar leaves out the others, on the screen only; a
     expect(byId('sit-item-i1')).toBeTruthy()
     fireEvent.pointerDown(getById('sit-item-i1'), {clientX: 40, clientY: 60})
     fireEvent.pointerUp(sheet(container))
-    clickId('sit-view-light')
+    pick('sit-view-light')
     expect(byId('sit-item-i1')).toBeTruthy()
 })
 test('a selection box does not take symbols that are not shown', () => {
     const {container} = mount(SituationSchema, project(), {pageIndex: 0})
-    clickId('sit-view-light')
+    pick('sit-view-light')
     fireEvent.pointerDown(sheet(container), {clientX: 30, clientY: 45})
     fireEvent.pointerMove(sheet(container), {clientX: 95, clientY: 75})
     fireEvent.pointerUp(sheet(container))
@@ -100,11 +105,12 @@ test('a selection box does not take symbols that are not shown', () => {
 })
 test('while a component is placed everything shows', () => {
     mount(SituationSchema, project(), {pageIndex: 0})
-    clickId('sit-view-light')
+    pick('sit-view-light')
     expect(byId('sit-item-i1')).toBeNull()
     clickId('sit-tool-sym')
     expect(byId('sit-item-i1')).toBeTruthy()
     // the buttons would do nothing now
+    if (!byId('sit-view-panel')) clickId('sit-view-filter')
     expect(getById('sit-view-socket')).toBeDisabled()
     clickId('sit-tool-select')
     expect(byId('sit-item-i1')).toBeNull()
@@ -113,44 +119,65 @@ test('placing all that is on no plan yet shows them, also with one kind on', () 
     const init = project()
     init.sit[1].items = []
     const {container} = mount(SituationSchema, init, {pageIndex: 0})
-    clickId('sit-view-light')
+    pick('sit-view-light')
     clickId('sit-place-all')
     expect(byId('sit-item-i1')).toBeTruthy()
     expect(container.querySelectorAll('[data-kind="socket"]')).toHaveLength(2)
 })
-test('when the circuit that stands out is gone, nothing fades any more', () => {
+test('when the chosen circuit is gone, everything shows again', () => {
     const {container} = mount(SituationSchema, project(), {pageIndex: 0})
-    fireEvent.change(getById('sit-view-circuit'), {target: {value: 'k2'}})
+    pick('sit-view-circuit-k2')
+    expect(byId('sit-item-i1')).toBeNull()
     fireEvent.pointerDown(getById('sit-item-i2'), {clientX: 80, clientY: 60})
     fireEvent.pointerUp(sheet(container))
     fireEvent.keyDown(document.body, {key: 'Delete'})
-    expect(lineColour(container, 'i1')).toBe(KIND_COLOURS.socket)
-    expect(getById('sit-view-circuit').value).toBe('')
-    expect(byId('sit-view-count')).toBeNull()
+    expect(byId('sit-item-i1')).toBeTruthy()
+    expect(byId('sit-view-all')).toBeNull()
+    expect(getById('sit-view-filter')).toHaveTextContent(t('planView.filter'))
 })
-test('a circuit chosen by its name stands out, says where else it is, and the way back', () => {
+test('circuits chosen by their name: the others are hidden, or faded; where else they are, and the way back', () => {
     const onPageIndex = vi.fn(),
         {container} = mount(SituationSchema, project(), {pageIndex: 0, onPageIndex})
-    expect([...getById('sit-view-circuit').options].map((option) => option.textContent)).toEqual(expect.arrayContaining(['B · Keuken (2)', 'Buiten (1)']))
-    fireEvent.change(getById('sit-view-circuit'), {target: {value: 'k1'}})
+    clickId('sit-view-filter')
+    expect([...getById('sit-view-circuits').querySelectorAll('button')].map((button) => button.textContent)).toEqual(['B · Keuken2', 'Buiten1'])
+    clickId('sit-view-circuit-k1')
+    expect([byId('sit-item-i1'), byId('sit-item-i2'), byId('sit-item-i3'), byId('sit-item-t1')].map(Boolean)).toEqual([true, false, true, true])
+    expect(lineColour(container, 'i1')).toBe(KIND_COLOURS.socket)
+    expect(getById('sit-view-filter')).toHaveTextContent('B · Keuken')
+    clickId('sit-view-page-1')
+    expect(onPageIndex).toHaveBeenCalledWith(1)
+    clickId('sit-view-fade')
     expect(lineColour(container, 'i1')).toBe(FOCUS_COLOUR)
     expect(lineColour(container, 'i2')).not.toBe(KIND_COLOURS.light)
     expect(container.querySelectorAll('.focus-spot')).toHaveLength(1)
-    clickId('sit-view-page-1')
-    expect(onPageIndex).toHaveBeenCalledWith(1)
+    // a second circuit with it
+    clickId('sit-view-circuit-k2')
+    expect(container.querySelectorAll('.focus-spot')).toHaveLength(2)
     clickId('sit-view-all')
     expect(lineColour(container, 'i2')).toBe(KIND_COLOURS.light)
     expect(byId('sit-view-all')).toBeNull()
+})
+test('the panel of the Filter closes with Esc and with a click beside it, not with a choice', () => {
+    const {container} = mount(SituationSchema, project(), {pageIndex: 0})
+    clickId('sit-view-filter')
+    fireEvent.pointerDown(getById('sit-view-light'))
+    expect(byId('sit-view-panel')).toBeTruthy()
+    fireEvent.keyDown(document.body, {key: 'Escape'})
+    expect(byId('sit-view-panel')).toBeNull()
+    clickId('sit-view-filter')
+    fireEvent.pointerDown(sheet(container), {clientX: 200, clientY: 150})
+    expect(byId('sit-view-panel')).toBeNull()
 })
 test('the circuit of the selected symbol is in its Eigenschappen, with a button to show it', () => {
     const {container} = mount(SituationSchema, project(), {pageIndex: 0})
     fireEvent.pointerDown(getById('sit-item-i2'), {clientX: 80, clientY: 60})
     fireEvent.pointerUp(sheet(container))
     clickId('sym-show-circuit')
-    expect(getById('sit-view-circuit').value).toBe('k2')
-    expect(lineColour(container, 'i2')).toBe(FOCUS_COLOUR)
+    expect(getById('sit-view-filter')).toHaveTextContent('Buiten')
+    expect([byId('sit-item-i1'), byId('sit-item-i2')].map(Boolean)).toEqual([false, true])
     clickId('sym-show-circuit')
-    expect(getById('sit-view-circuit').value).toBe('')
+    expect(byId('sit-view-all')).toBeNull()
+    expect(byId('sit-item-i1')).toBeTruthy()
 })
 test('the colours are switched off for the whole project, and on again', () => {
     const {spy} = mount(SituationSchema, project(), {pageIndex: 0})

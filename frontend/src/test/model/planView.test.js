@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {circuitsOnPlans, currentView, isInFocus, planPoints, toggledKind, UNKNOWN, WHOLE_PLAN, WITHOUT_CIRCUIT} from '../../model/planView.js'
+import {circuitsOnPlans, currentView, hiddenOnPage, isFiltered, isInCircuits, planPoints, toggledCircuit, toggledKind, UNKNOWN, WHOLE_PLAN, WITHOUT_CIRCUIT} from '../../model/planView.js'
 import {itemsOfKinds} from '../../model/planItems.js'
 import {baseProject, node} from '../utils.jsx'
 
@@ -41,7 +41,7 @@ const project = () => ({
         {id: 's2', name: 'Verdieping', walls: [], items: [sym('i8', {node: 's1'})]},
     ],
 })
-const focused = (circuit) => planPoints(project()).filter((point) => isInFocus(point, circuit)).map((point) => point.id)
+const focused = (...circuits) => planPoints(project()).filter((point) => isInCircuits(point, circuits)).map((point) => point.id)
 
 test('every symbol of the installation is a point with its kind, its page and its circuit; furniture is not', () => {
     const points = planPoints(project())
@@ -57,7 +57,8 @@ test('every symbol of the installation is a point with its kind, its page and it
 })
 test('a circuit stands out on every plan, also with a loose symbol that only has its letter', () => {
     expect(focused('k1')).toEqual(['i1', 'i2', 'i4', 'i8'])
-    expect(focused('')).toEqual([])
+    expect(focused()).toEqual([])
+    expect(focused('k1', 'k2')).toEqual(['i1', 'i2', 'i3', 'i4', 'i8'])
     expect(focused('gone')).toEqual([])
 })
 test('what still has a question mark, and what belongs to no circuit', () => {
@@ -77,7 +78,7 @@ test('kinds are switched on one by one; all of them on is everything', () => {
     expect(both.kinds).toEqual(['light', 'control'])
     expect(toggledKind(both, 'light').kinds).toEqual(['control'])
     expect(toggledKind(toggledKind(both, 'socket'), 'appliance').kinds).toEqual([])
-    expect(toggledKind({kinds: [], circuit: 'k1'}, 'light').circuit).toBe('k1')
+    expect(toggledKind({...WHOLE_PLAN, circuits: ['k1']}, 'light').circuits).toEqual(['k1'])
 })
 test('with some kinds only, the building, its furnishing and what is kept stay', () => {
     const p = project(),
@@ -94,8 +95,37 @@ test('a circuit whose name is still a question mark is something to find out', (
 })
 test('a chosen circuit that is gone from the plans is no longer chosen; the rest of the view stays', () => {
     const points = planPoints(project()),
-        view = (circuit) => currentView({kinds: ['light'], circuit}, points)
-    expect(view('k1').circuit).toBe('k1')
-    expect([UNKNOWN, WITHOUT_CIRCUIT, ''].map((circuit) => view(circuit).circuit)).toEqual([UNKNOWN, WITHOUT_CIRCUIT, ''])
-    expect(view('k3')).toEqual({kinds: ['light'], circuit: ''})
+        view = (...circuits) => currentView({...WHOLE_PLAN, kinds: ['light'], circuits}, points)
+    expect(view('k1').circuits).toEqual(['k1'])
+    expect(view(UNKNOWN, WITHOUT_CIRCUIT).circuits).toEqual([UNKNOWN, WITHOUT_CIRCUIT])
+    expect(view('k3', 'k1').circuits).toEqual(['k1'])
+    expect(view('k3')).toEqual({...WHOLE_PLAN, kinds: ['light']})
+})
+test('circuits are switched on one by one, and off again', () => {
+    const one = toggledCircuit(WHOLE_PLAN, 'k1'),
+        both = toggledCircuit(one, 'k2')
+    expect([isFiltered(WHOLE_PLAN), isFiltered(one), isFiltered({...WHOLE_PLAN, building: false}), isFiltered({...WHOLE_PLAN, fade: true})]).toEqual([false, true, true, false])
+    expect(both.circuits).toEqual(['k1', 'k2'])
+    expect(toggledCircuit(both, 'k1').circuits).toEqual(['k2'])
+})
+test('with a circuit chosen the other symbols are hidden; faded they stay; the building goes when it is switched off', () => {
+    const p = project()
+    p.sit[0].walls = [{id: 'w1', x1: 0, y1: 0, x2: 50, y2: 0}]
+    p.sit[0].items.push({id: 'f1', kind: 'fix', type: 'bath', x: 9, y: 9, r: 0, w: 34, h: 15})
+    const points = planPoints(p),
+        hidden = (view, options) => [...hiddenOnPage(p, p.sit[0], {...WHOLE_PLAN, ...view}, points, options)]
+    expect(hidden({})).toEqual([])
+    expect(hidden({circuits: ['k1']})).toEqual(['i3', 'i5', 'i6'])
+    expect(hidden({circuits: ['k1'], kinds: ['light']})).toEqual(['i1', 'i2', 'i3', 'i5', 'i6'])
+    expect(hidden({circuits: ['k1'], fade: true})).toEqual([])
+    expect(hidden({circuits: ['k1'], building: false})).toEqual(['i3', 'i5', 'i6', 'i7', 't1', 'f1', 'w1'])
+    // while a wall is drawn the building shows
+    expect(hidden({circuits: ['k1'], building: false}, {building: true})).toEqual(['i3', 'i5', 'i6'])
+})
+test('a plan that is drawn before the eendraadschema has the circuits of its markings', () => {
+    const p = {...project(), een: [{id: 'e1', name: 'Kast', tree: []}]}
+    p.sit = [{id: 's1', name: 'G', walls: [], items: [sym('a', {type: 'lichtpunt', mark: 'F3'}), sym('b', {type: 'stopcontact', mark: 'a1'}), sym('c', {type: 'stopcontact', mark: 'A2'})]}]
+    expect(circuitsOnPlans(p).map(({name, page, count}) => [name, page, count])).toEqual([['A', null, 2], ['F', null, 1]])
+    const [a] = circuitsOnPlans(p)
+    expect([...hiddenOnPage(p, p.sit[0], {...WHOLE_PLAN, circuits: [a.id]}, planPoints(p))]).toEqual(['a'])
 })

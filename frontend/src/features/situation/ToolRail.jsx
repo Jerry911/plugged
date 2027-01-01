@@ -65,6 +65,8 @@ const ICONS = {
             <path d="M6.8 16.4Q8 7.5 17 6.6" strokeDasharray="2.2 2" />
         </>
     ),
+    // Kring tonen: a funnel
+    filter: <path d="M4 5h16l-6.2 7.4V19l-3.6-2v-4.6z" />,
     template: (
         <>
             <path d="M3 11l9-7 9 7" />

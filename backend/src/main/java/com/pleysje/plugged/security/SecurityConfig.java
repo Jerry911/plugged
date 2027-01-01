@@ -51,6 +51,15 @@ public class SecurityConfig {
             + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     /**
+     * The policy of one file: the worker that reads CAD drawings (frontend/src/features/situation/cad.worker.js, LibreDWG as WebAssembly). A
+     * worker follows the policy of its own answer, so the page itself keeps its strict one. LibreDWG needs WebAssembly, and makes the functions
+     * that call it from strings of its own when it starts ('unsafe-eval' allows both); nothing of the drawing ends up in them. The worker has
+     * no page and can only fetch from Plugged itself.
+     */
+    public static final String CAD_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'";
+    public static final String CAD_WORKER = "/assets/cad.worker-*.js";
+
+    /**
      * The AI link (com.pleysje.plugged.ai): the MCP endpoint, the token and registration endpoints of OAuth and the metadata. No session,
      * no cookie, no CSRF token: an assistant proves itself with its key (McpController) or with its code and PKCE verifier (AiAuthController).
      */
@@ -65,6 +74,22 @@ public class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .securityContext(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
+
+    @Bean
+    @org.springframework.core.annotation.Order(0)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    public SecurityFilterChain cadWorkerFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher(CAD_WORKER)
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CAD_WORKER_CSP)))
+                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sessions -> sessions.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable);

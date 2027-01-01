@@ -23,18 +23,29 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Eendraadschema: a board on a page of its own can say which sub board of another page it is (*Gevoed door*, in the Eigenschappen of its aansluiting). *Controleer* then looks past the page: the differentials in front of that board count, and so do its circuits for the 8 behind a differential of 30 mA. Without it every circuit of the second board was said to have no differential at all.
 - Eendraadschema: an appliance behind a socket has the setting *Telt samen met het stopcontact*, for a USB charger in the same frame or an appliance that is plugged into it. *Controleer* then counts the two as one of the 8 of a circuit.
 - Situatieschema: sockets, lighting, controls and appliances each have a colour. *Kleur* above the plan switches it off for the project: everything black.
-- Situatieschema: a bar above the plan shows one kind of symbols only, or makes one circuit stand out while the rest fades: by its name, also before it has a letter, with the sheets it is on. *Met een vraagteken* and *Zonder kring* show what is still to find out. A selected symbol names its circuit in the Eigenschappen, with *Toon deze kring*. Only on the screen.
+- Situatieschema: a *Filter* above the plan, right of *Afdrukken op*, shows some kinds of symbols only, or the symbols of one or more circuits: the rest is hidden, or faded if you prefer. Circuits go by their name, also before they have a letter, with the sheets they are on. *Met een vraagteken* and *Zonder kring* show what is still to find out, and the walls, doors and texts can be left out. A selected symbol names its circuit in the Eigenschappen, with *Toon deze kring*. Only on the screen: printing always shows everything.
 - Situatieschema: *Afdrukken op* above the plan chooses the paper of the plans: A4 as before, A4 on both sides (sockets and appliances on the front, lighting and controls on the back), or A3 (the plan larger, with more room between the symbols). The eendraadschema stays on A4, the drawing itself does not change.
 - A legend on every printed plan, in free room, with the meaning of the colours. The AREI asks one for symbols that are not in its table 2.23, such as a usb charger or a smoke detector; the ones that are on no plan come on a last sheet *Legende*, so a project with such symbols can take a page more.
 - Situatieschema: a double, triple, ... socket is the symbol of the AREI for it, one arch per socket on one line, with arches as large as the one of a single socket, so on a plan you see how many there are. The eendraadschema and the bedradingsschema keep the smaller arches.
 - A symbol for a quadruple socket (*Viervoudig stopcontact*), next to the double and the triple one: in the palettes, the price list and the .eds export. Any other number is still *Aantal* of a socket.
 - The double, triple and quadruple socket are drawn with child protection. Since 01/03/2025 every new socket up to 16 A has it (IPXX-D, AREI 5.3.5.2 a), so *Controleer* now counts them too when a symbol of your own has none.
+- Situatieschema: types of windows (fixed, side-hung, tilting, tilt and turn, double, sliding) and doors (hinged, double, sliding, pocket, folding, garage door, opening), chosen before drawing or in the Eigenschappen, with their opening direction and hinge side.
+- Situatieschema: walls with a real thickness (10 to 40 cm, or typed), for one wall, a selection or the next walls; they are drawn as one outline, and the area of a room counts inside its walls. Walls without a thickness look as before.
+- Situatieschema: stairs, kitchen and bathroom fixtures drawn to scale (*Op schaal: trap, keuken, sanitair* in the palette), with their width, depth and steps; they go with their back against a wall close by.
+- Situatieschema: a slider for the bend of a wall, and larger handles on a touch screen.
+- *Koppelen* and *Ontkoppelen* in the Eigenschappen on both schemas: link a symbol on the plan to an element of the eendraadschema by hand, or let them go again (both stay).
+- *Koppelen op nummer*: links every loose symbol with the same number and type as an element of the eendraadschema, after showing them.
+- *Toon in eendraadschema* and *Toon op plan*; side by side, the element selected in one schema is marked in the other.
+- Situatieschema: a double tap (or double click) in a room zooms in on it, another one shows the sheet again; *Passend* shows the whole drawing.
+- Situatieschema: a CAD drawing (DWG, DXF) as the plan behind a sheet: choose its layers and the part you need; it comes on the sheet at its true size. Read in the browser with LibreDWG (GPL-3.0-or-later).
+- Controleer: a warning when a symbol on the plan has another number than its element (*plan.mark*); its number can be taken over in the eendraadschema.
 
 ### Changed
 
 - Situatieschema and bedradingsschema: the tool rail stands beside the drawing on a wide screen, so it no longer hides the left side of the plan. Folded away it is one button in the corner, as before.
 - Situatieschema: easier to read. Walls are a light grey band instead of thick black lines, doors, windows, names and furniture are grey, and the symbols have heavier lines (lights, spots and leds are a bit larger). The white around a marking keeps lines behind it from running through it, in the PDF too.
 - Situatieschema and bedradingsschema: the grid is only visible while you draw, place or move something, and for a moment after a step with the arrow keys or another *Raster*.
+- Pinching zooms smoothly instead of in steps (up to 800%), also with Ctrl + wheel or a trackpad; the zoom buttons keep the middle of the view in place.
 
 ### Fixed
 
@@ -58,6 +69,9 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 - Symbols drawn with arcs (a spot, a bell, a toilet) were taken for larger than they are, so the marking of a spot stood too far away.
 - Situatieschema: a marking makes room for one that has fewer free places, so they overlap less on a full plan.
 - Situatieschema and bedradingsschema: after dragging a selection box over markings, the next drag moved the selected text instead of the symbols.
+- Situatieschema: a new door or window has its real width (0.90 m, 1.20 m, ...) at every scale; it was always 10 mm on the paper. The width slider goes to 6 m.
+- Situatieschema: doors and windows stay on their wall when it is moved, or made longer or shorter.
+- Deleting an element of the eendraadschema no longer drops the *Verklikkerlamp* of its symbol on the plan; the same for *Plattegrond overnemen*.
 
 ## [1.2.0] - 2026-12-11
 

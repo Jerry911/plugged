@@ -15,6 +15,7 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ### Added
 
+- A Docker image that GitHub builds and publishes: `ghcr.io/jerry911/plugged:latest` follows `main`, `:develop` follows `develop`, and every release keeps its own (`:1.2.0`). No more building it yourself.
 - The name of a page is printed on its sheets (and in the PDF, SVG and PNG), so with several boards or floors every sheet tells which one it shows. A page that still has the name it got by itself (*Blad 1*, *Plattegrond 1*) prints nothing.
 - Unsaved work is kept on the device while you draw, also of a project that was never saved. After a closed tab or a crash it is put back when you open the project again. The browser asks before closing a page with work that cannot be sent on the way out.
 - Situatieschema: an element of the list *Nergens geplaatst* goes where you click on the drawing, and the next one of its circuit follows (*Overslaan* leaves one for later, Esc stops). A second click on the element puts it in the middle of the sheet, as one click did before.

@@ -9,6 +9,7 @@ Spring Boot 4 backend (Java 25, JPA, file-based H2) with a React 19 + Vite front
 | Develop | `cd backend && mvn spring-boot:run`, and in a second terminal `cd frontend && npm i && npm run dev` | http://localhost:5173 (proxies `/api` to the backend) |
 | Run as one jar | `cd backend && mvn clean install`, then `PLUGGED_ADMIN_EMAIL=you@example.be java -jar target/plugged-*.jar` | http://localhost:8080 |
 | Run with Docker | `PLUGGED_ADMIN_EMAIL=you@example.be docker compose up --build` | http://localhost:8080 |
+| Run the published image | see [The published image](#the-published-image) | http://localhost:8080 |
 | Build a Docker image with the version of the pom | `./docker-build.sh` (makes `plugged:<version>`, `plugged:<major.minor>` and `plugged:latest`, then recreates the running Compose services of `plugged:latest` on it; `RESTART=0` only builds) | |
 | Run as a program on one computer (no server, no account) | `desktop/jpackage.sh`, then install what it made (see [Desktop program](#desktop-program-one-computer)) | opens by itself |
 
@@ -424,6 +425,35 @@ desktop/          jpackage.sh and the icons of the program; .github/workflows/de
 
 ## Test conventions
 Tests find elements by their **id**, never by the text on a button: texts change with the language. Every interactive element has a stable id, prefixed by the part of the screen it belongs to (`tab-*`, `btn-*`, `eds-*` eendraadschema, `sit-*` situatieschema, `comp-*` symbol editor, `verify-*`, `footer-*`, `tour-*`, `project-*`, `export-*`, `auth-*` sign-in / registration / first start, `admin-*`, `users-*`, `group-*` Account page). Ids built from data go through `toDomId` (`custom:1` becomes `custom_1`), e.g. `#eds-palette-stopcontact`, `#eds-tree-<node id>`, `#comp-item-<symbol key>`. Where a test does check a text, it compares it with the dictionary (`t('app.saved')` in unit tests, `t()` of `e2e/texts.js` in Playwright), so a rewording of a text never breaks a test. Unit tests run in Dutch (`src/test/setup.js`), the browser tests in a Dutch browser (`locale: 'nl-BE'`); `i18n.test.jsx` and `e2e/i18n.spec.js` cover the switching.
+
+## The published image
+GitHub builds the Docker image (`.github/workflows/docker.yml`), for PCs and servers (amd64) and for ARM such as a Raspberry Pi (arm64), after the tests of the backend and the frontend. Nothing has to be downloaded or built:
+
+| Image | What it is |
+| --- | --- |
+| `ghcr.io/jerry911/plugged:latest` | the last state of `main`: what to use |
+| `ghcr.io/jerry911/plugged:1.2.0`, `:1.2` | that version, to stay on it |
+| `ghcr.io/jerry911/plugged:develop` | the last state of `develop`, to try what comes next |
+
+A `docker-compose.yml` (or *Install via YAML* in TrueNAS):
+
+```yaml
+services:
+  plugged:
+    image: ghcr.io/jerry911/plugged:latest
+    pull_policy: always
+    ports:
+      - "8080:8080"
+    environment:
+      PLUGGED_ADMIN_EMAIL: you@example.be
+    volumes:
+      - plugged-data:/data
+    restart: unless-stopped
+volumes:
+  plugged-data:
+```
+
+Update with `docker compose pull && docker compose up -d`. Everything is in `/data`: back it up first. The database follows the newest version that used it, so give `develop` a volume of its own (or a copy), never the one of `latest`.
 
 ## Build, tests and Docker
 - `cd backend && mvn clean install` builds everything: it installs Node 26 locally (into `frontend/node`), runs `npm ci`, builds the React app into the jar, runs the backend tests **and the frontend tests** (`npm test`), then enforces the JaCoCo gate.

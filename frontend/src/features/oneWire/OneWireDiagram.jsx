@@ -3,7 +3,7 @@
 // The eendraadschema tab: the palette, the Eigenschappen panel and the Opbouw list on the left, the drawn sheets of the page on the right.
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {allTypes, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
-import {BOX_TYPES, circuitInfo, isDiffCircuit, defaultProperties, nextCircuitLetter, sheetPlan} from '../../model/boardLayout.js'
+import {BOX_TYPES, circuitInfo, isDiffCircuit, isDiffGroup, defaultProperties, nextCircuitLetter, sheetPlan} from '../../model/boardLayout.js'
 import {
     ancestorIdsOf,
     findNode,
@@ -370,13 +370,15 @@ export default function OneWireDiagram({project, setProject, pageIndex, focus, o
                 const box = hitArea.getBoundingClientRect(),
                     distance = event.clientX < box.left ? box.left - event.clientX : event.clientX > box.right ? event.clientX - box.right : 0,
                     circuit = findNode(tree, hitArea.getAttribute('data-hit'))
-                if (circuit && (!nearest || distance < nearest.distance)) nearest = {distance, circuit, hitArea}
+                // (the circuits on the rail of a differentieel count, not the differentieel that groups them)
+                if (circuit && !isDiffGroup(circuit) && (!nearest || distance < nearest.distance)) nearest = {distance, circuit, hitArea}
             })
             return nearest ? onCircuit(nearest.circuit, nearest.hitArea) : onBus()
         }
         // a circuit (kring, differentieel) dropped on a sub board (its box, or the board drawn with its circuits): its last circuit, not next
-        // to the circuit or differentieel that feeds the sub board, nor on the main line
-        if (makesCircuit && BOX_TYPES.has(target.type)) return {id: target.id, mode: 'after', zone: 'element'}
+        // to the circuit or differentieel that feeds the sub board, nor on the main line; the same on a differentieel that groups circuits (its
+        // rail, stem or specs)
+        if (makesCircuit && (BOX_TYPES.has(target.type) || isDiffGroup(target))) return {id: target.id, mode: 'after', zone: 'element'}
         const circuit = drawnCircuitOf(tree, target.id)
         if (!circuit) return onBus() // the head: the main line
         if (target.id === circuit.id) return onCircuit(circuit, element.hasAttribute('data-hit') ? element : null, true) // the circuit itself: its area, stem or letter

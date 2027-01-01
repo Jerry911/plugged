@@ -82,6 +82,10 @@ const withRoom = (base, room, work) => {
 
 /** Elements drawn as a box with their own circuits inside (a domotics cabinet, a sub board). */
 export const BOX_TYPES = new Set(['domotica', 'subbord'])
+// The rail of a differentieel that groups circuits: only in the layout (see groupAsCircuit), never an element of the project. It is laid out
+// like a box with the circuits on top of it, but drawn as a bus.
+const RAIL = 'rail'
+const holdsCircuits = (node) => BOX_TYPES.has(node.type) || node.type === RAIL
 const textWidth = (text) => String(text || '').length * 6.6
 
 // Details of an element (brand, type, serial number, Pmax, Umax, ...): one line per entry. Lines are separated by Enter (a real new line)
@@ -163,12 +167,15 @@ export const breakerItem = (project, typeKey, x, y, extra = {}) => ({
 })
 
 /**
- * A differentieel either groups circuits (it has none under it yet, or circuits: they are drawn side by side and the differentieel itself is
- * not drawn) or is a circuit of its own: a breaker with what it feeds under it (sub boards, elements, another differentieel). The main line
- * (a board under it) is not a circuit.
+ * A differentieel either groups circuits (see isDiffGroup; one with nothing under it yet is not drawn) or is a circuit of its own: a breaker
+ * with what it feeds under it (sub boards, elements, another differentieel). The main line (a board under it) is not a circuit.
  */
 export const isDiffCircuit = (node) =>
     node.type === 'diff' && node.children.length > 0 && !node.children.some((child) => child.type === 'kring' || child.type === 'bord')
+
+/** A differentieel that groups circuits: it is drawn as a breaker on the bus with a rail of its own above it, and its circuits on that rail. */
+export const isDiffGroup = (node) =>
+    node.type === 'diff' && node.children.some((child) => child.type === 'kring') && !node.children.some((child) => child.type === 'bord')
 
 const curveText = (curve) => t('board.curve', {curve})
 const typeText = (type) => t('board.diffType', {type})
@@ -291,6 +298,7 @@ export const connectionReach = (shapes) => {
 // how far what hangs under a point (count, name, details) reaches below its line: see drawNode; a box (sub board) reaches 25 below its line,
 // a breaker on the line its specs and cable (see drawInlineBreaker)
 const textBelow = (node) => {
+    if (node.type === RAIL) return 4
     if (BOX_TYPES.has(node.type)) return 26
     if (node.type === 'kring' || node.type === 'diff') return 28 + 13 * Math.max(0, inlineSpecs(node).length - 1)
     const counted = Number(node.p?.aantal) > 1
@@ -303,7 +311,7 @@ const ownHeight = (node) => {
 }
 // A sub board needs the room of its circuits, which are drawn like the circuits on the bus: measure them (at least 300 for a board with circuits)
 const elementHeight = (project, node) =>
-    BOX_TYPES.has(node.type)
+    holdsCircuits(node)
         ? node.children.length
             ? Math.max(300, 30 - drawNode(project, node, 0, 0, []).top)
             : 100
@@ -324,7 +332,7 @@ function drawStack(project, children, stemX, y, out, stubLength, numbered, first
         used += elementHeight(project, child)
         lastY = childY
         out.push(lineItem(stemX, childY, stemX + stubLength, childY))
-        if (numbered) out.push(textItem(stemX - 4, childY - 10, child.p?.nr || String(firstNumber + index), {fontSize: 13, anchor: 'end'}))
+        if (numbered && child.type !== RAIL) out.push(textItem(stemX - 4, childY - 10, child.p?.nr || String(firstNumber + index), {fontSize: 13, anchor: 'end'}))
         const extent = drawNode(project, child, stemX + stubLength, childY, out)
         right = Math.max(right, extent.right)
         top = Math.min(top, extent.top)
@@ -446,42 +454,54 @@ const differentialAsCircuit = (node) => ({
     p: {...node.p, bescherming: 'automatisch'},
     children: node.children,
 })
+// A differentieel that groups circuits is drawn the same way, with its circuits on a rail above its breaker (as in fig. 3.1 of the AREI).
+const groupAsCircuit = (node) => ({...differentialAsCircuit(node), children: [{id: node.id + '~rail', type: RAIL, groupId: node.id, label: '', info: '', children: node.children}]})
 // an anonymous circuit without breaker around one element (its id ends with '~': it has no properties and no click area)
 const anonymousCircuit = (node) => ({id: node.id + '~', type: 'kring', label: '', info: '', p: {bescherming: 'geen'}, children: [node]})
 // elements that are not drawn themselves: the circuits under them are (an empty element of the insert buttons keeps the circuits under it visible)
 const TRANSPARENT_TYPES = ['diff', 'zekering', 'hoofdschakelaar', 'leeg', 'overspanning']
 
-// The circuits under a bus or a sub board, in drawing order. A sub board (or, in a sub board, any other element) directly under it is drawn as
-// an anonymous circuit without breaker; a differentieel that groups circuits is not drawn itself.
+// The circuits under a bus, a sub board or the rail of a differentieel, in drawing order. A sub board (or, in a sub board or on a rail, any
+// other element) directly under it is drawn as an anonymous circuit without breaker.
 const circuitsOf = (parent, inBoard = false) =>
     parent.children.flatMap((child) => {
         if (child.type === 'kring') return [child]
         if (child.type === 'subbord') return [anonymousCircuit(child)]
         if (isDiffCircuit(child)) return [differentialAsCircuit(child)]
+        if (isDiffGroup(child)) return [groupAsCircuit(child)]
         if (TRANSPARENT_TYPES.includes(child.type)) return circuitsOf(child, inBoard)
         return inBoard ? [anonymousCircuit(child)] : []
     })
 
-// A box element (sub board, domotics): a rectangle with its title, its circuits drawn above it like the circuits on the bus.
+// A box element (sub board, domotics): a rectangle with its title, its circuits drawn above it like the circuits on the bus. The rail of a
+// differentieel is drawn like the bus instead: a thick line, from the stem of the differentieel on.
 function drawBox(project, node, x, y, out) {
-    const title = node.p?.tekst || node.label || symbolName(typeOf(project, node.type))
+    const rail = node.type === RAIL,
+        // how far the edge the circuits stand on lies above the line that feeds the box
+        edge = rail ? 0 : 25,
+        title = rail ? '' : node.p?.tekst || node.label || symbolName(typeOf(project, node.type))
     let nextX = x + 14,
-        top = y - 26
+        top = y - edge - 1
     // The circuits of a sub board are laid out by layoutCircuit(), exactly like the circuits on the bus (breaker, specs, plaatsing, in buis,
     // numbers of the elements, click area and latch zone), and moved so that their stem starts on the top edge of the board.
     // the circuits of the board stand on its top edge: that much higher above the bus of the sheet, and with that much less room above them
-    const base = circuitBase + 25 - y
+    const base = circuitBase + edge - y
     circuitsOf(node, true).forEach((circuit) => {
         const layout = withRoom(base, NESTED_HEIGHT - base, () => layoutCircuit(project, circuit)),
             bounds = layout.items.map(itemBounds).filter(Boolean),
             left = Math.min(...bounds.map((box) => box[0]), 0),
             right = Math.max(layout.w, ...bounds.map((box) => box[2])),
             dx = nextX - left,
-            dy = y - 25
+            dy = y - edge
         layout.items.forEach((item) => out.push(shiftItem(item, dx, dy)))
         top = Math.min(top, dy + layout.minY)
         nextX = dx + right + ELEMENT_GAP
     })
+    if (rail) {
+        // as thick as the bus (5); a click on it selects the differentieel
+        out.push({kind: 'rect', x: x - BRANCH_STUB, y: y - 1, w: nextX - x + BRANCH_STUB, h: 2, fill: 1, id: node.groupId})
+        return {right: nextX, top, bottom: y + 4}
+    }
     const width = Math.max(100, textWidth(title) * 1.4 + 30, node.children.length ? nextX - x - ELEMENT_GAP + 16 : 0)
     out.push(
         {kind: 'rect', x, y: y - 25, w: width, h: 50, id: node.id},
@@ -496,7 +516,7 @@ function drawNode(project, node, x, y, out) {
         properties = node.p || {},
         label = node.label || ''
     if (node.type === 'kring' || node.type === 'diff') return drawInlineBreaker(project, node, x, y, out)
-    if (BOX_TYPES.has(node.type)) return drawBox(project, node, x, y, out)
+    if (holdsCircuits(node)) return drawBox(project, node, x, y, out)
     const stackedSockets = socketStackOf(symbolType, properties)?.hor,
         shapes = placedShapesOf(symbolType, properties),
         countText = Number(properties.aantal) > 1 && !stackedSockets ? 'x' + properties.aantal : '',
@@ -753,8 +773,8 @@ function layoutBus(project, nodes) {
 // How wide a circuit can be on a sheet of its own: a high circuit makes the sheet smaller anyway (sheetScale), which leaves more room in width.
 const widthFor = (height) => DRAWING_WIDTH / Math.min(MM_PER_UNIT, DRAWING_HEIGHT / (height + HEAD_DEPTH)) - BUS_START_X - CIRCUIT_SPACING
 
-const isBox = (node) => BOX_TYPES.has(node.type) && node.children.length > 0
-// does the drawing under `node` hold a box (sub board, domotics) with circuits?
+const isBox = (node) => holdsCircuits(node) && node.children.length > 0
+// does the drawing under `node` hold a box (sub board, domotics, the rail of a differentieel) with circuits?
 const holdsBox = (node) => node.children.some((child) => isBox(child) || holdsBox(child))
 // the circuits of the outermost box under `node` (where `node` can be cut), or none
 const cutPoints = (node) => {

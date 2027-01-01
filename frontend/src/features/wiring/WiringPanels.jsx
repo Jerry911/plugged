@@ -5,7 +5,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {colourOf, dashArray, EARTH_YELLOW, WIRE_COLOURS, WIRE_STYLES, WIRE_WIDTHS} from '../../model/wiring.js'
-import {circuitMarks, placeableNodes} from '../../model/project.js'
+import {circuitMarks, looseSymbol, placeableNodes} from '../../model/project.js'
 import {newId} from '../../model/tree.js'
 import Icon from '../../components/Icon.jsx'
 import {shownItems} from '../situation/SituationSheet.jsx'
@@ -104,8 +104,7 @@ export const copyPlan = (project, sitPage, withSymbols) => {
         if (!item.node) return [{...item, id: newId()}]
         const node = nodes.find((candidate) => candidate.id === item.node)
         if (!node) return []
-        const {node: _node, ...rest} = item
-        return [{...rest, id: newId(), type: node.type, mark: item.mark ?? marks.get(node.id) ?? '', ...(node.p?.h ? {h: true} : {})}]
+        return [{...looseSymbol(item, node, marks), id: newId()}]
     })
     return {walls: sitPage.walls.map((wall) => ({...wall, id: newId()})), items}
 }

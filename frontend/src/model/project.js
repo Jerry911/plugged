@@ -111,6 +111,21 @@ export const setNodeProperties = (project, id, patch) => ({
 })
 
 /**
+ * The symbol `item` of element `node` as a loose symbol: it looks the same (its type, waterproof, the indicator of a switch) and keeps the
+ * marking it shows; marks = circuitMarks of the project.
+ */
+export const looseSymbol = (item, node, marks) => {
+    const {node: _node, h: _h, v: _v, ...rest} = item
+    return {
+        ...rest,
+        type: node.type,
+        mark: item.mark ?? marks.get(node.id) ?? '',
+        ...(node.p?.h ? {h: true} : {}),
+        ...(node.p?.v ? {v: true} : {}),
+    }
+}
+
+/**
  * `after` (a change of `before`) where the symbols on the plans whose element of the eendraadschema the change removed (a deleted sheet,
  * circuit or element) are loose symbols again: their type, the marking they had (B4) and the waterproof property stay, so they are still on
  * the plan and *Eendraadschema maken* makes them again. Otherwise they would point to nothing and no longer be drawn. Unchanged (the same
@@ -130,9 +145,7 @@ export const keepOrphanSymbols = (before, after) => {
     const loose = (item) => {
         if (item.kind !== 'sym' || !item.node || !removed.has(item.node)) return item
         marks ??= circuitMarks(before)
-        const node = removed.get(item.node),
-            {node: _node, ...rest} = item
-        return {...rest, type: node.type, mark: item.mark ?? marks.get(node.id) ?? '', ...(node.p?.h ? {h: true} : {})}
+        return looseSymbol(item, removed.get(item.node), marks)
     }
     const change = (pages) => {
         if (!Array.isArray(pages)) return pages

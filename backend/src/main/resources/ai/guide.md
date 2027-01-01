@@ -68,11 +68,12 @@ JSON, owned by the editor: keep what you do not understand exactly as it is.
   `rev`, `dossier`, `stelsel` like `230V TT`, measurements `aardingsweerstand`, `isolatieweerstand`, `meetdatum`).
 - `een`: pages of the eendraadschema `{id, name, tree}`; `tree` is nested `{id, type, label, info, p: {...}, children}`.
   A circuit has `type: "kring"` and `p: {polen, amp, curve, kabel, kortsl, tekst, lengte}`.
-- `sit`: pages of the situatieschema `{id, name, walls: [{id, x1, y1, x2, y2, b}], items: [...]}` in **mm on an A4 sheet**; `b` (optional)
+- `sit`: pages of the situatieschema `{id, name, walls: [{id, x1, y1, x2, y2, b, t}], items: [...]}` in **mm on an A4 sheet**; `b` (optional)
   makes a wall curved: the arc through both ends whose middle lies `b` mm from the straight line, along its left normal `(-dy, dx)`. A door
-  or window on a curved wall has `k`, the curvature there
+  or window on a curved wall has `k`, the curvature there; `t` (optional) is the thickness of the wall in mm on the sheet
   (297 x 210, drawing area above the title block); real size = mm x scale / 1000. The scale is that of the page (`schaal`, like `1:100`,
   optional) or else `footer.schaal`. Items: `{kind: "sym", type, x, y, r, s, mark, node}`,
-  `{kind: "text", txt, x, y, s, r, area}`, `{kind: "door" | "window", x, y, r, w, f, m}`. `node` links a symbol to an element of the
+  `{kind: "text", txt, x, y, s, r, area}`, `{kind: "door" | "window", type, x, y, r, w, f, m}` (`type` optional; doors: double, sliding, pocket, folding, garage, open;
+  windows: turn, tilt, turntilt, double, sliding), `{kind: "fix", type, x, y, r, w, h}` (stairs, kitchen, sanitary ware). `node` links a symbol to an element of the
   eendraadschema. A page may have `symScale` (default 1.5): the plan draws its symbols at `s` times that, so keep `s` at 7.
 - `wire`: pages of the bedradingsschema.

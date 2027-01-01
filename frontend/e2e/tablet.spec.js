@@ -74,7 +74,8 @@ for (const [name, width, height] of [
             const cx = area.x + area.width / 2,
                 cy = Math.min(area.y + area.height / 2, height / 2)
             await twoFingers([{x: cx - 30, y: cy}, {x: cx + 30, y: cy}], [{x: cx - 110, y: cy}, {x: cx + 110, y: cy}])
-            await expect(page.locator('#sit-zoom-reset')).toHaveText('400%')
+            // 220 / 60: as far as the fingers spread, not a step of the buttons
+            await expect(page.locator('#sit-zoom-reset')).toHaveText(/^3[4-9]\d%$/)
             // two fingers pan the zoomed drawing
             const before = await pane.evaluate((element) => [element.scrollLeft, element.scrollTop])
             await twoFingers([{x: cx - 40, y: cy}, {x: cx + 40, y: cy}], [{x: cx - 140, y: cy - 80}, {x: cx - 60, y: cy - 80}])
@@ -84,6 +85,6 @@ for (const [name, width, height] of [
             expect((await app.save(backend)).sit[0].walls).toHaveLength(1)
             // pinch back out
             await twoFingers([{x: cx - 90, y: cy}, {x: cx + 90, y: cy}], [{x: cx - 15, y: cy}, {x: cx + 15, y: cy}])
-            await expect(page.locator('#sit-zoom-reset')).toHaveText('75%')
+            await expect(page.locator('#sit-zoom-reset')).toHaveText(/^[56]\d%$/)
         })
     })

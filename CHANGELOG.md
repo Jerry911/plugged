@@ -9,6 +9,30 @@ rename *Unreleased* to that version with the date and start a new, empty *Unrele
 
 ## [Unreleased]
 
+### Added
+
+- Situatieschema: types of windows (fixed, side-hung, tilting, tilt and turn, double, sliding) and doors (hinged, double, sliding, pocket, folding, garage door, opening), chosen before drawing or in the Eigenschappen, with their opening direction and hinge side.
+- Situatieschema: walls with a real thickness (10 to 40 cm, or typed), for one wall, a selection or the next walls; they are drawn as one outline, and the area of a room counts inside its walls. Walls without a thickness look as before.
+- Situatieschema: stairs, kitchen and bathroom fixtures drawn to scale (*Op schaal: trap, keuken, sanitair* in the palette), with their width, depth and steps; they go with their back against a wall close by.
+- Situatieschema: a slider for the bend of a wall, and larger handles on a touch screen.
+- *Koppelen* and *Ontkoppelen* in the Eigenschappen on both schemas: link a symbol on the plan to an element of the eendraadschema by hand, or let them go again (both stay).
+- *Koppelen op nummer*: links every loose symbol with the same number and type as an element of the eendraadschema, after showing them.
+- *Toon in eendraadschema* and *Toon op plan*; side by side, the element selected in one schema is marked in the other.
+- Situatieschema: *Kring tonen* (the funnel in the tool rail) shows only the symbols of one or more circuits, if wanted without the floor plan. Only on the screen: printing always shows everything.
+- Situatieschema: a double tap (or double click) in a room zooms in on it, another one shows the sheet again; *Passend* shows the whole drawing.
+- Situatieschema: a CAD drawing (DWG, DXF) as the plan behind a sheet: choose its layers and the part you need; it comes on the sheet at its true size. Read in the browser with LibreDWG (GPL-3.0-or-later).
+- Controleer: a warning when a symbol on the plan has another number than its element (*plan.mark*); its number can be taken over in the eendraadschema.
+
+### Changed
+
+- Pinching zooms smoothly instead of in steps (up to 800%), also with Ctrl + wheel or a trackpad; the zoom buttons keep the middle of the view in place.
+
+### Fixed
+
+- Situatieschema: a new door or window has its real width (0.90 m, 1.20 m, ...) at every scale; it was always 10 mm on the paper. The width slider goes to 6 m.
+- Situatieschema: doors and windows stay on their wall when it is moved, or made longer or shorter.
+- Deleting an element of the eendraadschema no longer drops the *Verklikkerlamp* of its symbol on the plan; the same for *Plattegrond overnemen*.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

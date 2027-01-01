@@ -914,3 +914,313 @@
     padding: 2px 6px 0;
     font-weight: 600
 }
+
+/* ---- the floor plan: types of doors and windows, thickness, links, the filter per circuit, the CAD dialog ---- */
+.opentypes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 2px 0 4px
+}
+
+.opentypes button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    width: auto;
+    min-height: 54px;
+    margin: 0;
+    padding: 3px 2px;
+    font-size: 11px;
+    line-height: 1.15;
+    text-align: center
+}
+
+.opentypes button svg {
+    max-width: 100%
+}
+
+.opentypes button.on, .chips button.on {
+    background: var(--select);
+    box-shadow: inset 0 0 0 1.5px #0a6cff
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 3px 0
+}
+
+.chips button {
+    width: auto;
+    min-width: 2.6em;
+    min-height: 2.3em;
+    margin: 0;
+    padding: 3px 8px;
+    color: var(--text)
+}
+
+.toolrail .chips {
+    padding: 0 6px;
+    max-height: 40vh;
+    overflow: auto
+}
+
+.toolrail .chips button {
+    min-height: 34px;
+    font-weight: 600
+}
+
+.bendslider {
+    margin: 2px 0 4px
+}
+
+/* the link of a symbol with the eendraadschema */
+.linkbox {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 6px 0 2px;
+    padding: 7px 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: 6px;
+    font-size: 13px
+}
+
+.linkbox.linked {
+    border-left-color: #2e9e5b
+}
+
+.linkbuttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px
+}
+
+.linkbuttons select {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%
+}
+
+.linkbox button {
+    width: auto;
+    margin: 0
+}
+
+.linkrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px
+}
+
+.linkrow > span {
+    flex: 1 1 100%
+}
+
+.linkwarn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 6px;
+    background: var(--warn-bg);
+    border-radius: 5px
+}
+
+.linkwarn > span {
+    flex: 1 1 100%
+}
+
+.linklist {
+    margin: 0;
+    padding: 0;
+    list-style: none
+}
+
+.linklist li {
+    padding: 5px 2px;
+    border-bottom: 1px solid var(--border)
+}
+
+.linklist label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer
+}
+
+.linklist b {
+    min-width: 3em
+}
+
+.linklist small {
+    margin-left: auto;
+    color: var(--muted)
+}
+
+.linklist em {
+    display: block;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.linkleft {
+    margin-top: 10px
+}
+
+/* while only some circuits are shown: always in sight, or a half empty plan looks like a mistake */
+.filterbar {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transform: translateX(-50%);
+    padding: 5px 6px 5px 12px;
+    background: var(--rail-tip-bg);
+    color: #fff;
+    font-size: 13px;
+    border-radius: 7px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+    white-space: nowrap
+}
+
+.filterbar button {
+    width: auto;
+    margin: 0
+}
+
+/* a CAD drawing as the plan behind a page */
+.caddlg {
+    width: min(960px, 96vw)
+}
+
+.cadbody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px
+}
+
+.cadpreview {
+    flex: 3 1 340px;
+    min-width: 0
+}
+
+.cadframe {
+    position: relative;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    line-height: 0
+}
+
+.cadframe canvas {
+    width: 100%;
+    aspect-ratio: 560 / 400;
+    cursor: crosshair;
+    touch-action: none
+}
+
+.cadcrop {
+    position: absolute;
+    border: 1.5px dashed #0a6cff;
+    background: rgba(10, 108, 255, .1);
+    box-sizing: border-box;
+    pointer-events: none
+}
+
+.cadpart {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: var(--muted)
+}
+
+.cadpart button, .cadlayers-head button {
+    width: auto;
+    margin: 0
+}
+
+.cadside {
+    flex: 2 1 240px;
+    min-width: 0
+}
+
+.cadlayers-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 4px
+}
+
+.cadlayers-head b {
+    flex: 1
+}
+
+.cadlayers {
+    height: 210px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 6px
+}
+
+.cadlayers label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 0;
+    cursor: pointer
+}
+
+.cadlayers label span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.cadlayers small {
+    color: var(--muted)
+}
+
+.cadrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 7px
+}
+
+.cadsize {
+    margin: 8px 0 4px
+}
+
+/* on a narrow screen what is drawn next is set over the list of components: the drawing stays where it is, and in sight */
+@media (max-width: 900px) {
+    .side:has(.penbox) {
+        position: relative
+    }
+
+    .side .props.penbox {
+        position: absolute;
+        top: 0;
+        bottom: auto;
+        z-index: 5;
+        max-height: 100%;
+        border-width: 1px;
+        box-shadow: 0 4px 14px #0003
+    }
+
+    .opentypes {
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr))
+    }
+}

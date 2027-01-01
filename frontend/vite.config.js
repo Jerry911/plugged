@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs'
 
 // The service worker of the PWA (src/offline/sw.js) as /sw.js, with the files of this build to store at installation and a version that
 // changes with them (so a new build replaces the old store). pdf.js (about 2 MB, only to read a PDF as the plan behind a page) is not stored
-// at installation: it is fetched, and then kept, the first time it is used.
-const onlyOnUse = (name, file) => name.includes('pdf.worker') || (file.type === 'chunk' && (file.moduleIds || []).some((id) => id.includes('/pdfjs-dist/')))
+// at installation: it is fetched, and then kept, the first time it is used. The same for the reader of CAD drawings (about 8 MB).
+const onlyOnUse = (name, file) => name.includes('pdf.worker') || name.includes('cad.worker') || name.endsWith('.wasm') || (file.type === 'chunk' && (file.moduleIds || []).some((id) => id.includes('/pdfjs-dist/')))
 const serviceWorker = () => ({
     name: 'plugged-service-worker',
     apply: 'build',
@@ -39,7 +39,7 @@ export default defineConfig({
     server: {proxy: {'/api': 'http://localhost:8080'}},
     // the libraries that are imported only when they are used (an export, a PDF as plan): prepared when the dev server starts, so the first
     // use does not make it prepare them and reload the page
-    optimizeDeps: {include: ['pdfjs-dist', 'jspdf', 'svg2pdf.js', 'fflate', 'qrcode', 'pako']},
+    optimizeDeps: {include: ['pdfjs-dist', '@mlightcad/libredwg-web', 'jspdf', 'svg2pdf.js', 'fflate', 'qrcode', 'pako']},
     build: {outDir: '../backend/src/main/resources/static', emptyOutDir: true},
     test: {
         include: ['src/**/*.test.{js,jsx}'], // the Playwright tests in /e2e are run by `npm run e2e`

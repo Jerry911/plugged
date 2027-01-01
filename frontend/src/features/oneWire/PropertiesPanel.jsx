@@ -3,6 +3,7 @@
 // The Eigenschappen panel of the selected element of the eendraadschema: its texts, type, properties and a toolbar to insert, move,
 // duplicate, turn and delete it.
 import CircuitCalculation from './CircuitCalculation.jsx'
+import PlanSymbols from './PlanSymbols.jsx'
 import {circuitRoomNames} from '../../model/rooms.js'
 import {categoryName, EMPTY_TYPE, symbolName, typeOf} from '../../symbols/symbolLibrary.js'
 import {hasIndicator, socketStackOf} from '../../symbols/symbolShapes.js'
@@ -42,6 +43,8 @@ export default function PropertiesPanel({
     onDuplicate,
     onDelete,
     onRotate,
+    onProject,
+    onShowOnPlan,
 }) {
     const {t} = useTranslation()
     const symbolType = typeOf(project, node.type),
@@ -308,6 +311,8 @@ export default function PropertiesPanel({
                 />
                 {!isDistribution && !!node.r && <small id="eds-rotation"> {node.r}°</small>}
             </div>
+            {/* where it is on the situatieschema, and the link with the symbol there */}
+            {symbolType.place && onProject && <PlanSymbols key={node.id} project={project} node={node} onProject={onProject} onShow={onShowOnPlan} />}
         </PropertiesBox>
     )
 }

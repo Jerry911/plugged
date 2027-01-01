@@ -9,6 +9,7 @@ import {getLocale, t} from '../i18n/translate.js'
 import {circuitCalculation} from './calculations.js'
 import {flatten} from './tree.js'
 import {circuitMarks, nodeName, unplacedNodes} from './project.js'
+import {markDifferences} from './planLinks.js'
 import {sheetPlan} from './boardLayout.js'
 import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, measuredValue} from './measurements.js'
 import {appliesTo, formatDate, parseInstallationDate} from './installationDate.js'
@@ -246,7 +247,10 @@ export const RULE_CATALOG = [
     },
     {
         group: 'plan',
-        rules: [{id: 'plan.unplaced', level: 'warn', article: ''}],
+        rules: [
+            {id: 'plan.unplaced', level: 'warn', article: ''},
+            {id: 'plan.mark', level: 'warn', article: ''},
+        ],
     },
 ]
 export const RULE_IDS = RULE_CATALOG.flatMap((group) => group.rules.map((rule) => rule.id))
@@ -641,5 +645,12 @@ export function verify(project, {disabled} = {}) {
             unplaced[0],
         )
     else unplaced.forEach((node) => add('warn', 'plan.unplaced', message('unplaced', {name: nodeName(project, node)}), pageOf(node), node))
+    // a symbol on the plan with another marking than its element
+    markDifferences(project).forEach(({item, pageIndex, node, mark, expected}) => {
+        const count = issues.length
+        add('warn', 'plan.mark', message('planMark', {name: nodeName(project, node), plan: mark, element: expected}), pageOf(node), node)
+        // where to go: the symbol on the plan
+        if (issues.length > count) Object.assign(issues.at(-1), {id: 'plan.mark:' + item.id, itemId: item.id, planPage: pageIndex})
+    })
     return sortedIssues()
 }

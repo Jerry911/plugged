@@ -4,6 +4,9 @@
 // behind a wall, another symbol, a door, a window, a text or the marking of another symbol, and stays on the drawing area of the sheet.
 // Everything is in mm on the sheet; boxes are {x1, y1, x2, y2}.
 
+import {thicknessOf} from './wallArc.js'
+import {openingExtent} from './openings.js'
+
 /** Font size (mm) of the marking of a symbol of the standard size (SYMBOL_SIZE). */
 export const LABEL_FONT_SIZE = 2.6
 // the standard size of a symbol on the plan (DEFAULT_ITEM_SIZE.sym of SituationSheet)
@@ -16,8 +19,6 @@ export const labelFontSize = (size = SYMBOL_SIZE) => Math.max(MIN_LABEL_FONT_SIZ
 const GAP = 0.5
 // the drawing area of a sheet (the grid of the editor)
 export const DRAWING_AREA = {x1: 5, y1: 5, x2: 292, y2: 185}
-// half the thickness of a wall as drawn (stroke width 1.6)
-const WALL_HALF = 0.8
 
 /** Approximate width (mm) of a bold marking. */
 export const labelWidth = (text, fontSize = LABEL_FONT_SIZE) => Math.max(1, String(text).length) * fontSize * 0.62
@@ -55,7 +56,8 @@ export const centredTextBox = (x, y, angle, width, height) => transformedBox({x,
 /** The part of a wall (a thick segment) that lies in a box, as a length (0 = the wall does not touch the box). */
 export const wallInBox = (wall, box) => {
     // clip the segment to the box grown by half the wall thickness (Liang-Barsky)
-    const grown = {x1: box.x1 - WALL_HALF, y1: box.y1 - WALL_HALF, x2: box.x2 + WALL_HALF, y2: box.y2 + WALL_HALF},
+    const half = thicknessOf(wall) / 2,
+        grown = {x1: box.x1 - half, y1: box.y1 - half, x2: box.x2 + half, y2: box.y2 + half},
         dx = wall.x2 - wall.x1,
         dy = wall.y2 - wall.y1
     let from = 0,
@@ -105,9 +107,7 @@ export const itemBox = (item, size, extent = squareOf(size)) => {
         return transformedBox({x: item.x, y: item.y, r: item.r}, {x1: 0, y1: -size, x2: width, y2: size * 0.3})
     }
     // door (with its swing) or window
-    const half = (item.w || 10) / 2,
-        local = item.kind === 'door' ? {x1: -half, y1: -2 * half, x2: half, y2: 0} : {x1: -half, y1: -1, x2: half, y2: 1}
-    return transformedBox({x: item.x, y: item.y, r: item.r, sx: item.m ? -1 : 1, sy: item.f ? -1 : 1}, local)
+    return transformedBox({x: item.x, y: item.y, r: item.r, sx: item.m ? -1 : 1, sy: item.f ? -1 : 1}, openingExtent(item))
 }
 
 /**

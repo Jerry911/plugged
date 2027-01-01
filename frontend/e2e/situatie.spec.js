@@ -412,8 +412,9 @@ test.describe('the drawing area', () => {
         await goto(page, app, backend, project())
         await page.locator('#sit-zoom-in').click()
         await tool(page, 'Kamer').click()
-        await app.clickSheet(40, 40)
-        await app.clickSheet(100, 80)
+        // zoomed in around the middle of what was in view
+        await app.clickSheet(120, 70)
+        await app.clickSheet(180, 110)
         expect((await sit(app, backend)).walls).toHaveLength(4)
     })
     test('grid snapping is on by default; "Vrij" in the grid choice turns it off', async ({page, app, backend}) => {

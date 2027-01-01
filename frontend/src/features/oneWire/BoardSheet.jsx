@@ -46,11 +46,14 @@ const DeleteButton = ({x, y, onDelete}) => {
 // symbols are drawn in a 24-unit box scaled by size/24: compensate so their stroke equals the connection lines
 const LINE_WIDTH = 2
 
+/** The element whose symbol is selected on the plan next to it (the same colour there: SituationSheet). */
+const COUNTERPART_COLOUR = '#e8890c'
+
 /**
  * One drawn item. `ghost` is the id of the element that is previewed while a symbol is dragged onto the drawing; `inGhostCircuit` draws the
  * whole item in blue (the elements of a circuit that is previewed).
  */
-const DrawnItem = ({item, selected, ghost, inGhostCircuit, onSelect, onDelete}) => {
+const DrawnItem = ({item, selected, counterpart, ghost, inGhostCircuit, onSelect, onDelete}) => {
     const isGhost = !!ghost && item.id === ghost,
         highlighted = isGhost || inGhostCircuit || (selected && item.id === selected),
         colour = highlighted ? SELECTED_COLOUR : '#000',
@@ -113,6 +116,9 @@ const DrawnItem = ({item, selected, ghost, inGhostCircuit, onSelect, onDelete}) 
                             strokeWidth="1"
                             strokeDasharray="4 3"
                         />
+                    )}
+                    {counterpart && item.id === counterpart && !highlighted && (
+                        <circle className="counterpart" cx={item.x} cy={item.y} r={Math.max(24, item.size * 0.75)} fill={COUNTERPART_COLOUR} fillOpacity=".15" stroke={COUNTERPART_COLOUR} strokeWidth="2.5" />
                     )}
                     <g {...clickable}>
                         {clickable.onClick && (
@@ -196,9 +202,9 @@ const HEAD_WIDTH = 262
 
 /**
  * board = the layout of the page, slice = the part of it on this sheet. In the editor: selected / onSelect (select an element), onDelete
- * (trash can on the selected element), ghost / busHighlighted (drag & drop preview), sheetId (ids of the clickable footer cells).
+ * (trash can on the selected element), counterpart (the element whose symbol is selected on the plan next to it), ghost / busHighlighted (drag & drop preview), sheetId (ids of the clickable footer cells).
  */
-export function BoardSheet({project, board, slice, number, total, selected, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
+export function BoardSheet({project, board, slice, number, total, selected, counterpart, ghost, busHighlighted, onSelect, onFooter, onDelete, sheetId}) {
     const {t} = useTranslation()
     const sliceWidth = Math.max(1, slice.x1 - slice.x0),
         scale = sheetScale(sliceWidth, -slice.minY),
@@ -226,6 +232,7 @@ export function BoardSheet({project, board, slice, number, total, selected, ghos
                                 key={index}
                                 item={item}
                                 selected={selected}
+                                counterpart={counterpart}
                                 ghost={ghost}
                                 inGhostCircuit={!!ghost && circuit.node.id === ghost}
                                 onSelect={onSelect}

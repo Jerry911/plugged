@@ -35,7 +35,7 @@ export function rescaledPage(page, factor) {
     const x = (value) => round2(middle.x + (value - middle.x) * factor),
         y = (value) => round2(middle.y + (value - middle.y) * factor),
         point = (end) => (end && end.item == null && Number.isFinite(end.x) ? {...end, x: x(end.x), y: y(end.y)} : end),
-        line = (wall) => ({...wall, x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2), ...(wall.b ? {b: round2(wall.b * factor)} : {})})
+        line = (wall) => ({...wall, x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2), ...(wall.b ? {b: round2(wall.b * factor)} : {}), ...(wall.t ? {t: round2(wall.t * factor)} : {})})
     const scaled = {
         ...page,
         walls: (page.walls || []).map(line),
@@ -45,6 +45,8 @@ export function rescaledPage(page, factor) {
             const moved = {...item, x: x(item.x), y: y(item.y)}
             // a door or window: its width is a real width; on a curved wall its bend (1/radius) follows
             if (item.kind === 'door' || item.kind === 'window') return {...moved, w: round2((item.w || 10) * factor), ...(item.k ? {k: Math.round((item.k / factor) * 1e5) / 1e5} : {})}
+            // a fixture (stairs, kitchen, sanitary ware) has a real width and depth
+            if (item.kind === 'fix') return {...moved, w: round2(item.w * factor), h: round2(item.h * factor)}
             return moved
         }),
     }

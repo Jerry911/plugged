@@ -33,8 +33,17 @@ import {DEFAULT_ITEM_SIZE, SituationSheet} from './SituationSheet.jsx'
 import TemplateDialog from './TemplateDialog.jsx'
 import {hasDrawing, roomLabel, templatePages} from '../../model/planTemplates.js'
 import {STRAIGHT, bendTowards, isCurved, nearestOnWall, wallLength} from '../../model/wallArc.js'
+import {canFlip, canMirror, defaultOpeningType, defaultWidth, followOpenings, isOpening, OPENING_WIDTHS, openingTypeOf, storedType} from '../../model/openings.js'
+import {FIXTURE_TYPES, fixtureOfKey, isFixture, isFixtureKey, isStairs, newFixture, placedFixture, STEP_LIMITS, stepsOf} from '../../model/fixtures.js'
+import {circuitsOnPage, hiddenByFilter} from '../../model/circuitFilter.js'
+import {linkMatches, linkSymbol, matchByMark, unlinkSymbol} from '../../model/planLinks.js'
+import {roomAt, roomFaces} from '../../model/rooms.js'
 import {MAX_PROJECT_IMAGE_BYTES, calibratedUnderlay, fittedUnderlay, imageBytes, movedUnderlay, projectImageBytes} from '../../model/underlay.js'
 import {UnderlayError, underlayFromFile} from './underlayImage.js'
+import {CAD_ACCEPT, isCad, readCad} from './cadFile.js'
+import CadDialog from './CadDialog.jsx'
+import LinkMarksDialog from './LinkMarksDialog.jsx'
+import {BendSlider, CircuitFilterBar, CircuitFilterPanel, FixturePalette, LengthField, matchingFixtures, OpeningTypes, PlanLinkBox, ThicknessField} from './PlanPanels.jsx'
 import {IconButton, PropertiesBox} from '../../components/PropertiesBox.jsx'
 import {TOOLBAR_ICONS} from '../oneWire/icons.jsx'
 import {useFillHeight} from '../../hooks/useFillHeight.js'
@@ -160,7 +169,12 @@ const ARROW_DIRECTIONS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -
 // where a key is typed and not meant for the drawing: text fields, lists, sliders (a checkbox or button just ticked or clicked is not)
 const typesHere = (target) =>
     /TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'color'].includes(target.type))
-const isOpening = (item) => item.kind === 'door' || item.kind === 'window'
+// two taps (or clicks) this close together, in time (ms) and place (px), are a double tap: a tablet does not count them itself
+const DOUBLE_TAP = {ms: 380, px: 28}
+// the sheet: A4 landscape (mm)
+const SHEET = {w: 297, h: 210}
+// the tool rail lies on the left of the drawing (px)
+const TOOLS_WIDTH = 72
 // a wall with this bend (model/wallArc.js); 0 makes it straight again (the key is left out)
 const withBend = (wall, bend) => {
     const {b: _old, ...straight} = wall
@@ -175,6 +189,13 @@ const parseSignedLength = (text) => {
 }
 const movedWall = (wall, dx, dy) => ({...wall, x1: wall.x1 + dx, y1: wall.y1 + dy, x2: wall.x2 + dx, y2: wall.y2 + dy})
 const samePoint = (a, b) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
+const idsOf = (page) => new Set([...page.walls, ...page.items].map((element) => element.id))
+const newOpeningPen = (kind) => ({type: defaultOpeningType(kind), width: defaultWidth(kind, defaultOpeningType(kind))})
+// a wall with this thickness (mm on the sheet); undefined: the standard line, the key is left out
+const withThickness = (wall, thickness) => {
+    const {t: _old, ...rest} = wall
+    return thickness ? {...rest, t: thickness} : rest
+}
 // where a wire is when it is moved as a whole: its first free point (an end on a symbol moves with the symbol)
 const wireReference = (wire, resolve) => (wire.a?.item == null ? wire.a : wire.points?.[0] || (wire.b?.item == null ? wire.b : resolve(wire.a)))
 // items whose connection points take wires: symbols, and the devices and rails of a distribution board (model/dinBoard.js)
@@ -192,12 +213,18 @@ let handedSelection = null
 // What Ctrl+C copied, for Ctrl+V on this or another page of the same schema (a plan or a page of the bedradingsschema): {wiring, pageId,
 // elements: {walls, items, wires, boxes}, pastes: {pageId: how often it was pasted there}}. Kept while the app is open, like a clipboard.
 let clipboard = null
-/** Forgets what was copied (for the tests). */
+// The circuits shown on the plan (Kring tonen), so another sheet of the same project starts with them too: {sheetIds, circuits, plan}.
+let filterMemory = null
+/** Forgets what was copied and which circuits were shown (for the tests). */
 export const clearClipboard = () => {
     clipboard = null
+    filterMemory = null
 }
 
 // keyboard: false while the eendraadschema next to it (App: side by side) has the keyboard; its keys then do nothing here
+// onShowElement(nodeId): show an element in the eendraadschema; focus = {itemIds}: symbols to select and bring into view, onFocused() when
+// that is done; counterpart: the element selected in the eendraadschema next to it; onSelectElement(nodeId or null): the element of the
+// selected symbol
 export default function SituationSchema({
     project,
     setProject,
@@ -208,6 +235,11 @@ export default function SituationSchema({
     onStatus = () => {},
     listKey = 'sit',
     keyboard = true,
+    onShowElement,
+    focus = null,
+    onFocused = () => {},
+    counterpart = null,
+    onSelectElement,
 }) {
     const {t} = useTranslation()
     const wiring = listKey === 'wire',
@@ -261,6 +293,22 @@ export default function SituationSchema({
         [panelOpen, setPanelOpen] = useState(true),
         [search, setSearch] = useState(''),
         [showHidden, setShowHidden] = useState(false),
+        // the next door and window: {type, width (real metres)}; the thickness (mm) of the next walls, undefined: the standard line
+        [openingPen, setOpeningPen] = useState({door: newOpeningPen('door'), window: newOpeningPen('window')}),
+        [wallPen, setWallPen] = useState(undefined),
+        // only these circuits are shown: {circuits, plan (the floor plan too), known (what was on the page then)}, or null
+        [filter, setFilter] = useState(() =>
+            listKey === 'sit' && filterMemory?.sheetIds.some((id) => project.sit.some((sheet) => sheet.id === id))
+                ? {circuits: filterMemory.circuits, plan: filterMemory.plan, known: idsOf(project.sit[pageIndex])}
+                : null,
+        ),
+        // a CAD drawing that was read, while its dialog is open: {cad, name}
+        [cadFile, setCadFile] = useState(null),
+        [linkMarksOpen, setLinkMarksOpen] = useState(false),
+        pane = useRef(null),
+        lastTap = useRef(null),
+        // the room that was zoomed in on with a double tap
+        zoomedRoom = useRef(null),
         svgRef = useRef(),
         dimensionInput = useRef(),
         justBoxSelected = useRef(false),
@@ -286,7 +334,10 @@ export default function SituationSchema({
         ),
         looseSymbolsOnPage = page.items.filter((item) => item.kind === 'sym' && !item.node).length,
         // the marking a symbol shows: typed in, else that of its element of the eendraadschema ('' = none)
-        labelOf = (item) => item.mark ?? (item.node ? marks.get(item.node) || '' : '')
+        labelOf = (item) => item.mark ?? (item.node ? marks.get(item.node) || '' : ''),
+        // what the filter hides now; what is selected stays in view, also when its marking changes
+        hiddenIds = useMemo(() => (filter ? hiddenByFilter(project, page, filter) : null), [project, page, filter]),
+        isShown = (element) => !hiddenIds?.has(element.id) || selection.some((entry) => entry.id === element.id)
     // the mouse position in sheet millimetres
     const sheetPointOf = (event) => {
         const svg = svgRef.current,
@@ -303,7 +354,7 @@ export default function SituationSchema({
     // the symbol under a point (the nearest when they overlap): the same reach as a click on it
     const symbolAt = (point) =>
         shownItems(page)
-            .filter((item) => item.kind === 'sym')
+            .filter((item) => item.kind === 'sym' && isShown(item))
             .map((item) => ({item, distance: Math.hypot(item.x - point.x, item.y - point.y)}))
             .filter(({item, distance}) => distance <= Math.max((item.s || DEFAULT_ITEM_SIZE.sym) / 2 + 1.5, 4.5))
             .sort((first, second) => first.distance - second.distance)[0]?.item
@@ -387,15 +438,20 @@ export default function SituationSchema({
         setSelection([])
     }
     // the page with the elements of `moved` (ids) moved by (dx, dy); `originals` (by id) are where they started, default where they are
-    const movedPage = (moved, dx, dy, originals = {}) => {
-        const from = (element) => originals[element.id] || element
+    // toWall: something that stands against a wall (a door, a fixture) looks for one; the arrow keys move a fixture away from it. Doors and
+    // windows that are not moved themselves stay on their wall (model/openings.js); `start` = the page when the drag began.
+    const movedPage = (moved, dx, dy, originals = {}, toWall = true, start = page) => {
+        const from = (element) => originals[element.id] || element,
+            newWalls = walls.map((wall) => (moved.has(wall.id) ? movedWall(from(wall), dx, dy) : wall)),
+            following = followOpenings(start.items, start.walls, newWalls, moved)
         return {
-            walls: walls.map((wall) => (moved.has(wall.id) ? movedWall(from(wall), dx, dy) : wall)),
-            items: items.map((item) => {
+            walls: newWalls,
+            items: following.map((item) => {
                 // devices and rails go with their board
                 if (!moved.has(item.id) || onBoard(item)) return item
-                const start = from(item),
-                    position = {x: round2(start.x + dx), y: round2(start.y + dy)}
+                const origin = from(item),
+                    position = {x: round2(origin.x + dx), y: round2(origin.y + dy)}
+                if (moved.size === 1 && isFixture(item) && toWall) return placedFixture(items.find((candidate) => candidate.id === item.id) || item, position, walls)
                 return moved.size === 1 && isOpening(item) ? snapOpeningToWall(item, position) : {...item, ...position}
             }),
             ...(wiring
@@ -409,7 +465,7 @@ export default function SituationSchema({
     // devices and rails alone in the selection: the arrows move them a module along or a row up or down (when there is room)
     const onlyOnBoard = selection.length > 0 && selection.every((entry) => entry.k === 'item' && onBoard(items.find((item) => item.id === entry.id) || {}))
     const moveSelection = (dx, dy) => {
-        if (!onlyOnBoard) return updatePage(movedPage(selectedIds, dx, dy))
+        if (!onlyOnBoard) return updatePage(movedPage(selectedIds, dx, dy, {}, false))
         const shifted = shiftBoardItems(items, selectedIds, Math.sign(dy), Math.sign(dx))
         if (shifted) updatePage({items: shifted})
         else onStatus(t('dinBoard.doesNotFit'))
@@ -419,15 +475,15 @@ export default function SituationSchema({
             items: items.map((item) => (selectedIds.has(item.id) && !isBoardKind(item) ? {...item, r: (item.r || 0) + degrees} : item)),
         })
     // Everything on the page, as selection entries (Ctrl+A); the devices and rails of a board go with their board.
-    const allEntries = () => [
-        ...walls.map((wall) => ({k: 'wall', id: wall.id})),
-        ...items.filter((item) => !onBoard(item)).map((item) => ({k: 'item', id: item.id})),
+    const allEntries = (alsoHidden = false) => [
+        ...walls.filter((wall) => alsoHidden || isShown(wall)).map((wall) => ({k: 'wall', id: wall.id})),
+        ...items.filter((item) => !onBoard(item) && (alsoHidden || isShown(item))).map((item) => ({k: 'item', id: item.id})),
         ...(wiring ? [...wires.map((wire) => ({k: 'wire', id: wire.id})), ...boxes.map((box) => ({k: 'box', id: box.id}))] : []),
     ]
     // The selection (or with nothing selected, or everything selected, the whole drawing with the plan behind it) turned a quarter as a whole
     // around its middle (model/rotateDrawing.js): to turn a plan from portrait to landscape. It stays selected.
     const rotateAsWhole = (turns) => {
-        const everything = allEntries(),
+        const everything = allEntries(true),
             whole = !selection.length || everything.every((entry) => selectedIds.has(entry.id)),
             {page: turned, fits} = rotatedDrawing(page, whole ? null : selectedIds, turns, freeDrawing ? 0 : gridSize)
         const {walls: newWalls, items: newItems, wires: newWires, boxes: newBoxes, underlay} = turned
@@ -536,6 +592,10 @@ export default function SituationSchema({
         if (!file) return
         setUnderlayBusy(true)
         try {
+            if (isCad(file)) {
+                onStatus(t('cad.reading'))
+                return setCadFile({cad: await readCad(file, t), name: file.name})
+            }
             const image = await underlayFromFile(file, {
                 t,
                 choosePage: async (count) => {
@@ -555,6 +615,14 @@ export default function SituationSchema({
         } finally {
             setUnderlayBusy(false)
         }
+    }
+    // a CAD drawing chosen in its dialog: at its true size, so an empty sheet takes the scale it fits at
+    const addCadUnderlay = (underlay, planScale) => {
+        setCadFile(null)
+        if (projectImageBytes(project, page.id) + imageBytes(underlay.src) > MAX_PROJECT_IMAGE_BYTES)
+            return onStatus(t('underlay.projectTooLarge', {max: MAX_PROJECT_IMAGE_BYTES / 1024 / 1024}))
+        updatePage({underlay, ...(planScale !== scale ? {schaal: '1:' + planScale} : {})})
+        onStatus(t('cad.added', {scale: planScale}))
     }
     // the scale: two points clicked on the plan, then their real distance; the plan grows or shrinks to the scale of the project
     const addScalePoint = (point) => {
@@ -652,7 +720,22 @@ export default function SituationSchema({
                   },
               }
             : {}
+    // Kring tonen: only the symbols of these circuits (on the screen; printing shows everything)
+    const chooseFilter = (next) => {
+        const chosen = next && {...next, known: idsOf(page)}
+        filterMemory = next && {sheetIds: project.sit.map((sheet) => sheet.id), circuits: next.circuits, plan: next.plan}
+        setFilter(chosen)
+        setSelection([])
+    }
     const railMenus = [
+        {
+            id: P + '-rail-filter',
+            icon: 'filter',
+            label: t('plan.filter.label'),
+            help: t('plan.filter.title'),
+            on: !!filter,
+            content: () => <CircuitFilterPanel circuits={circuitsOnPage(project, page)} filter={filter} onChange={chooseFilter} />,
+        },
         {
             id: P + '-rail-measure',
             icon: 'measure',
@@ -827,11 +910,14 @@ export default function SituationSchema({
                 originals = {}
             if (dragged !== selection) setSelection(dragged)
             dragged.forEach((entry) => (originals[entry.id] = listOf(entry.k).find((candidate) => candidate.id === entry.id)))
-            setDrag({kind, id, part, start: sheetPointOf(event), original: originals[id], originals, single: dragged.length === 1})
+            setDrag({kind, id, part, start: sheetPointOf(event), original: originals[id], originals, page: {walls, items}, single: dragged.length === 1})
         },
         onClick: (event) => {
-            if (tool === 'select') event.stopPropagation()
-            else if (tool === 'erase') {
+            if (tool === 'select') {
+                event.stopPropagation()
+                // the name of a room is in the middle of it: a double tap there zooms in on the room too
+                if (kind === 'item' && items.find((item) => item.id === id)?.kind === 'text') onTap(event)
+            } else if (tool === 'erase') {
                 event.stopPropagation()
                 deleteOne(kind, id)
             }
@@ -917,7 +1003,7 @@ export default function SituationSchema({
     // a room: its four walls, and on a plan its name in the middle showing the floor area under it (asked at once; Cancel or nothing typed
     // gives the walls only)
     const addRoom = (corner, oppositeCorner) => {
-        const newWalls = rectangleWalls(corner, oppositeCorner).map((wall) => ({id: newId(), ...wall})),
+        const newWalls = rectangleWalls(corner, oppositeCorner).map((wall) => withThickness({id: newId(), ...wall}, wallPen)),
             name = wiring ? '' : (prompt(t('situation.roomNamePrompt')) || '').trim()
         updatePage({walls: [...walls, ...newWalls], ...(name ? {items: [...items, roomLabel(name, corner, oppositeCorner, newId())]} : {})})
     }
@@ -976,6 +1062,45 @@ export default function SituationSchema({
                 items: base.map((item) => (item.id === original.id ? {...item, board: to.board.id, row: to.row, mod} : item)),
             })
     }
+    // the middle of a double tap or double click: zooms in on the room there (without walls around it: on that place); again: back
+    const zoomOnRoom = (point) => {
+        const face = roomAt(roomFaces(walls), point),
+            box = face
+                ? unionBox(face.points.map(({x, y}) => ({x0: x, y0: y, x1: x, y1: y})))
+                : {x0: point.x - SHEET.w / 6, y0: point.y - SHEET.h / 6, x1: point.x + SHEET.w / 6, y1: point.y + SHEET.h / 6},
+            key = face ? `${round2(box.x0)},${round2(box.y0)},${round2(box.x1)},${round2(box.y1)}` : 'place'
+        if (zoomedRoom.current === key && zoom > 1) {
+            zoomedRoom.current = null
+            return setZoom(1)
+        }
+        zoomedRoom.current = key
+        showBox({x0: box.x0 - 3, y0: box.y0 - 3, x1: box.x1 + 3, y1: box.y1 + 3})
+    }
+    // zooms so that this part of the sheet (mm) fills the view
+    const showBox = (box) => {
+        const clamp = (value) => Math.max(0, Math.min(1, value))
+        pane.current?.showBox({x0: clamp(box.x0 / SHEET.w), y0: clamp(box.y0 / SHEET.h), x1: clamp(box.x1 / SHEET.w), y1: clamp(box.y1 / SHEET.h)}, TOOLS_WIDTH)
+    }
+    // Passend: everything that is drawn (and the plan behind it), or the sheet when it is empty
+    const fitDrawing = () => {
+        zoomedRoom.current = null
+        const {underlay} = page,
+            box = unionBox([
+                ...walls.map(wallBox),
+                ...shownItems(page).map(itemBox),
+                ...(underlay ? [{x0: underlay.x, y0: underlay.y, x1: underlay.x + underlay.w, y1: underlay.y + underlay.h}] : []),
+            ])
+        showBox(box ? {x0: box.x0 - 5, y0: box.y0 - 5, x1: box.x1 + 5, y1: box.y1 + 5} : {x0: 0, y0: 0, x1: SHEET.w, y1: SHEET.h})
+    }
+    const onTap = (event) => {
+        if (wiring) return
+        const tap = {at: event.timeStamp || Date.now(), x: event.clientX, y: event.clientY},
+            before = lastTap.current
+        lastTap.current = tap
+        if (!before || tap.at - before.at > DOUBLE_TAP.ms || Math.hypot(tap.x - before.x, tap.y - before.y) > DOUBLE_TAP.px) return
+        lastTap.current = null
+        zoomOnRoom(sheetPointOf(event))
+    }
     const onSheetClick = (event) => {
         if (justBoxSelected.current) {
             justBoxSelected.current = false
@@ -985,8 +1110,10 @@ export default function SituationSchema({
         if (underlayMode?.kind === 'move') return
         const point = snappedPointOf(event)
         if (point.y > 180) return
-        if (tool === 'select') setSelection([])
-        else if (tool === 'wire') onWireClick(sheetPointOf(event))
+        if (tool === 'select') {
+            setSelection([])
+            onTap(event)
+        } else if (tool === 'wire') onWireClick(sheetPointOf(event))
         else if (tool === 'measure')
             // a click adds a point; a double click ends the measurement (its second click adds nothing); a click after that starts a new one
             setMeasure((current) =>
@@ -1005,7 +1132,7 @@ export default function SituationSchema({
             if (!pending) setPending(point)
             else if (pending.x === point.x && pending.y === point.y) setPending(null)
             else {
-                updatePage({walls: [...walls, {id: newId(), x1: pending.x, y1: pending.y, x2: point.x, y2: point.y}]})
+                updatePage({walls: [...walls, withThickness({id: newId(), x1: pending.x, y1: pending.y, x2: point.x, y2: point.y}, wallPen)]})
                 setPending(point)
             }
         } else if (tool === 'room') {
@@ -1015,7 +1142,13 @@ export default function SituationSchema({
                 setPending(null)
             }
         } else if (tool === 'door' || tool === 'window') {
-            updatePage({items: [...items, snapOpeningToWall({id: newId(), kind: tool, r: 0, w: 10}, point)]})
+            const {type, width} = openingPen[tool],
+                stored = storedType(tool, type)
+            updatePage({items: [...items, snapOpeningToWall({id: newId(), kind: tool, ...(stored ? {type: stored} : {}), r: 0, w: round2(toSheet(width, scale) || 10)}, point)]})
+        } else if (tool === 'sym' && isFixtureKey(componentType)) {
+            // one at a time: placed, it is selected, ready to be moved, turned or made the right size
+            const fixture = placedFixture(newFixture(newId(), fixtureOfKey(componentType), point, scale), point, walls)
+            updatePage({items: [...items, fixture]})
         } else if (tool === 'sym' && isDinKey(componentType)) placeOnBoard(dinKeyType(componentType), sheetPointOf(event), point)
         else if (tool === 'sym' && componentType)
             updatePage({
@@ -1062,15 +1195,15 @@ export default function SituationSchema({
         if (part === 'a' || part === 'b') {
             const [xKey, yKey] = part === 'a' ? ['x1', 'y1'] : ['x2', 'y2'],
                 key = kind === 'box' ? 'boxes' : 'walls'
-            return updatePage({
-                [key]: listOf(kind).map((element) => (element.id !== id ? element : {...element, [xKey]: snap(point.x), [yKey]: snap(point.y)})),
-            })
+            const changed = listOf(kind).map((element) => (element.id !== id ? element : {...element, [xKey]: snap(point.x), [yKey]: snap(point.y)}))
+            // the doors and windows on the wall go along, from where they were when the drag began
+            return updatePage({[key]: changed, ...(key === 'walls' ? {items: followOpenings(currentDrag.page.items, currentDrag.page.walls, changed)} : {})})
         }
         // the dragged element snaps to the grid; the others of the selection move along by the same distance
         const reference = kind === 'wall' || kind === 'box' ? {x: original.x1, y: original.y1} : kind === 'wire' ? wireReference(original, resolve) : original,
             moveX = round2(snap(reference.x + dx) - reference.x),
             moveY = round2(snap(reference.y + dy) - reference.y)
-        updatePage(movedPage(new Set(Object.keys(currentDrag.originals)), moveX, moveY, currentDrag.originals))
+        updatePage(movedPage(new Set(Object.keys(currentDrag.originals)), moveX, moveY, currentDrag.originals, true, currentDrag.page))
     }
     const onPointerMove = (event) => {
         if (underlayMode?.kind === 'move' && underlayMode.from) {
@@ -1127,7 +1260,7 @@ export default function SituationSchema({
         if (box.x1 - box.x0 < 1.5 && box.y1 - box.y0 < 1.5) return
         justBoxSelected.current = true
         const hits = [
-            ...hitsInBox(box, walls, shownItems(page)),
+            ...hitsInBox(box, walls.filter(isShown), shownItems(page).filter(isShown)),
             ...wires.filter((wire) => wireHitsBox(wirePoints(wire, resolve), box)).map((wire) => ({k: 'wire', id: wire.id})),
             ...boxes.filter((candidate) => boxHitsBox(candidate, box)).map((candidate) => ({k: 'box', id: candidate.id})),
         ]
@@ -1185,7 +1318,7 @@ export default function SituationSchema({
     const commitDimension = () => {
         if (!pending || !dimensionValid) return
         if (tool === 'wall') {
-            updatePage({walls: [...walls, {id: newId(), x1: pending.x, y1: pending.y, x2: typed.end.x, y2: typed.end.y}]})
+            updatePage({walls: [...walls, withThickness({id: newId(), x1: pending.x, y1: pending.y, x2: typed.end.x, y2: typed.end.y}, wallPen)]})
             setPending(typed.end)
             setTypedDimension('')
         } else if (tool === 'room') {
@@ -1256,7 +1389,9 @@ export default function SituationSchema({
         const direction = directionTo({x: selectedWall.x1, y: selectedWall.y1}, {x: selectedWall.x2, y: selectedWall.y2}),
             x2 = round2(selectedWall.x1 + direction.x * length),
             y2 = round2(selectedWall.y1 + direction.y * length)
-        if (x2 !== selectedWall.x2 || y2 !== selectedWall.y2) updatePage({walls: walls.map((wall) => (wall.id === selectedWall.id ? {...wall, x2, y2} : wall))})
+        if (x2 === selectedWall.x2 && y2 === selectedWall.y2) return
+        const changed = walls.map((wall) => (wall.id === selectedWall.id ? {...wall, x2, y2} : wall))
+        updatePage({walls: changed, items: followOpenings(items, walls, changed)})
     }
     // the bend of the selected wall, typed in metres at the scale (0 or empty: straight)
     const setWallBend = (text) => {
@@ -1270,6 +1405,37 @@ export default function SituationSchema({
             width = metres != null ? toSheet(metres, scale) : null
         if (width && Math.abs(width - (selectedItem.w || 10)) > 0.005) updateSelectedItem({w: round2(width)})
     }
+    // the thickness of the selected walls when they all have the same one
+    const thicknesses = new Set(walls.filter((wall) => selectedIds.has(wall.id)).map((wall) => wall.t)),
+        commonThickness = thicknesses.size === 1 ? [...thicknesses][0] : undefined
+    const setThickness = (thickness) => updatePage({walls: walls.map((wall) => (selectedIds.has(wall.id) ? withThickness(wall, thickness) : wall))})
+    // another type of door or window; its width follows when it still has the usual one of its old type
+    const setOpeningType = (type) => {
+        const {kind} = selectedItem,
+            usual = toSheet(defaultWidth(kind, openingTypeOf(selectedItem)), scale),
+            wanted = toSheet(defaultWidth(kind, type), scale)
+        updateSelectedItem({type: storedType(kind, type), ...(wanted && usual && Math.abs(selectedItem.w - usual) < 0.02 ? {w: round2(wanted)} : {})})
+    }
+    // the symbol and the element it is linked to, side by side: each shows which one is selected in the other
+    const shownElement = !wiring && selectedItem?.kind === 'sym' ? selectedItem.node || null : null
+    useEffect(() => onSelectElement?.(shownElement), [shownElement])
+    // an element selected in the eendraadschema next to it: its symbol comes into view here
+    useEffect(() => {
+        const symbol = counterpart && counterpart !== shownElement && items.find((item) => item.node === counterpart)
+        if (symbol) document.getElementById(`${P}-item-${symbol.id}`)?.scrollIntoView?.({block: 'nearest', inline: 'nearest', behavior: 'instant'})
+    }, [counterpart])
+    // symbols to show (from the eendraadschema or a check): selected, and brought into view when the page is drawn
+    useEffect(() => {
+        if (!focus) return
+        const ids = focus.itemIds.filter((id) => items.some((item) => item.id === id))
+        if (ids.length) {
+            if (filter && ids.some((id) => hiddenIds?.has(id))) chooseFilter(null)
+            setTool('select')
+            setSelection(ids.map((id) => ({k: 'item', id})))
+            setTimeout(() => document.getElementById(`${P}-item-${ids[0]}`)?.scrollIntoView?.({block: 'center', inline: 'center', behavior: 'instant'}), 50)
+        }
+        onFocused()
+    }, [focus])
     useEffect(() => {
         const onKeyDown = (event) => {
             if (!keyboard) return
@@ -1389,8 +1555,9 @@ export default function SituationSchema({
         cancelDrawing()
     }
     // the size slider: the font size of a text, the size of a symbol, the width of a door or window
-    const sizeKey = selectedItem && (selectedItem.kind === 'sym' || selectedItem.kind === 'text' ? 's' : 'w'),
-        [sizeMin, sizeMax] = selectedItem?.kind === 'text' ? [2, 12] : selectedItem?.kind === 'sym' ? (wiring ? WIRING_SYMBOL_SIZES : [4, 20]) : [6, 20]
+    const openingSizes = [round2((OPENING_WIDTHS.min * 1000) / scale), Math.max(round2(Math.min(280, (OPENING_WIDTHS.max * 1000) / scale)), selectedItem?.w || 0)],
+        sizeKey = selectedItem && (selectedItem.kind === 'sym' || selectedItem.kind === 'text' ? 's' : 'w'),
+        [sizeMin, sizeMax] = selectedItem?.kind === 'text' ? [2, 12] : selectedItem?.kind === 'sym' ? (wiring ? WIRING_SYMBOL_SIZES : [4, 20]) : openingSizes
     const selectionBounds = unionBox([
         ...walls.filter((wall) => selectedIds.has(wall.id)).map(wallBox),
         ...shownItems(page)
@@ -1445,6 +1612,9 @@ export default function SituationSchema({
     const editor = {
         svgRef,
         prefix: P,
+        // without what is selected: that stays in view
+        hidden: hiddenIds && new Set([...hiddenIds].filter((id) => !selectedIds.has(id))),
+        counterpart,
         pins,
         wirePreview:
             wireDraft && cursor
@@ -1516,7 +1686,8 @@ export default function SituationSchema({
                 cancelDrawing()
                 setTool('select')
             },
-            style: {touchAction: 'none'},
+            // a double click zooms in on a room: it must not select the texts there
+            style: {touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none'},
         },
     }
     // the length input of a selected wall starts over when the wall changes
@@ -1568,7 +1739,9 @@ export default function SituationSchema({
     }
     // Eendraadschema maken: the loose symbols of all plans become circuits by their text (B4 = point 4 of circuit B)
     const oneWirePlan = useMemo(() => (wiring ? null : planOneWire(project, typeOf)), [project, wiring]),
-        looseCircuitSymbols = oneWirePlan ? oneWirePlan.linked + oneWirePlan.skipped.length : 0
+        looseCircuitSymbols = oneWirePlan ? oneWirePlan.linked + oneWirePlan.skipped.length : 0,
+        // loose symbols with the marking and type of an element of the eendraadschema (Koppelen op nummer)
+        linkable = useMemo(() => (wiring ? 0 : matchByMark(project).matches.length), [project, wiring])
     // drawn by an AI assistant (MCP tool draw_floor_plan): the dialog opens once, the request goes out of the project
     useEffect(() => {
         if (wiring || !project.pending?.generateOneWire) return
@@ -1614,6 +1787,46 @@ export default function SituationSchema({
                         onClose={() => chooseTool('select')}
                     >
                         <LineStyleFields idPrefix="wire-pen" value={pen} withOrtho={tool === 'wire'} onChange={(patch) => setPen({...pen, ...patch})} />
+                    </PropertiesBox>
+                )}
+                {!wiring && (tool === 'door' || tool === 'window') && (
+                    <PropertiesBox
+                        id="sit-opening-pen"
+                        className="warn props penbox"
+                        title={t(tool === 'door' ? 'plan.newDoor' : 'plan.newWindow')}
+                        titleId="sit-opening-pen-heading"
+                        closeId="sit-opening-pen-close"
+                        closeLabel={t('wiring.closePen')}
+                        onClose={() => chooseTool('select')}
+                    >
+                        <OpeningTypes
+                            idPrefix="sit-pen"
+                            kind={tool}
+                            value={openingPen[tool].type}
+                            onChange={(type) => setOpeningPen({...openingPen, [tool]: {type, width: defaultWidth(tool, type)}})}
+                        />
+                        <LengthField
+                            id="sit-pen-width"
+                            label={t('situation.width')}
+                            value={round2((openingPen[tool].width * 1000) / scale)}
+                            scale={scale}
+                            onChange={(width) => setOpeningPen({...openingPen, [tool]: {...openingPen[tool], width: (width * scale) / 1000}})}
+                        />
+                        <small className="props-note">{t('plan.penHint')}</small>
+                    </PropertiesBox>
+                )}
+                {!wiring && (tool === 'wall' || tool === 'room') && (
+                    <PropertiesBox
+                        id="sit-wall-pen"
+                        className="warn props penbox"
+                        title={t(tool === 'wall' ? 'plan.newWall' : 'plan.newRoom')}
+                        titleId="sit-wall-pen-heading"
+                        closeId="sit-wall-pen-close"
+                        closeLabel={t('wiring.closePen')}
+                        onClose={() => chooseTool('select')}
+                    >
+                        <ThicknessField id="sit-pen-thickness" value={wallPen} scale={scale} onChange={setWallPen} />
+                        <small className="props-note">{t('plan.wallHint')}</small>
                     </PropertiesBox>
                 )}
                 {selectedWire && (
@@ -1775,6 +1988,28 @@ export default function SituationSchema({
                                 </span>
                             </label>
                         )}
+                        {isOpening(selectedItem) && <OpeningTypes idPrefix={P} kind={selectedItem.kind} value={openingTypeOf(selectedItem)} onChange={setOpeningType} />}
+                        {isFixture(selectedItem) && (
+                            <>
+                                <b id={P + '-fixture-name'}>{t('plan.fixtures.' + (FIXTURE_TYPES[selectedItem.type] ? selectedItem.type : 'counter'))}</b>
+                                <LengthField id={P + '-fixture-w'} label={t('situation.width')} value={selectedItem.w} scale={scale} onChange={(w) => updateSelectedItem({w})} />
+                                <LengthField id={P + '-fixture-h'} label={t('plan.depth')} value={selectedItem.h} scale={scale} onChange={(h) => updateSelectedItem({h})} />
+                                {isStairs(selectedItem) && (
+                                    <label>
+                                        {t('plan.steps')}
+                                        <input
+                                            id={P + '-fixture-steps'}
+                                            className="props-wide"
+                                            type="number"
+                                            min={STEP_LIMITS[0]}
+                                            max={STEP_LIMITS[1]}
+                                            value={stepsOf(selectedItem)}
+                                            onChange={(event) => updateSelectedItem({n: +event.target.value})}
+                                        />
+                                    </label>
+                                )}
+                            </>
+                        )}
                         {selectedItem.kind === 'text' && (
                             <label>
                                 {t('situation.text')}
@@ -1792,19 +2027,22 @@ export default function SituationSchema({
                                 {t('situation.roomArea')}
                             </label>
                         )}
-                        <label>
-                            {t('situation.size')}
-                            <input
-                                id={P + '-size'}
-                                className="props-wide"
-                                type="range"
-                                min={sizeMin}
-                                max={sizeMax}
-                                step=".5"
-                                value={selectedItem[sizeKey] || DEFAULT_ITEM_SIZE[selectedItem.kind]}
-                                onChange={(event) => updateSelectedItem({[sizeKey]: +event.target.value})}
-                            />
-                        </label>
+                        {!isFixture(selectedItem) && (
+                            <label>
+                                {t('situation.size')}
+                                <input
+                                    id={P + '-size'}
+                                    className="props-wide"
+                                    type="range"
+                                    min={sizeMin}
+                                    max={sizeMax}
+                                    // a door or window in steps of 5 cm
+                                    step={isOpening(selectedItem) ? round2((OPENING_WIDTHS.step * 1000) / scale) : '.5'}
+                                    value={selectedItem[sizeKey] || DEFAULT_ITEM_SIZE[selectedItem.kind]}
+                                    onChange={(event) => updateSelectedItem({[sizeKey]: +event.target.value})}
+                                />
+                            </label>
+                        )}
                         {isOpening(selectedItem) && (
                             <label>
                                 {t('situation.width')}
@@ -1847,6 +2085,26 @@ export default function SituationSchema({
                                 />{' '}
                                 {t('situation.indicator')}
                             </label>
+                        )}
+                        {selectedItem.kind === 'sym' && !wiring && (selectedNode || (selectedSymbolType?.parents || []).length > 0) && (
+                            <PlanLinkBox
+                                key={selectedItem.id}
+                                project={project}
+                                item={selectedItem}
+                                node={selectedNode}
+                                marks={marks}
+                                onLink={(nodeId) => {
+                                    setProject(linkSymbol(project, selectedItem.id, nodeId))
+                                    onStatus(t('plan.link.linkedNow'))
+                                }}
+                                onUnlink={() => {
+                                    setProject(unlinkSymbol(project, selectedItem.id))
+                                    onStatus(t('plan.link.unlinkedNow'))
+                                }}
+                                onShow={onShowElement}
+                                onResetMark={() => updateSelectedItem({mark: undefined})}
+                                onProject={setProject}
+                            />
                         )}
                         {selectedItem.kind === 'sym' && !wiring && (
                             <div id="sym-mounting" className="mounting" title={t('situation.mountingHint')}>
@@ -1892,21 +2150,21 @@ export default function SituationSchema({
                                 title={t('situation.rotateClockwiseTitle', {degrees: 90})}
                                 onClick={() => updateSelectedItem({r: (selectedItem.r || 0) + 90})}
                             />
-                            {isOpening(selectedItem) && (
-                                <>
-                                    <IconButton
-                                        id={P + '-flip'}
-                                        icon={TOOLBAR_ICONS.flip}
-                                        title={t('situation.flipTitle')}
-                                        onClick={() => updateSelectedItem({f: !selectedItem.f})}
-                                    />
-                                    <IconButton
-                                        id={P + '-mirror'}
-                                        icon={TOOLBAR_ICONS.mirror}
-                                        title={t('situation.mirrorTitle')}
-                                        onClick={() => updateSelectedItem({m: !selectedItem.m})}
-                                    />
-                                </>
+                            {isOpening(selectedItem) && canFlip(selectedItem) && (
+                                <IconButton
+                                    id={P + '-flip'}
+                                    icon={TOOLBAR_ICONS.flip}
+                                    title={t('situation.flipTitle')}
+                                    onClick={() => updateSelectedItem({f: !selectedItem.f})}
+                                />
+                            )}
+                            {((isOpening(selectedItem) && canMirror(selectedItem)) || isFixture(selectedItem)) && (
+                                <IconButton
+                                    id={P + '-mirror'}
+                                    icon={TOOLBAR_ICONS.mirror}
+                                    title={t('situation.mirrorTitle')}
+                                    onClick={() => updateSelectedItem({m: !selectedItem.m})}
+                                />
                             )}
                             <IconButton
                                 id={P + '-duplicate'}
@@ -1959,6 +2217,7 @@ export default function SituationSchema({
                                 onBlur={(event) => setWallBend(event.target.value)}
                             />
                         </label>
+                        {!wiring && <BendSlider id={P + '-wall-bend-slider'} wall={selectedWall} onChange={(bend) => bendWall(selectedWall.id, bend)} />}
                         {isCurved(selectedWall) && (
                             <p id={P + '-wall-arc'} className="props-note">
                                 {t('situation.arcLength', {length: formatLength(wallLength(selectedWall), scale)})}{' '}
@@ -1967,6 +2226,7 @@ export default function SituationSchema({
                                 </button>
                             </p>
                         )}
+                        {!wiring && <ThicknessField id={P + '-wall-thickness'} value={selectedWall.t} scale={scale} onChange={setThickness} />}
                         <div className="tb icons">
                             <IconButton
                                 id={P + '-wall-duplicate'}
@@ -2004,6 +2264,14 @@ export default function SituationSchema({
                                     {t('dinBoard.addRail')}
                                 </button>
                             </div>
+                        )}
+                        {!wiring && selection.some((entry) => entry.k === 'wall') && (
+                            <ThicknessField
+                                id="multi-wall-thickness"
+                                value={commonThickness}
+                                scale={scale}
+                                onChange={setThickness}
+                            />
                         )}
                         {!wiring && selectedSymbols.length > 1 && (
                             <div id="multi-mounting" className="mounting" title={t('situation.mountingHint')}>
@@ -2105,6 +2373,16 @@ export default function SituationSchema({
                                     setTool('sym')
                                 }}
                             />
+                        ) : !wiring && matchingFixtures(t, search).length ? (
+                            <FixturePalette
+                                search={search}
+                                activeKey={tool === 'sym' ? componentType : null}
+                                onChoose={(key) => {
+                                    cancelDrawing()
+                                    setComponentType(key)
+                                    setTool('sym')
+                                }}
+                            />
                         ) : null
                     }
                     symbolScale={wiring ? null : symbolScaleOf(page)}
@@ -2130,6 +2408,27 @@ export default function SituationSchema({
                         onClose={() => setGenerateOpen(false)}
                     />
                 )}
+                {linkMarksOpen && (
+                    <LinkMarksDialog
+                        project={project}
+                        onClose={() => setLinkMarksOpen(false)}
+                        onLink={(matches) => {
+                            setProject(linkMatches(project, matches))
+                            setLinkMarksOpen(false)
+                            onStatus(t('plan.linkMarks.done', {count: matches.length}))
+                        }}
+                    />
+                )}
+                {cadFile && (
+                    <CadDialog
+                        cad={cadFile.cad}
+                        name={cadFile.name}
+                        scale={scale}
+                        fixedScale={!pageEmpty}
+                        onChoose={addCadUnderlay}
+                        onClose={() => setCadFile(null)}
+                    />
+                )}
                 {pageEmpty && !wiring && (
                     <div id={P + '-empty'} className="sitempty">
                         <span>{t('templates.emptyHint')}</span>
@@ -2140,13 +2439,13 @@ export default function SituationSchema({
                 )}
                 {templateOpen && <TemplateDialog project={project} pageIndex={pageIndex} onChoose={insertTemplate} onClose={() => setTemplateOpen(false)} />}
                 <div style={{position: 'relative'}}>
-                    <ZoomPane zoom={zoom} rightPan onZoom={setZoom}>
+                    <ZoomPane zoom={zoom} rightPan onZoom={setZoom} api={pane}>
                         <div style={{width: `${zoom * 100}%`}}>
                             <SituationSheet project={project} page={page} {...pageNumbering(project, page)} editor={editor} onFooter={onFooter} />
                         </div>
                     </ZoomPane>
                     {!wiring && (
-                        <input id={P + '-underlay-file'} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" hidden onChange={chooseUnderlay} />
+                        <input id={P + '-underlay-file'} type="file" accept={'application/pdf,.pdf,image/png,image/jpeg,image/webp,' + CAD_ACCEPT} hidden onChange={chooseUnderlay} />
                     )}
                     {dinType && (
                         <div id="wire-board-hint" className="ui modehint" role="status">
@@ -2187,7 +2486,13 @@ export default function SituationSchema({
                                 : {id: P + '-template', label: t('templates.button'), title: t('templates.buttonTitle'), onClick: () => setTemplateOpen(true)}
                         }
                     />
-                    <ZoomControls zoom={zoom} setZoom={setZoom} idPrefix={P + '-zoom'}>
+                    {filter && <CircuitFilterBar circuits={filter.circuits} onClear={() => chooseFilter(null)} />}
+                    <ZoomControls zoom={zoom} setZoom={(level) => pane.current?.zoomTo(level)} idPrefix={P + '-zoom'}>
+                        {!wiring && (
+                            <button id={P + '-zoom-fit'} title={t('plan.fitTitle')} onClick={fitDrawing}>
+                                {t('plan.fit')}
+                            </button>
+                        )}
                         <button
                             id={P + '-turn-drawing'}
                             title={t('situation.turnDrawingTitle')}
@@ -2305,6 +2610,8 @@ export default function SituationSchema({
                     neutral={neutral}
                     looseCircuitSymbols={looseCircuitSymbols}
                     onGenerate={() => setGenerateOpen(true)}
+                    linkable={linkable}
+                    onLinkMarks={() => setLinkMarksOpen(true)}
                 />
             )}
         </div>

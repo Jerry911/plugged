@@ -10,7 +10,9 @@ import Sheet from '../../components/Sheet.jsx'
 import {circuitMarks, placeableNodes} from '../../model/project.js'
 import {formatLength, pageScaleOf} from '../../model/geometry.js'
 import {formatArea, roomArea, roomAt, roomFaces} from '../../model/rooms.js'
-import {isCurved, nearestOnWall, wallLength, wallMiddle, wallPath} from '../../model/wallArc.js'
+import {DEFAULT_THICKNESS, isCurved, nearestOnWall, thicknessOf, wallLength, wallMiddle, wallPath} from '../../model/wallArc.js'
+import {isOpening, openingExtent} from '../../model/openings.js'
+import {isFixture} from '../../model/fixtures.js'
 import {centredTextBox, placeLabels, symbolExtent} from '../../model/labelPlacement.js'
 import {unionBounds} from '../../symbols/shapeHit.js'
 import {useTranslation} from '../../i18n/I18nProvider.jsx'
@@ -19,6 +21,8 @@ import {BoxesLayer, WiresLayer} from '../wiring/WiringLayers.jsx'
 import {BoardsLayer} from '../wiring/BoardLayer.jsx'
 import {behindBands, boardEndPoint, boardItemPins, boardsById, isBoardKind, withBoardBoxes} from '../../model/dinBoard.js'
 import {linkPath, linksOf} from '../../model/symbolLinks.js'
+import OpeningGraphic from './OpeningGraphic.jsx'
+import FixtureGraphic from './FixtureGraphic.jsx'
 
 /** The default size (mm on the sheet) of each kind of item. */
 export const DEFAULT_ITEM_SIZE = {sym: 7, text: 4, door: 10, window: 10}
@@ -53,7 +57,7 @@ export const shownItems = (page) => {
 }
 
 /** The size of an item on the sheet (mm). */
-export const sizeOfItem = (item) => item.s || item.w || DEFAULT_ITEM_SIZE[item.kind]
+export const sizeOfItem = (item) => item.s || (isFixture(item) ? Math.max(item.w, item.h) : item.w) || DEFAULT_ITEM_SIZE[item.kind]
 
 /** The symbol type of a symbol item: the one of its element of the eendraadschema, or its own (a loose symbol); null when it is gone. */
 export const itemTypeOf = (project, item, nodes = placeableNodes(project)) => {
@@ -99,12 +103,14 @@ const lengthLabelOf = (from, to, scale, offset = 3) => {
 
 // where the length of a wall is written: beside the middle of a curved wall, along its direction there, with its length along the arc
 const wallLabelOf = (wall, scale) => {
-    if (!isCurved(wall)) return lengthLabelOf({x: wall.x1, y: wall.y1}, {x: wall.x2, y: wall.y2}, scale)
+    // beside a thick wall, not on it
+    const offset = 2.2 + thicknessOf(wall) / 2
+    if (!isCurved(wall)) return lengthLabelOf({x: wall.x1, y: wall.y1}, {x: wall.x2, y: wall.y2}, scale, offset)
     const middle = wallMiddle(wall),
         {angle} = nearestOnWall(wall, middle),
         radians = (angle * Math.PI) / 180,
         along = {x: Math.cos(radians), y: Math.sin(radians)},
-        label = lengthLabelOf({x: middle.x - along.x, y: middle.y - along.y}, {x: middle.x + along.x, y: middle.y + along.y}, scale)
+        label = lengthLabelOf({x: middle.x - along.x, y: middle.y - along.y}, {x: middle.x + along.x, y: middle.y + along.y}, scale, offset)
     return label && {...label, text: formatLength(wallLength(wall), scale)}
 }
 
@@ -208,6 +214,28 @@ const LinksLayer = ({items, links, sizeOf, editor, prefix, interaction}) => {
 }
 
 const MEASURE_COLOUR = '#d9480f'
+/** An element shown because it is selected in the eendraadschema next to it. */
+export const COUNTERPART_COLOUR = '#e8890c'
+
+// the lines of a wall as an SVG element with these properties: a line, or the arc of a curved wall (model/wallArc.js)
+const WallShape = ({wall, ...props}) =>
+    isCurved(wall) ? <path d={wallPath(wall)} fill="none" {...props} /> : <line x1={wall.x1} y1={wall.y1} x2={wall.x2} y2={wall.y2} {...props} />
+
+// a finger needs more to hold than a mouse: the handles of a selected wall take it further around them
+const COARSE_POINTER = globalThis.matchMedia?.('(any-pointer: coarse)')?.matches ?? false
+
+// Walls with a thickness of their own: first all of them black, then all of them grey, a bit narrower. So they run into each other at the
+// corners and only the outline of the whole stays black.
+const ThickWalls = ({walls}) => (
+    <g className="thick-walls" pointerEvents="none">
+        {walls.map((wall) => (
+            <WallShape key={wall.id} wall={wall} stroke="#000" strokeWidth={thicknessOf(wall)} strokeLinecap="square" />
+        ))}
+        {walls.map((wall) =>
+            thicknessOf(wall) > 0.8 ? <WallShape key={wall.id} wall={wall} stroke="#b8b8b8" strokeWidth={round2(thicknessOf(wall) - 0.6)} strokeLinecap="square" /> : null,
+        )}
+    </g>
+)
 
 /** The real length along `points` (sheet mm): the sum of its segments. */
 export const pathLength = (points) => points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0)
@@ -286,25 +314,28 @@ const DrawingPreview = ({editor, scale}) => {
 
 /**
  * page = the situatieschema (or bedradingsschema) page; number / total = its sheet number. `editor` (only in the editing view):
- * {svgRef, prefix, selection, interactionProps(kind, id, part), pending, typedEnd, cursor, tool, gridSize, selectionBox, deleteButton, copyButton, measure, underlayMode, sheetEvents,
+ * {svgRef, prefix, hidden (ids that are not shown now: the filter per circuit), counterpart (the element whose symbols are marked), selection, interactionProps(kind, id, part), pending, typedEnd, cursor, tool, gridSize, selectionBox, deleteButton, copyButton, measure, underlayMode, sheetEvents,
  * pins, wirePreview, boxPreview}; prefix ('sit' or 'wire') starts the ids of the elements.
  */
 export function SituationSheet({project, page, number, total, editor, onFooter}) {
     const {t, language} = useTranslation()
     const nodes = placeableNodes(project),
         marks = circuitMarks(project),
-        {walls} = page,
-        items = shownItems(page),
+        hidden = editor?.hidden,
+        isShown = (element) => !hidden?.has(element.id),
+        walls = hidden ? page.walls.filter(isShown) : page.walls,
+        thickWalls = walls.filter((wall) => Number(wall.t) > 0),
+        items = hidden ? shownItems(page).filter(isShown) : shownItems(page),
         wires = page.wires || [],
         boxes = page.boxes || [],
         prefix = editor?.prefix || 'sit',
         scale = pageScaleOf(project, page),
         showLengths = showsLengths(page),
         // the rooms the walls enclose, only worked out when a text asks for the area of its room
-        faces = items.some((item) => item.kind === 'text' && item.area) ? roomFaces(walls) : [],
+        faces = items.some((item) => item.kind === 'text' && item.area) ? roomFaces(page.walls) : [],
         areaOf = (item) => {
             const face = roomAt(faces, {x: item.x + (String(item.txt || '').length * (item.s || DEFAULT_ITEM_SIZE.text) * 0.55) / 2, y: item.y})
-            return face ? formatArea(roomArea(face, scale), language) : null
+            return face ? formatArea(roomArea(face, scale, page.walls), language) : null
         },
         isSelected = (id) => !!editor && editor.selection.some((entry) => entry.id === id),
         sizeOf = sizeOfItem,
@@ -324,10 +355,19 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
         // every marking goes to a free spot around its symbol: not behind a wall, another symbol or another marking
         labelSpots = placeLabels(
             walls,
-            items.filter((item) => !isBoardKind(item)).map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
+            items.filter((item) => !isBoardKind(item) && !isFixture(item)).map((item) => ({item, size: sizeOf(item), extent: extentOf(item)})),
             items.filter((item) => item.kind === 'sym' && labelOf(item)).map((item) => ({item, size: sizeOf(item), text: labelOf(item), extent: extentOf(item)})),
             showLengths ? walls.map((wall) => lengthLabelBox(wall, scale)).filter(Boolean) : [],
         ),
+        // how thick the wall under a door or window is
+        thicknessAt = (item) =>
+            thickWalls.reduce(
+                (best, wall) => {
+                    const {distance} = nearestOnWall(wall, item)
+                    return distance <= best.distance ? {distance, thickness: thicknessOf(wall)} : best
+                },
+                {distance: 0.6, thickness: DEFAULT_THICKNESS},
+            ).thickness,
         interaction = (kind, id, part) => (editor ? editor.interactionProps(kind, id, part) : {}),
         resolve = endResolver(items, pagePins(project, nodes, items), boardEndPoint(items))
     return (
@@ -378,23 +418,30 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                     <rect x="5" y="5" width="287" height="180" fill="url(#gMajor)" />
                 </>
             )}
+            {/* next to thick walls the ordinary ones go under them, so their ends do not show in the grey */}
+            {thickWalls.length > 0 && (
+                <>
+                    {walls
+                        .filter((wall) => !(Number(wall.t) > 0))
+                        .map((wall) => (
+                            <WallShape key={'l' + wall.id} wall={wall} stroke="#000" strokeWidth="1.6" strokeLinecap={isCurved(wall) ? 'butt' : 'square'} />
+                        ))}
+                    <ThickWalls walls={thickWalls} />
+                </>
+            )}
             {walls.map((wall) => {
-                // a straight wall is a line, a curved one an arc (model/wallArc.js)
                 const curved = isCurved(wall),
-                    shape = (props) =>
-                        curved ? (
-                            <path d={wallPath(wall)} fill="none" {...props} />
-                        ) : (
-                            <line x1={wall.x1} y1={wall.y1} x2={wall.x2} y2={wall.y2} {...props} />
-                        ),
-                    middle = wallMiddle(wall)
+                    shape = (props) => <WallShape wall={wall} {...props} />,
+                    middle = wallMiddle(wall),
+                    // the handles do not cover a short wall
+                    reach = COARSE_POINTER ? Math.max(2, Math.min(5, wallLength(wall) / 7)) : 0
                 // a click that starts on the wall and ends on a handle that just appeared under it (its middle) lands on this group: it is a
                 // click on the wall, not on the empty sheet (which would clear the selection)
                 return (
                     <g key={wall.id} onClick={editor ? interaction('wall', wall.id, 'm').onClick : undefined}>
-                        {shape({stroke: '#000', strokeWidth: '1.6', strokeLinecap: curved ? 'butt' : 'square'})}
-                        {isSelected(wall.id) && shape({stroke: SELECTION_COLOUR, strokeWidth: '2.6', opacity: '.4', pointerEvents: 'none'})}
-                        {editor && shape({id: `${prefix}-wall-${wall.id}`, ...interaction('wall', wall.id, 'm'), stroke: 'transparent', strokeWidth: '7'})}
+                        {!thickWalls.length && shape({stroke: '#000', strokeWidth: '1.6', strokeLinecap: curved ? 'butt' : 'square'})}
+                        {isSelected(wall.id) && shape({stroke: SELECTION_COLOUR, strokeWidth: thicknessOf(wall) + 1, opacity: '.4', pointerEvents: 'none'})}
+                        {editor && shape({id: `${prefix}-wall-${wall.id}`, ...interaction('wall', wall.id, 'm'), stroke: 'transparent', strokeWidth: Math.max(7, thicknessOf(wall) + 2)})}
                         {isSelected(wall.id) &&
                             editor.selection.length === 1 &&
                             [
@@ -407,25 +454,37 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                                     {...interaction('wall', wall.id, end)}
                                     cx={x}
                                     cy={y}
-                                    r="1.8"
+                                    r={COARSE_POINTER ? 2.4 : 1.8}
                                     fill={SELECTION_COLOUR}
+                                    {...(reach ? {stroke: 'transparent', strokeWidth: round2(2 * Math.max(0, reach - 2.4))} : {})}
                                 />
                             ))}
                         {/* the middle: drag it to bend the wall (or back to straight) */}
                         {isSelected(wall.id) && editor.selection.length === 1 && (
-                            <circle
-                                id={`${prefix}-wall-${wall.id}-bend`}
-                                className="bendhandle"
-                                {...interaction('wall', wall.id, 'bend')}
-                                cx={middle.x}
-                                cy={middle.y}
-                                r="1.6"
-                                fill="#fff"
-                                stroke={SELECTION_COLOUR}
-                                strokeWidth=".6"
-                            >
-                                <title>{t('situation.bendHandle')}</title>
-                            </circle>
+                            <g className="bendhandle">
+                                {reach > 0 && <circle {...interaction('wall', wall.id, 'bend')} cx={middle.x} cy={middle.y} r={reach} fill="transparent" />}
+                                <circle
+                                    id={`${prefix}-wall-${wall.id}-bend`}
+                                    {...interaction('wall', wall.id, 'bend')}
+                                    cx={middle.x}
+                                    cy={middle.y}
+                                    r={COARSE_POINTER ? 2.6 : 2}
+                                    fill="#fff"
+                                    stroke={SELECTION_COLOUR}
+                                    strokeWidth=".6"
+                                >
+                                    <title>{t('situation.bendHandle')}</title>
+                                </circle>
+                                {/* arrows across the wall: it can be pulled to either side */}
+                                <path
+                                    d={`M-.6,-.5L0,-1.2L.6,-.5M-.6,.5L0,1.2L.6,.5`}
+                                    transform={`translate(${middle.x},${middle.y}) rotate(${nearestOnWall(wall, middle).angle})`}
+                                    fill="none"
+                                    stroke={SELECTION_COLOUR}
+                                    strokeWidth=".4"
+                                    pointerEvents="none"
+                                />
+                            </g>
                         )}
                     </g>
                 )
@@ -442,9 +501,35 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                 interaction={interaction}
                 preview={editor?.boardPreview}
             />
+            {/* stairs, kitchen and sanitary ware lie under the symbols and texts */}
+            {items.filter(isFixture).map((item) => (
+                <g
+                    key={item.id}
+                    {...(editor ? {id: `${prefix}-item-${item.id}`, ...interaction('item', item.id)} : {})}
+                    transform={`translate(${item.x},${item.y}) rotate(${item.r || 0}) scale(${item.m ? -1 : 1},1)`}
+                    stroke="#000"
+                    strokeWidth=".4"
+                    fill="none"
+                >
+                    <FixtureGraphic item={item} />
+                    {/* the whole of it takes the pointer */}
+                    {editor && <rect x={-item.w / 2} y={-item.h / 2} width={item.w} height={item.h} fill="transparent" stroke="none" />}
+                    {isSelected(item.id) && (
+                        <rect
+                            x={-item.w / 2 - 0.8}
+                            y={-item.h / 2 - 0.8}
+                            width={item.w + 1.6}
+                            height={item.h + 1.6}
+                            stroke={SELECTION_COLOUR}
+                            strokeDasharray="1 1"
+                            pointerEvents="none"
+                        />
+                    )}
+                </g>
+            ))}
             {showsLinks(page) && <LinksLayer items={items} links={linksOf(page)} sizeOf={sizeOf} editor={editor} prefix={prefix} interaction={interaction} />}
             {items.map((item) => {
-                if (isBoardKind(item)) return null
+                if (isBoardKind(item) || isFixture(item)) return null
                 const size = sizeOf(item),
                     selected = isSelected(item.id),
                     itemProps = editor ? {id: `${prefix}-item-${item.id}`, ...interaction('item', item.id)} : {}
@@ -457,6 +542,9 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                             <g transform={`translate(${item.x},${item.y})`}>
                                 {editor && <circle r={Math.max(size / 2 + 1.5, 4.5)} fill="transparent" />}
                                 {selected && <SelectionRing size={size} />}
+                                {!selected && editor?.counterpart && item.node === editor.counterpart && (
+                                    <circle className="counterpart" r={Math.max(size, 8) / 1.5} fill={COUNTERPART_COLOUR} fillOpacity=".15" stroke={COUNTERPART_COLOUR} strokeWidth=".7" pointerEvents="none" />
+                                )}
                                 <g transform={`rotate(${item.r || 0})`}>
                                     {shapes ? (
                                         <SymbolGraphic shapes={shapes} size={size} strokeWidth={SYMBOL_STROKE_WIDTH} rotation={item.r || 0} />
@@ -512,11 +600,13 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                             {selected && <circle cx={item.x} cy={item.y} r="2" fill="none" stroke={SELECTION_COLOUR} />}
                         </g>
                     )
-                // a door or a window: a gap in the wall with the swing of the door or the double line of the window; on a curved wall (k: its
-                // curvature where the opening is, see wallArc.nearestOnWall) the gap and the lines of a window follow the arc
+                if (!isOpening(item)) return null
+                // a door or a window (OpeningGraphic); on a curved wall (k: its curvature where the opening is, see wallArc.nearestOnWall) the
+                // gap and the lines of a window follow the arc
                 const width = item.w || 10,
                     halfWidth = width / 2,
-                    isDoor = item.kind === 'door',
+                    // the side it opens to takes the pointer too
+                    top = Math.min(-3, openingExtent(item).y1 - (item.kind === 'door' ? 1 : 0)),
                     bend = openingBend(item)
                 return (
                     <g
@@ -527,30 +617,10 @@ export function SituationSheet({project, page, number, total, editor, onFooter})
                         strokeWidth=".4"
                     >
                         {editor && (
-                            <rect x={-halfWidth - 1} y={isDoor ? -width - 1 : -3} width={width + 2} height={isDoor ? width + 4 : 6} fill="transparent" stroke="none" />
+                            <rect x={-halfWidth - 1} y={top} width={width + 2} height={3 - top} fill="transparent" stroke="none" />
                         )}
                         {selected && <SelectionRing size={size} />}
-                        {bend ? (
-                            <path d={bend.line(halfWidth, 0)} fill="none" stroke="#fff" strokeWidth="2.6" />
-                        ) : (
-                            <rect x={-halfWidth} y="-1.3" width={width} height="2.6" fill="#fff" stroke="none" />
-                        )}
-                        {isDoor ? (
-                            <>
-                                <line x1={-halfWidth} y1={bend ? bend.y(-halfWidth) : 0} x2={-halfWidth} y2={-width} strokeWidth=".6" />
-                                <path d={`M${-halfWidth},${-width} A${width},${width} 0 0 1 ${halfWidth},${bend ? round2(bend.y(halfWidth)) : 0}`} fill="none" />
-                            </>
-                        ) : bend ? (
-                            <>
-                                <path d={bend.line(halfWidth, -1)} fill="none" />
-                                <path d={bend.line(halfWidth, 1)} fill="none" />
-                            </>
-                        ) : (
-                            <>
-                                <line x1={-halfWidth} y1="-1" x2={halfWidth} y2="-1" />
-                                <line x1={-halfWidth} y1="1" x2={halfWidth} y2="1" />
-                            </>
-                        )}
+                        <OpeningGraphic item={item} bend={bend} thickness={thicknessAt(item)} />
                     </g>
                 )
             })}

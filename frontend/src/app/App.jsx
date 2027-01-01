@@ -29,6 +29,7 @@ import {useAutoSave} from '../hooks/useAutoSave.js'
 import {useFillHeight, useNarrowScreen} from '../hooks/useFillHeight.js'
 import {REQUIRED_FOOTER_FIELDS, rulesNotApplicable, verify} from '../model/rules.js'
 import {keepOrphanSymbols, unplacedNodes} from '../model/project.js'
+import {flatten} from '../model/tree.js'
 import {embedSymbols, OWN_CATEGORY, setLibrary, symbolName} from '../symbols/symbolLibrary.js'
 import {I18nProvider, useTranslation} from '../i18n/I18nProvider.jsx'
 import LanguageSelect from '../i18n/LanguageSelect.jsx'
@@ -216,6 +217,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         [verifyOpen, setVerifyOpen] = useState(false),
         [exportOpen, setExportOpen] = useState(false),
         [focus, setFocus] = useState(null),
+        // symbols to show on the plan {itemIds}; side by side: the element selected in the eendraadschema, and that of the symbol selected on the plan
+        [planFocus, setPlanFocus] = useState(null),
+        [selectedElement, setSelectedElement] = useState(null),
+        [selectedSymbolElement, setSelectedSymbolElement] = useState(null),
         [tourOpen, setTourOpen] = useState(false),
         [tourAllowed, setTourAllowed] = useState(false), // the project has been fetched and the tour may draw in it
         [waitingUsers, setWaitingUsers] = useState(0), // accounts the administrator has not approved yet
@@ -244,11 +249,27 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
         setExportOpen(false)
         setFooterDialog({field, openedAt: Date.now()})
     }
+    // from the eendraadschema (or a check) to symbols on the plan, and back; side by side the other half shows it, without changing tabs
+    const showOnPlan = (symbols) => {
+        const pageIndex = symbols[0].pageIndex
+        if (duoShown) setDuoPlanTab(SITUATION_TAB)
+        if (!duoShown || tab === WIRING_TAB) setTab(SITUATION_TAB)
+        setSituationPage(pageIndex)
+        setPlanFocus({itemIds: symbols.filter((symbol) => symbol.pageIndex === pageIndex).map((symbol) => symbol.itemId)})
+    }
+    const showElement = (nodeId) => {
+        const pageIndex = project.een.findIndex((page) => flatten(page.tree).some((node) => node.id === nodeId))
+        if (pageIndex < 0) return
+        if (!duoShown) setTab(ONE_WIRE_TAB)
+        setOneWirePage(pageIndex)
+        setFocus({id: nodeId, requestedAt: Date.now()})
+    }
     // a click on a check message: go to the element it is about
     const goToIssue = (issue) => {
         // the first required field that is still empty
         if (issue.rule === 'footer') return openFooter(REQUIRED_FOOTER_FIELDS.find((key) => !(project.footer?.[key] || '').trim()) || 'eigenaar')
         if (issue.rule === 'measure.earth') return openFooter('aardingsweerstand')
+        if (issue.itemId) return showOnPlan([{itemId: issue.itemId, pageIndex: issue.planPage}])
         if (issue.rule.startsWith('plan.')) return setTab(SITUATION_TAB)
         setTab(ONE_WIRE_TAB)
         if (issue.page != null) setOneWirePage(issue.page)
@@ -768,6 +789,10 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onFocused={() => setFocus(null)}
                 onFooter={openFooter}
                 keyboard={keyboard}
+                onStatus={setStatusMessage}
+                onShowOnPlan={showOnPlan}
+                counterpart={duoShown && duoPlanTab === SITUATION_TAB ? selectedSymbolElement : null}
+                onSelectElement={setSelectedElement}
             />
         </>
     )
@@ -791,6 +816,11 @@ function Editor({library, user, desktop = false, onLogout, onAccountDeleted}) {
                 onPageIndex={setSituationPage}
                 onStatus={setStatusMessage}
                 keyboard={keyboard}
+                onShowElement={showElement}
+                focus={planFocus}
+                onFocused={() => setPlanFocus(null)}
+                counterpart={duoShown ? selectedElement : null}
+                onSelectElement={setSelectedSymbolElement}
             />
         </>
     )

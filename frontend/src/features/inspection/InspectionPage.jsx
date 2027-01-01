@@ -8,7 +8,7 @@ import {useTranslation} from '../../i18n/I18nProvider.jsx'
 import {applyLetters, boardLabels, labelsCsv, proposeLetters} from '../../model/letters.js'
 import {sheetPlan} from '../../model/boardLayout.js'
 import {feedOf} from '../../model/boardFeeds.js'
-import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, measuredValue, measurementValue} from '../../model/measurements.js'
+import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, earthResistance, measurementValue} from '../../model/measurements.js'
 import {REQUIRED_FOOTER_FIELDS, sensitiveDifferentialsAtOrigin} from '../../model/rules.js'
 
 const MEASUREMENT_KEYS = ['aardingsweerstand', 'isolatieweerstand', 'meetdatum']
@@ -101,9 +101,9 @@ export default function InspectionPage({
         filledFooter = REQUIRED_FOOTER_FIELDS.filter((field) => String(footer[field] ?? '').trim()),
         missingFooter = REQUIRED_FOOTER_FIELDS.filter((field) => !String(footer[field] ?? '').trim())
 
-    const earthVal = measuredValue(footer.aardingsweerstand),
-        earthTooHigh = earthVal != null && earthVal >= EARTH_LIMIT_WITH_MEASURES,
-        earthHigh = earthVal != null && earthVal > EARTH_LIMIT && earthVal < EARTH_LIMIT_WITH_MEASURES,
+    const earth = earthResistance(footer.aardingsweerstand),
+        earthTooHigh = !!earth?.tooHigh,
+        earthHigh = !!earth?.high && !earthTooHigh,
         sensitiveAtOrigin = useMemo(
             () =>
                 (project?.een || [])
@@ -425,7 +425,7 @@ export default function InspectionPage({
                             const value = measurementValue(footer, field),
                                 unit = MEASUREMENT_UNITS[field],
                                 isEarth = field === 'aardingsweerstand',
-                                earthStatus = !isEarth || earthVal == null
+                                earthStatus = !isEarth || !earth
                                     ? null
                                     : earthTooHigh
                                       ? {cls: 'bad', text: t('inspection.measurements.earthTooHigh', {max: EARTH_LIMIT_WITH_MEASURES})}

@@ -36,6 +36,28 @@ test('the measurements are always in the title block, to fill in by hand or in K
     await page.locator('#footer-aardingsweerstand').press('Escape')
     await expect(sheet.locator('.sheet-measurement-value')).toHaveText(['45', '250', '13/11/2026'])
     await expect(sheet.locator('.sheet-measurement-blank')).toHaveCount(0)
+    // a tester that stops at its limit gives ">50"; a decimal goes with a comma or a point
+    for (const [earth, insulation] of [['<30', '>50'], ['25,4', '<0.5']]) {
+        await page.locator('#btn-footer').click()
+        await page.locator('#footer-aardingsweerstand').fill(earth)
+        await page.locator('#footer-isolatieweerstand').fill(insulation)
+        await page.locator('#footer-aardingsweerstand').press('Escape')
+        await expect(sheet.locator('.sheet-measurement-value')).toHaveText([earth, insulation, '13/11/2026'])
+        expect((await app.save(backend)).footer).toMatchObject({aardingsweerstand: earth, isolatieweerstand: insulation})
+    }
+    // and it is still there when the project is opened again
+    await page.reload()
+    await app.tab('een')
+    await expect(sheet.locator('.sheet-measurement-value')).toHaveText(['25,4', '<0.5', '13/11/2026'])
+})
+
+test('the measurements are saved with the project', async ({page, app, backend}) => {
+    await app.open(backend, withCircuit())
+    await page.locator('#btn-footer').click()
+    await page.locator('#footer-aardingsweerstand').fill('45')
+    await page.locator('#footer-isolatieweerstand').fill('250')
+    await page.locator('#footer-meetdatum').fill('13/11/2026')
+    await page.locator('#footer-aardingsweerstand').press('Escape')
     const saved = await app.save(backend)
     expect(saved.footer).toMatchObject({aardingsweerstand: '45', isolatieweerstand: '250', meetdatum: '13/11/2026'})
 })

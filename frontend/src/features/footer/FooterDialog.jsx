@@ -29,7 +29,8 @@ export const FOOTER_FIELDS = [
 ]
 /** The measurements for the inspection, also in project.footer: earth resistance (Ω), insulation resistance (MΩ), measured on. */
 export const MEASUREMENT_FIELDS = ['aardingsweerstand', 'isolatieweerstand', 'meetdatum', 'netimpedantie']
-const NUMBER_FIELDS = new Set(['aardingsweerstand', 'isolatieweerstand', 'netimpedantie'])
+// with the number keypad of a phone. Not the two resistances: a tester gives ">50" or "<1" too, and that keypad has no > and <
+const NUMBER_FIELDS = new Set(['netimpedantie'])
 /** When the work on site started; not printed. */
 export const INSTALLATION_FIELD = 'installatiedatum'
 
@@ -66,6 +67,7 @@ export const FooterForm = ({project, setProject, focus, page}) => {
                 autoFocus={focus === field && !(field === 'schaal' && pageScaleMeant)}
                 data-tour={'footer-' + field}
                 inputMode={NUMBER_FIELDS.has(field) ? 'decimal' : undefined}
+                placeholder={field === 'isolatieweerstand' ? t('footer.insulationExample') : undefined}
                 value={project.footer[field] || ''}
                 onChange={(event) => setProject({...project, footer: {...project.footer, [field]: event.target.value}})}
             />

@@ -189,6 +189,7 @@ export default {
         installationSkips: '{count} règle(s) ne s’appliquent pas à cette installation.',
         installationAll: 'Toutes les règles s’appliquent.',
         measurements: 'Mesures pour le contrôle',
+        insulationExample: 'p. ex. 250 ou >50',
         measurementsHint: 'figurent toujours dans le cartouche de chaque feuille ; vides, une ligne reste pour les remplir à la main. La résistance de terre figure aussi au symbole de terre.',
         title: 'Cartouche',
         heading: 'Cartouche (en bas de chaque feuille)',

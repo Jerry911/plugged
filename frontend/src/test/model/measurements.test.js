@@ -1,6 +1,6 @@
 // Copyright 2026 Pleysier Jeroen
 // SPDX-License-Identifier: AGPL-3.0-only
-import {earthLabel, measuredValue, measurementValue} from '../../model/measurements.js'
+import {earthLabel, earthResistance, measuredValue, measurementValue} from '../../model/measurements.js'
 import {sensitiveDifferentialsAtOrigin, verify} from '../../model/rules.js'
 import {t} from '../../i18n/translate.js'
 import {baseProject, node} from '../utils.jsx'
@@ -19,6 +19,60 @@ test('a printed value: as typed, without a unit typed along; empty when not fill
     expect(measurementValue({isolatieweerstand: '500 MΩ'}, 'isolatieweerstand')).toBe('500')
     expect(measurementValue({isolatieweerstand: '>999'}, 'isolatieweerstand')).toBe('>999')
     expect(measurementValue({meetdatum: ' 13/11/2026 '}, 'meetdatum')).toBe('13/11/2026')
+})
+test.each([
+    ['>50', '>50'],
+    ['> 50', '> 50'],
+    ['<0,5', '<0,5'],
+    ['<0.5', '<0.5'],
+    ['>=50', '>=50'],
+    ['≥ 50', '≥ 50'],
+    ['250,75', '250,75'],
+    ['250.75', '250.75'],
+    ['>50M ohm', '>50'],
+    ['>50 MΩ', '>50'],
+    ['>50M\u2126', '>50'],
+    ['>50 Mohm', '>50'],
+    ['>50M', '>50'],
+    ['>50,5 megaohm', '>50,5'],
+    [' >50 ', '>50'],
+    ['', ''],
+])('an insulation resistance typed as "%s" is printed as "%s"', (typed, printed) => {
+    expect(measurementValue({isolatieweerstand: typed}, 'isolatieweerstand')).toBe(printed)
+})
+test.each([
+    ['>50', 50],
+    ['< 0,5 MΩ', 0.5],
+    ['<0.5', 0.5],
+    ['≥12,25', 12.25],
+])('the number in "%s" is %s', (typed, value) => expect(measuredValue(typed)).toBe(value))
+test.each([
+    // typed, above 30 Ω, not below 100 Ω
+    ['30', false, false],
+    ['30,1', true, false],
+    ['30.1', true, false],
+    ['<30', false, false],
+    ['< 29,5 Ω', false, false],
+    ['>30', true, false],
+    ['> 30,0', true, false],
+    ['99,9', true, false],
+    ['<100', true, false],
+    ['100', true, true],
+    ['≤100', true, true],
+    ['>100', true, true],
+    ['<120', true, true],
+])('an earth resistance of "%s": high %s, too high %s', (typed, high, tooHigh) => {
+    expect(earthResistance(typed)).toMatchObject({high, tooHigh})
+})
+test('an earth resistance keeps its sign in the messages; none without a number', () => {
+    expect(earthResistance('> 30,5 Ω').text).toBe('>30.5')
+    expect(earthResistance('25').text).toBe('25')
+    expect(earthResistance('')).toBeNull()
+    expect(earthResistance('niet gemeten')).toBeNull()
+    const issues = earthIssues(withEarth('<100', [kring('K')]))
+    expect(issues).toEqual([expect.objectContaining({level: 'warn', msg: t('verify.rules.earthHigh', {value: '<100', limit: 30, max: 100, count: 0})})])
+    expect(earthIssues(withEarth('<30', [kring('K')]))).toEqual([])
+    expect(earthIssues(withEarth('>100', [kring('K')]))).toEqual([expect.objectContaining({level: 'error'})])
 })
 test('the earth label', () => {
     expect(earthLabel({})).toBeNull()

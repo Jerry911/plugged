@@ -14,8 +14,27 @@ export const measuredValue = (text) => {
     return match ? parseFloat(match[1].replace(',', '.')) : null
 }
 
-/** A value as it is printed: the number as typed (comma or point), without a unit the user may have typed along. */
-const shown = (text) => String(text ?? '').trim().replace(/\s*(m?Ω|M?ohm|MΩ|ohm)\s*$/i, '')
+/**
+ * The measured earth resistance against the limits: {value, text, high, tooHigh}; null when there is none. A tester may give a limit instead
+ * of a value: "<100" is below 100 Ω, ">30" above 30 Ω. high: it is, or may be, above 30 Ω; tooHigh: it is not below 100 Ω.
+ */
+export const earthResistance = (typed) => {
+    const value = measuredValue(typed)
+    if (value == null) return null
+    const sign = /([<>≤≥]=?)\s*\d/.exec(String(typed))?.[1] || ''
+    return {
+        value,
+        text: sign + value,
+        high: value > EARTH_LIMIT || (sign === '>' && value >= EARTH_LIMIT),
+        tooHigh: sign === '<' ? value > EARTH_LIMIT_WITH_MEASURES : value >= EARTH_LIMIT_WITH_MEASURES,
+    }
+}
+
+// a unit typed along: Ω (the letter or the ohm sign), MΩ, ohm, Mohm, "M ohm", megaohm, or only the M of "50M"
+const UNIT = /\s*(?:m(?:ega)?\s*)?(?:Ω|\u2126|ohms?)$|(?<=\d)\s*M$/i
+
+/** A value as it is printed: as typed (comma or point, > or < in front), without a unit the user may have typed along. */
+const shown = (text) => String(text ?? '').trim().replace(UNIT, '')
 
 /**
  * The boxes of the measurements in the lower row of the title block (mm on the A4 sheet): the label at x, the value (or a dotted line to

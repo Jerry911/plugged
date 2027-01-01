@@ -190,6 +190,7 @@ export default {
         installationSkips: '{count} regel(s) gelden niet voor deze installatie.',
         installationAll: 'Alle regels gelden.',
         measurements: 'Metingen voor de keuring',
+        insulationExample: 'bv. 250 of >50',
         measurementsHint: 'staan altijd in het kader van elk blad; leeg blijft er een lijntje om met de hand in te vullen. De aardingsweerstand komt ook bij het aardingssymbool.',
         title: 'Kaderinfo',
         heading: 'Kaderinfo (onderaan elk blad)',

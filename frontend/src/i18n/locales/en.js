@@ -189,6 +189,7 @@ export default {
         installationSkips: '{count} rule(s) do not apply to this installation.',
         installationAll: 'All rules apply.',
         measurements: 'Measurements for the inspection',
+        insulationExample: 'e.g. 250 or >50',
         measurementsHint: 'always in the title block of every sheet; left empty, a dotted line remains to fill in by hand. The earth resistance also appears at the earth symbol.',
         title: 'Title block',
         heading: 'Title block (at the bottom of every sheet)',

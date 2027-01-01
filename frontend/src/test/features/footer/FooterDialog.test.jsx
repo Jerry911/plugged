@@ -139,6 +139,27 @@ test('the measurements for the inspection are fields of their own and are printe
     expect(part.querySelector('[data-field="isolatieweerstand"]')).toHaveClass('filled')
 })
 
+test.each(['>50', '<0,5', '<0.5', '>50,25', '250.5'])('an isolatieweerstand of %s is kept as typed and printed in the title block', (typed) => {
+    const Host = () => {
+        const [project, setProject] = useState(baseProject())
+        return (
+            <>
+                <FooterForm project={project} setProject={setProject} />
+                <Sheet project={project} number={1} total={1} />
+            </>
+        )
+    }
+    const {container} = render(<Host />)
+    for (const field of ['isolatieweerstand', 'aardingsweerstand']) {
+        // the number keypad of a phone has no > and <
+        expect(getById('footer-' + field)).not.toHaveAttribute('inputmode')
+        fireEvent.change(getById('footer-' + field), {target: {value: typed}})
+        expect(getById('footer-' + field)).toHaveValue(typed)
+        expect(container.querySelector(`[data-field="${field}"] .sheet-measurement-value`).textContent).toBe(typed)
+    }
+    expect(getById('footer-netimpedantie')).toHaveAttribute('inputmode', 'decimal')
+})
+
 test('the installation date: a date, a month or a year, read back with how many rules it leaves out', () => {
     const Host = () => {
         const [project, setProject] = useState(baseProject())

@@ -65,7 +65,7 @@ The mark is the circuit letter(s) and the number of the point: `A1`, `A2`, ..., 
 
 JSON, owned by the editor: keep what you do not understand exactly as it is.
 - `footer`: the title block (`straat`, `nr`, `postcode`, `gemeente`, `eigenaar`, `ean`, `tekenaar`, `datum`, `schaal` like `1:50`,
-  `rev`, `dossier`, `stelsel` like `230V TT`, measurements `aardingsweerstand`, `isolatieweerstand`, `meetdatum`).
+  `rev`, `dossier`, `stelsel` like `230V TT`, measurements `aardingsweerstand` (Ω), `isolatieweerstand` (MΩ), `meetdatum`, as text: `>50` is fine).
 - `een`: pages of the eendraadschema `{id, name, tree}`; `tree` is nested `{id, type, label, info, p: {...}, children}`.
   A circuit has `type: "kring"` and `p: {polen, amp, curve, kabel, kortsl, tekst, lengte}`.
 - `sit`: pages of the situatieschema `{id, name, walls: [{id, x1, y1, x2, y2, b, t}], items: [...]}` in **mm on an A4 sheet**; `b` (optional)

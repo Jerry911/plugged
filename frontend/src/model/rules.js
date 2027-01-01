@@ -12,7 +12,7 @@ import {childrenAcrossPages, elementsBefore, feedChoices, feedOf} from './boardF
 import {circuitMarks, nodeName, unplacedNodes} from './project.js'
 import {markDifferences} from './planLinks.js'
 import {sheetPlan} from './boardLayout.js'
-import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, measuredValue} from './measurements.js'
+import {EARTH_LIMIT, EARTH_LIMIT_WITH_MEASURES, earthResistance} from './measurements.js'
 import {appliesTo, formatDate, parseInstallationDate} from './installationDate.js'
 
 // AREI 6.5.8.1, 1: sockets and lighting behind 30 mA, at most 8 circuits per 30 mA differential and, above 30 Ω, the other circuits behind
@@ -369,8 +369,9 @@ export function verify(project, {disabled} = {}) {
     // the overvoltage protection is a symbol in the tree or the setting of the aansluiting
     if (!allNodes.some((node) => node.type === 'overspanning' || (node.type === 'aansluiting' && node.p?.overspanning))) add('info', 'spd', message('noSurgeProtection'))
     // the measured earth resistance (Kaderinfo → Metingen) changes what the circuits need (AREI 4.2.4.3 b)
-    const earth = measuredValue(project.footer?.aardingsweerstand),
-        highEarth = earth != null && earth > EARTH_LIMIT
+    const measured = earthResistance(project.footer?.aardingsweerstand),
+        earth = measured?.text,
+        highEarth = !!measured?.high
     const elementName = (element) => element.label || symbolName(typeOf(project, element.type)),
         isSocket = (node) => !!socketOf(project, node),
         pointsOf = (nodes) => circuitPoints(nodes, isSocket)
@@ -667,9 +668,9 @@ export function verify(project, {disabled} = {}) {
     if (lightingCircuits === 1) add('info', 'lighting.circuits', message('lightingCircuits'))
     // the measured earth resistance (Kaderinfo → Metingen): lower than 100 Ω (AREI 5.4.1); above 30 Ω at least two differentials of at
     // most 30 mA right after the main differential (AREI 4.2.4.3 b)
-    if (earth == null) add('info', 'measure.earth', message('earthNotMeasured'))
-    else if (earth >= EARTH_LIMIT_WITH_MEASURES) add('error', 'measure.earth', message('earthTooHigh', {value: earth, max: EARTH_LIMIT_WITH_MEASURES}))
-    else if (earth > EARTH_LIMIT) {
+    if (!measured) add('info', 'measure.earth', message('earthNotMeasured'))
+    else if (measured.tooHigh) add('error', 'measure.earth', message('earthTooHigh', {value: earth, max: EARTH_LIMIT_WITH_MEASURES}))
+    else if (highEarth) {
         const sensitive = project.een.flatMap((page) => page.tree).reduce((count, top) => count + (feedOf(project, top) ? 0 : sensitiveDifferentialsAtOrigin([top])), 0)
         if (sensitive < 2) add('warn', 'measure.earth', message('earthHigh', {value: earth, limit: EARTH_LIMIT, max: EARTH_LIMIT_WITH_MEASURES, count: sensitive}))
     }
